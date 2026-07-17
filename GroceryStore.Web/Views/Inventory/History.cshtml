@@ -1,0 +1,37 @@
+@model PagedResult<InventoryTransactionDto>
+@{
+    ViewData["Title"] = "حركة المخزون";
+}
+
+<h3 class="mb-4"><i class="bi bi-arrow-left-right"></i> سجل حركة المخزون</h3>
+
+<div class="card">
+    <div class="card-body">
+        <table class="table table-hover align-middle">
+            <thead><tr><th>التاريخ</th><th>المنتج</th><th>النوع</th><th>التغيير</th><th>الرصيد بعد الحركة</th><th>ملاحظات</th></tr></thead>
+            <tbody>
+                @foreach (var t in Model.Items)
+                {
+                    <tr>
+                        <td>@t.Date.ToLocalTime().ToString("yyyy-MM-dd HH:mm")</td>
+                        <td>@t.ProductName</td>
+                        <td>@t.Type</td>
+                        <td class="@(t.QuantityChange < 0 ? "text-danger" : "text-success")">@t.QuantityChange</td>
+                        <td>@t.StockBalanceAfter</td>
+                        <td>@t.Notes</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+
+        @if (Model.TotalPages > 1)
+        {
+            <nav><ul class="pagination">
+                @for (int i = 1; i <= Model.TotalPages; i++)
+                {
+                    <li class="page-item @(i == Model.PageNumber ? "active" : "")"><a class="page-link" asp-route-page="@i">@i</a></li>
+                }
+            </ul></nav>
+        }
+    </div>
+</div>

@@ -1,0 +1,94 @@
+@model CreatePurchaseInvoiceDto
+@{
+    ViewData["Title"] = "فاتورة شراء جديدة";
+    var suppliers = (IEnumerable<Microsoft.AspNetCore.Mvc.Rendering.SelectListItem>)ViewBag.Suppliers;
+    var products = (IEnumerable<Microsoft.AspNetCore.Mvc.Rendering.SelectListItem>)ViewBag.Products;
+}
+
+<h3 class="mb-4"><i class="bi bi-cart-plus"></i> فاتورة شراء جديدة</h3>
+
+<div class="card">
+    <div class="card-body">
+        <form asp-action="Create" method="post" id="purchaseForm">
+            <div asp-validation-summary="ModelOnly" class="text-danger small mb-2"></div>
+
+            <div class="row g-3 mb-4">
+                <div class="col-md-4">
+                    <label asp-for="InvoiceNumber" class="form-label"></label>
+                    <input asp-for="InvoiceNumber" class="form-control" />
+                </div>
+                <div class="col-md-4">
+                    <label asp-for="SupplierId" class="form-label">المورد</label>
+                    <select asp-for="SupplierId" class="form-select" asp-items="suppliers"><option value="">-- اختر --</option></select>
+                </div>
+                <div class="col-md-4">
+                    <label asp-for="PaymentMethod" class="form-label">طريقة الدفع</label>
+                    <select asp-for="PaymentMethod" class="form-select">
+                        <option value="1">نقدي</option>
+                        <option value="2">آجل</option>
+                        <option value="3">دفع جزئي</option>
+                    </select>
+                </div>
+            </div>
+
+            <h6>عناصر الفاتورة</h6>
+            <table class="table" id="itemsTable">
+                <thead><tr><th>المنتج</th><th style="width:120px;">الكمية</th><th style="width:140px;">سعر الوحدة</th><th style="width:120px;">الإجمالي</th><th></th></tr></thead>
+                <tbody></tbody>
+            </table>
+            <button type="button" class="btn btn-sm btn-outline-primary" id="addRowBtn"><i class="bi bi-plus"></i> إضافة عنصر</button>
+
+            <div class="row g-3 mt-4">
+                <div class="col-md-4">
+                    <label asp-for="PaidAmount" class="form-label">المبلغ المدفوع الآن</label>
+                    <input asp-for="PaidAmount" class="form-control" type="number" step="0.01" />
+                </div>
+                <div class="col-md-8">
+                    <label asp-for="Notes" class="form-label">ملاحظات</label>
+                    <input asp-for="Notes" class="form-control" />
+                </div>
+            </div>
+
+            <div class="mt-4">
+                <button type="submit" class="btn btn-primary"><i class="bi bi-check-lg"></i> حفظ كمسودة</button>
+                <a asp-action="Index" class="btn btn-outline-secondary">إلغاء</a>
+            </div>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        const productOptions = @Html.Raw(Json.Serialize(products.Select(p => new { value = p.Value, text = p.Text })));
+        let rowIndex = 0;
+
+        function addRow() {
+            const tbody = document.querySelector('#itemsTable tbody');
+            const tr = document.createElement('tr');
+            const options = productOptions.map(p => `<option value="${p.value}">${p.text}</option>`).join('');
+            tr.innerHTML = `
+                <td><select name="Items[${rowIndex}].ProductId" class="form-select form-select-sm"><option value="">-- اختر --</option>${options}</select></td>
+                <td><input name="Items[${rowIndex}].Quantity" type="number" step="0.001" class="form-control form-control-sm qty" /></td>
+                <td><input name="Items[${rowIndex}].UnitPrice" type="number" step="0.01" class="form-control form-control-sm price" /></td>
+                <td><span class="lineTotal">0.00</span></td>
+                <td><button type="button" class="btn btn-sm btn-outline-danger removeRowBtn"><i class="bi bi-x"></i></button></td>
+            `;
+            tbody.appendChild(tr);
+            rowIndex++;
+            attachRowEvents(tr);
+        }
+
+        function attachRowEvents(tr) {
+            const qty = tr.querySelector('.qty');
+            const price = tr.querySelector('.price');
+            const total = tr.querySelector('.lineTotal');
+            const recalc = () => { total.textContent = ((parseFloat(qty.value) || 0) * (parseFloat(price.value) || 0)).toFixed(2); };
+            qty.addEventListener('input', recalc);
+            price.addEventListener('input', recalc);
+            tr.querySelector('.removeRowBtn').addEventListener('click', () => tr.remove());
+        }
+
+        document.getElementById('addRowBtn').addEventListener('click', addRow);
+        addRow(); // start with one row
+    </script>
+}

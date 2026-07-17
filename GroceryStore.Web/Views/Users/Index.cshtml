@@ -1,0 +1,36 @@
+@model List<UserListItemViewModel>
+@{
+    ViewData["Title"] = "المستخدمون";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h3><i class="bi bi-person-gear"></i> المستخدمون</h3>
+    <a asp-controller="Account" asp-action="Register" class="btn btn-primary"><i class="bi bi-person-plus"></i> إنشاء مستخدم</a>
+</div>
+
+<div class="card">
+    <div class="card-body">
+        <table class="table table-hover align-middle">
+            <thead><tr><th>الاسم الكامل</th><th>اسم المستخدم</th><th>البريد الإلكتروني</th><th>الدور</th><th>الحالة</th><th class="text-end">إجراءات</th></tr></thead>
+            <tbody>
+                @foreach (var u in Model)
+                {
+                    <tr>
+                        <td>@u.FullName</td>
+                        <td>@u.UserName</td>
+                        <td>@u.Email</td>
+                        <td>@string.Join(", ", u.Roles)</td>
+                        <td>@(u.IsActive ? Html.Raw("<span class='badge bg-success'>نشط</span>") : Html.Raw("<span class='badge bg-secondary'>معطل</span>"))</td>
+                        <td class="text-end">
+                            <form asp-action="ToggleActive" asp-route-id="@u.Id" method="post" class="d-inline">
+                                <button type="submit" class="btn btn-sm btn-outline-@(u.IsActive ? "danger" : "success")">
+                                    @(u.IsActive ? "تعطيل" : "تفعيل")
+                                </button>
+                            </form>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

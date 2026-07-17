@@ -1,0 +1,49 @@
+@model PurchaseInvoiceDto
+@{
+    ViewData["Title"] = "تفاصيل فاتورة الشراء";
+    var badgeClass = Model.Status switch { GroceryStore.Domain.Enums.InvoiceStatus.Approved => "bg-success", GroceryStore.Domain.Enums.InvoiceStatus.Cancelled => "bg-secondary", _ => "bg-warning text-dark" };
+}
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h3><i class="bi bi-receipt"></i> فاتورة شراء: @Model.InvoiceNumber <span class="badge @badgeClass">@Model.Status</span></h3>
+    <div>
+        @if (Model.Status == GroceryStore.Domain.Enums.InvoiceStatus.Draft)
+        {
+            <form asp-action="Approve" asp-route-id="@Model.Id" method="post" class="d-inline">
+                <button type="submit" class="btn btn-success"><i class="bi bi-check-circle"></i> اعتماد الفاتورة</button>
+            </form>
+            <form asp-action="Cancel" asp-route-id="@Model.Id" method="post" class="d-inline" onsubmit="return confirmDelete(event)">
+                <button type="submit" class="btn btn-outline-danger">إلغاء</button>
+            </form>
+        }
+        @if (Model.Status == GroceryStore.Domain.Enums.InvoiceStatus.Approved)
+        {
+            <a asp-controller="PurchaseReturns" asp-action="Create" asp-route-purchaseInvoiceId="@Model.Id" class="btn btn-outline-warning">
+                <i class="bi bi-arrow-return-left"></i> إنشاء مرتجع
+            </a>
+        }
+    </div>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-md-3"><div class="card"><div class="card-body"><div class="text-muted small">المورد</div><div class="fw-bold">@Model.SupplierName</div></div></div></div>
+    <div class="col-md-3"><div class="card"><div class="card-body"><div class="text-muted small">التاريخ</div><div class="fw-bold">@Model.Date.ToString("yyyy-MM-dd")</div></div></div></div>
+    <div class="col-md-3"><div class="card"><div class="card-body"><div class="text-muted small">الإجمالي</div><div class="fw-bold">@Model.TotalAmount.ToString("C")</div></div></div></div>
+    <div class="col-md-3"><div class="card"><div class="card-body"><div class="text-muted small">المتبقي</div><div class="fw-bold text-danger">@Model.RemainingAmount.ToString("C")</div></div></div></div>
+</div>
+
+<div class="card">
+    <div class="card-body">
+        <table class="table">
+            <thead><tr><th>المنتج</th><th>الكمية</th><th>سعر الوحدة</th><th>الإجمالي</th></tr></thead>
+            <tbody>
+                @foreach (var item in Model.Items)
+                {
+                    <tr><td>@item.ProductName</td><td>@item.Quantity</td><td>@item.UnitPrice.ToString("C")</td><td>@item.Total.ToString("C")</td></tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<a asp-action="Index" class="btn btn-outline-secondary mt-3">العودة للقائمة</a>

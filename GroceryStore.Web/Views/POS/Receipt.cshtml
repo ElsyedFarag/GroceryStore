@@ -1,0 +1,51 @@
+@model SalesInvoiceDto
+@{
+    ViewData["Title"] = "فاتورة مبيعات";
+    Layout = null;
+}
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="utf-8" />
+    <title>فاتورة @Model.InvoiceNumber</title>
+    <style>
+        body { font-family: 'Courier New', monospace; width: 300px; margin: 0 auto; padding: 10px; }
+        h3 { text-align: center; margin-bottom: 4px; }
+        .center { text-align: center; }
+        table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+        td, th { padding: 2px 0; font-size: 12px; }
+        hr { border-top: 1px dashed #000; }
+        .total-row { font-weight: bold; font-size: 14px; }
+    </style>
+</head>
+<body onload="window.print()">
+    <h3>محل البقالة</h3>
+    <div class="center">فاتورة مبيعات</div>
+    <div class="center">@Model.InvoiceNumber</div>
+    <div class="center">@Model.Date.ToLocalTime().ToString("yyyy-MM-dd HH:mm")</div>
+    @if (Model.CustomerName != null)
+    {
+        <div class="center">العميل: @Model.CustomerName</div>
+    }
+    <hr />
+    <table>
+        <thead><tr><th class="text-start">الصنف</th><th>كمية</th><th>سعر</th><th>إجمالي</th></tr></thead>
+        <tbody>
+            @foreach (var item in Model.Items)
+            {
+                <tr><td>@item.ProductName</td><td>@item.Quantity</td><td>@item.Price.ToString("0.00")</td><td>@item.Total.ToString("0.00")</td></tr>
+            }
+        </tbody>
+    </table>
+    <hr />
+    <table>
+        <tr><td>المجموع الفرعي</td><td class="text-end">@Model.SubTotal.ToString("0.00")</td></tr>
+        <tr><td>الخصم</td><td class="text-end">@Model.Discount.ToString("0.00")</td></tr>
+        <tr class="total-row"><td>الإجمالي</td><td class="text-end">@Model.TotalAmount.ToString("0.00")</td></tr>
+        <tr><td>المدفوع</td><td class="text-end">@Model.PaidAmount.ToString("0.00")</td></tr>
+        <tr><td>المتبقي</td><td class="text-end">@Model.RemainingAmount.ToString("0.00")</td></tr>
+    </table>
+    <hr />
+    <div class="center">شكراً لتسوقكم معنا</div>
+</body>
+</html>

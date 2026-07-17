@@ -1,0 +1,150 @@
+using GroceryStore.Persistence.Identity;
+using GroceryStore.Application.Common;
+using GroceryStore.Application.DTOs;
+using GroceryStore.Application.Interfaces;
+using GroceryStore.Web.Models;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Rendering;
+
+namespace GroceryStore.Web.Controllers;
+
+[Authorize(Policy = Permissions.ProductsManagement)]
+public class ProductsController : Controller
+{
+    private readonly IProductService _productService;
+    private readonly ICategoryService _categoryService;
+    private readonly IUnitService _unitService;
+    private readonly IFileStorageService _fileStorage;
+
+    public ProductsController(IProductService productService, ICategoryService categoryService, IUnitService unitService, IFileStorageService fileStorage)
+    {
+        _productService = productService;
+        _categoryService = categoryService;
+        _unitService = unitService;
+        _fileStorage = fileStorage;
+    }
+
+    public async Task<IActionResult> Index(string? search, int? categoryId, int page = 1, CancellationToken ct = default)
+    {
+        var request = new PagedRequest { PageNumber = page, PageSize = 20, SearchTerm = search };
+        var result = await _productService.SearchAsync(request, categoryId, ct);
+
+        ViewBag.Categories = await GetCategorySelectListAsync(ct);
+        ViewBag.Search = search;
+        ViewBag.CategoryId = categoryId;
+
+        return View(result);
+    }
+
+    public async Task<IActionResult> Create(CancellationToken ct)
+    {
+        await PopulateDropdownsAsync(ct);
+        return View(new CreateProductDto());
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Create(CreateProductDto dto, IFormFile? imageFile, CancellationToken ct)
+    {
+        if (!ModelState.IsValid)
+        {
+            await PopulateDropdownsAsync(ct);
+            return View(dto);
+        }
+
+        if (imageFile is { Length: > 0 })
+        {
+            await using var stream = imageFile.OpenReadStream();
+            dto.ImagePath = await _fileStorage.SaveAsync(stream, imageFile.FileName, "products", ct);
+        }
+
+        var result = await _productService.CreateAsync(dto, ct);
+        if (!result.Succeeded)
+        {
+            ModelState.AddModelError(string.Empty, string.Join(" ", result.Errors));
+            await PopulateDropdownsAsync(ct);
+            return View(dto);
+        }
+
+        TempData["Success"] = "تم إضافة المنتج بنجاح.";
+        return RedirectToAction(nameof(Index));
+    }
+
+    public async Task<IActionResult> Edit(int id, CancellationToken ct)
+    {
+        var product = await _productService.GetByIdAsync(id, ct);
+        if (product is null) return NotFound();
+
+        await PopulateDropdownsAsync(ct);
+        return View(new UpdateProductDto
+        {
+            Id = product.Id,
+            Name = product.Name,
+            Barcode = product.Barcode,
+            Description = product.Description,
+            CategoryId = product.CategoryId,
+            UnitId = product.UnitId,
+            PurchasePrice = product.PurchasePrice,
+            SellingPrice = product.SellingPrice,
+            MinimumStock = product.MinimumStock,
+            ImagePath = product.ImagePath,
+            IsActive = product.IsActive
+        });
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Edit(UpdateProductDto dto, IFormFile? imageFile, CancellationToken ct)
+    {
+        if (!ModelState.IsValid)
+        {
+            await PopulateDropdownsAsync(ct);
+            return View(dto);
+        }
+
+        if (imageFile is { Length: > 0 })
+        {
+            await using var stream = imageFile.OpenReadStream();
+            dto.ImagePath = await _fileStorage.SaveAsync(stream, imageFile.FileName, "products", ct);
+        }
+
+        var result = await _productService.UpdateAsync(dto, ct);
+        if (!result.Succeeded)
+        {
+            ModelState.AddModelError(string.Empty, string.Join(" ", result.Errors));
+            await PopulateDropdownsAsync(ct);
+            return View(dto);
+        }
+
+        TempData["Success"] = "تم تحديث المنتج بنجاح.";
+        return RedirectToAction(nameof(Index));
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Delete(int id, CancellationToken ct)
+    {
+        var result = await _productService.DeleteAsync(id, ct);
+        TempData[result.Succeeded ? "Success" : "Error"] = result.Succeeded ? "تم حذف المنتج." : string.Join(" ", result.Errors);
+        return RedirectToAction(nameof(Index));
+    }
+
+    // Used by the POS screen (and could be exposed for a barcode scanner) to look products up live.
+    [HttpGet]
+    public async Task<IActionResult> LookupByBarcode(string barcode, CancellationToken ct)
+    {
+        var product = await _productService.GetByBarcodeAsync(barcode, ct);
+        return product is null ? NotFound() : Json(product);
+    }
+
+    private async Task PopulateDropdownsAsync(CancellationToken ct)
+    {
+        ViewBag.Categories = await GetCategorySelectListAsync(ct);
+        ViewBag.Units = (await _unitService.GetAllAsync(ct))
+            .Select(u => new SelectListItem($"{u.Name} ({u.Symbol})", u.Id.ToString()));
+    }
+
+    private async Task<IEnumerable<SelectListItem>> GetCategorySelectListAsync(CancellationToken ct)
+        => (await _categoryService.GetAllAsync(ct)).Select(c => new SelectListItem(c.Name, c.Id.ToString()));
+}

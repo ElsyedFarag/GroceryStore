@@ -1,0 +1,25 @@
+@model IReadOnlyList<StockInquiryDto>
+@{
+    ViewData["Title"] = "مخزون منخفض";
+}
+
+<h3 class="mb-4 text-danger"><i class="bi bi-exclamation-triangle"></i> منتجات منخفضة المخزون</h3>
+
+<div class="card">
+    <div class="card-body">
+        <table class="table table-hover align-middle">
+            <thead><tr><th>المنتج</th><th>الباركود</th><th>الصنف</th><th>المخزون الحالي</th><th>الحد الأدنى</th></tr></thead>
+            <tbody>
+                @foreach (var p in Model)
+                {
+                    <tr class="table-warning">
+                        <td>@p.ProductName</td><td><code>@p.Barcode</code></td><td>@p.CategoryName</td>
+                        <td class="fw-bold text-danger">@p.CurrentStock</td><td>@p.MinimumStock</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<a asp-action="Index" class="btn btn-outline-secondary mt-3">العودة للمخزون</a>

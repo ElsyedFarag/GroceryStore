@@ -1,0 +1,9 @@
+bin/
+obj/
+*.user
+.vs/
+Logs/
+wwwroot/uploads/*
+!wwwroot/uploads/.gitkeep
+*.bak
+appsettings.Production.json

@@ -1,0 +1,234 @@
+# Grocery Store Management System — Build Progress
+
+This is a large, multi-layer solution, built incrementally across several passes.
+This package is now **feature-complete across all 7 steps**: Solution Structure + Domain + Database/EF Core
++ Application + Infrastructure + **MVC Web UI**.
+
+## What's included
+
+```
+GroceryStore.sln
+GroceryStore.Domain/          <- COMPLETE
+  Common/
+    BaseEntity.cs              (BaseEntity, BaseAuditableEntity)
+    DomainException.cs         (DomainException, EntityInUseException)
+  Enums/
+    Enums.cs                   (PaymentMethod, InvoiceStatus, InventoryTransactionType,
+                                 CashTransactionType, CashTransactionSource,
+                                 ExpenseCategoryType, NotificationType)
+  Entities/
+    Category.cs, UnitOfMeasure.cs, Product.cs
+    Supplier.cs, Customer.cs
+    PurchaseInvoice.cs (+ PurchaseInvoiceItem), PurchaseReturn.cs (+ Item)
+    SalesInvoice.cs (+ SalesInvoiceItem), SalesReturn.cs (+ Item)
+    InventoryTransaction.cs, InventoryCount.cs (+ Item)
+    CashBox.cs (+ CashTransaction)
+    Expense.cs, Payments.cs (Supplier/Customer payments)
+    Notification.cs
+  Interfaces/
+    IGenericRepository.cs
+    IUnitOfWork.cs
+
+GroceryStore.Persistence/      <- COMPLETE (database layer)
+  Identity/
+    ApplicationUser.cs         (ApplicationUser : IdentityUser, Roles, Permissions constants)
+  Configurations/               (one IEntityTypeConfiguration<T> per entity)
+    CatalogConfigurations.cs   (Category, UnitOfMeasure — unique name indexes)
+    ProductConfiguration.cs    (unique barcode index, decimal precision, restrict-delete FKs)
+    PartyConfigurations.cs     (Supplier, Customer)
+    PurchaseConfigurations.cs (PurchaseInvoice/Item, PurchaseReturn/Item)
+    SalesConfigurations.cs    (SalesInvoice/Item, SalesReturn/Item)
+    InventoryConfigurations.cs (InventoryTransaction ledger, InventoryCount/Item)
+    FinanceConfigurations.cs  (CashBox, CashTransaction, Expense, Supplier/CustomerPayment)
+    NotificationConfiguration.cs
+  Repositories/
+    GenericRepository.cs        (implements IGenericRepository<T>)
+    UnitOfWork.cs                (implements IUnitOfWork, manages DB transactions)
+  Seed/
+    GroceryStoreDbContextSeeder.cs  (seeds 3 roles + a default Admin user)
+  GroceryStoreDbContext.cs      (extends IdentityDbContext<ApplicationUser>, auto audit stamping
+                                  + soft-delete interceptor via SaveChanges override)
+  GroceryStoreDbContextFactory.cs (design-time factory for `dotnet ef migrations add`)
+  DependencyInjection.cs        (AddPersistence() extension: DbContext + Identity + UnitOfWork DI)
+
+GroceryStore.Application/      <- COMPLETE (business logic layer)
+  Common/
+    Result.cs                   (Result / Result<T> — expected-failure pattern, no exceptions for business rules)
+    PagedResult.cs               (PagedRequest, PagedResult<T>)
+  DTOs/                          (one file per module: Catalog, Product, Party, Purchase, Sales,
+                                   Inventory, Finance, Report — Create/Update/Dto records for every entity)
+  Mappings/
+    MappingProfile.cs            (AutoMapper: entity -> DTO for every module)
+  Validators/                    (FluentValidation: one file per module, field-level + the stated
+                                   business rules, e.g. SellingPrice >= PurchasePrice)
+  Interfaces/                    (service contracts: ICategoryService, IProductService, ISupplierService,
+                                   ICustomerService, IPurchaseInvoiceService, IPurchaseReturnService,
+                                   ISalesInvoiceService, ISalesReturnService, IInventoryService,
+                                   ICashBoxService, IExpenseService, IReportService, INotificationService)
+  Services/                      (implementations of all interfaces above, built on IUnitOfWork)
+  DependencyInjection.cs         (AddApplication() extension: AutoMapper + validators + all services)
+
+GroceryStore.Infrastructure/   <- COMPLETE (cross-cutting concerns)
+  Logging/
+    SerilogConfiguration.cs      (console + rolling daily file + SQL Server sinks)
+  FileStorage/
+    LocalFileStorageService.cs   (implements IFileStorageService — saves product images to wwwroot/uploads)
+  Backup/
+    SqlServerBackupService.cs    (implements IDatabaseBackupService — native BACKUP/RESTORE DATABASE)
+  BackgroundJobs/
+    NotificationGenerationJob.cs (hosted service, scans every 30 min for low stock / outstanding balances)
+  DependencyInjection.cs         (AddInfrastructure() extension)
+
+GroceryStore.Web/              <- COMPLETE (MVC UI)
+  Program.cs                     (wires up every layer, Identity cookie config, permission policies,
+                                   Arabic RTL localization, auto-migrate + seed on startup)
+  Authorization/                 (PermissionRequirement, PermissionAuthorizationHandler, RolePermissions
+                                   — a static Role→Permission map backing policy-based [Authorize])
+  Controllers/                   (Account, Home/Dashboard, Categories, Units, Products, Suppliers,
+                                   Customers, Purchases, PurchaseReturns, POS, Sales, SalesReturns,
+                                   Inventory, CashBox, Expenses, Reports, Users — one per module)
+  Views/                         (matching Razor views: Bootstrap 5 RTL, DataTables listings, SweetAlert2
+                                   confirmations; POS/Index.cshtml is the full point-of-sale screen —
+                                   live product search, cart, customer picker, checkout via fetch();
+                                   POS/Receipt.cshtml is a print-ready 80mm-style receipt)
+  wwwroot/                       (site.css, site.js — confirmDelete/initDataTable/toast helpers)
+```
+
+## Persistence layer notes
+
+- **Soft delete everywhere**: `BaseAuditableEntity.IsDeleted` + a global `HasQueryFilter` per entity
+  means normal queries never see deleted rows, but the `DbContext.SaveChanges` override converts any
+  `Remove()` call into `IsDeleted = true` automatically — no repository code needs to know about this.
+- **Unique indexes enforce your stated business rules at the DB level** (not just in validators):
+  Category.Name, UnitOfMeasure.Name, Product.Barcode, all invoice/return numbers. These are filtered
+  (`WHERE IsDeleted = 0`) so a deleted category doesn't block reusing its name.
+- **Restrict-delete on all "master data" foreign keys** (Category, Unit, Supplier, Customer, Product)
+  — this is what enforces "prevent deletion if product has transactions" at the database level; SQL
+  Server will throw if you try to delete a Product that's referenced by an invoice item, and the
+  Application layer will catch that and surface a friendly message.
+- **Money vs. quantity precision**: `decimal(18,2)` for all currency fields, `decimal(18,3)` for
+  quantities/stock (so fractional units like 0.5 kg work correctly).
+- **Migrations**: I can't run `dotnet ef` in this sandbox (no .NET SDK / network access to install it),
+  so no `Migrations/` folder is generated yet. Once you open this in Visual Studio/Rider/CLI with the
+  .NET 10 SDK, run:
+  ```
+  dotnet ef migrations add InitialCreate -p GroceryStore.Persistence -s GroceryStore.Web
+  dotnet ef database update -p GroceryStore.Persistence -s GroceryStore.Web
+  ```
+  (this requires GroceryStore.Web to at least build and reference Persistence — see step 5 below).
+
+## Design notes
+
+- **Zero dependencies in Domain** — no EF Core, no Identity references, per Clean Architecture's
+  dependency rule (Domain is the innermost circle).
+- `UnitOfMeasure` is used instead of `Unit` to avoid a naming collision with the Unit of Work pattern.
+- `ApplicationUser` (ASP.NET Core Identity) will live in **Infrastructure**, not Domain, since Identity
+  requires a dependency on `Microsoft.AspNetCore.Identity`. Domain entities that need a user reference
+  (e.g. `SalesInvoice.CashierId`) hold it as a plain `string` (the Identity user's Id) to keep Domain clean.
+- `InventoryTransaction` is treated as an **immutable ledger** — every stock movement (purchase, sale,
+  returns, adjustment) writes a row here, and `Product.CurrentStock` is a cached/derived value kept in
+  sync by the Application layer's command handlers. This gives you a full audit trail and lets you
+  reconcile stock at any time.
+- Money fields use `decimal`, matching SQL Server's `decimal(18,2)` — this will be set explicitly in
+  EF Core's Fluent configurations (next step) rather than relying on conventions.
+
+## Application layer notes — the workflows that matter most
+
+- **Purchases are a two-step workflow**: `CreateAsync` saves a `Draft` invoice (freely editable, nothing
+  touches stock/balances yet). `ApproveAsync` is the actual workflow from the spec — inside one DB
+  transaction it increases stock, writes an `InventoryTransaction` per line, adds the unpaid remainder to
+  the supplier's balance, and posts a `CashTransaction` for whatever was paid immediately. If anything
+  fails, the whole approval rolls back.
+- **Sales complete atomically in a single call** (`SalesInvoiceService.CheckoutAsync`) since a cashier is
+  standing at the register — there's no draft step. It re-prices every line server-side from the current
+  `Product.SellingPrice` (never trusts a client-sent price), checks stock availability up front before
+  writing anything, and requires walk-in (no customer selected) sales to be paid in full — credit/partial
+  payment requires picking a customer, matching the spec's customer-balance workflow.
+- **Purchase/Sales Returns** validate the returned quantity against what was actually purchased/sold on
+  the original invoice (can't return more than you bought), restore/reduce stock with a ledger entry, and
+  adjust the supplier/customer balance. Sales returns additionally split the refund between reducing the
+  customer's debt first and cash-refunding any excess.
+- **Inventory Counts** are a two-phase flow: `StartCountAsync` snapshots current system quantities,
+  `SubmitCountedQuantitiesAsync` records what was physically counted (repeatable, until reconciled),
+  and `ReconcileCountAsync` posts one `Adjustment` transaction per product with a non-zero difference —
+  mirroring "Inventory Count" + "Inventory Reconciliation" as two distinct steps.
+- **Everything server-side, nothing trusted from the client**: prices, totals, and stock checks are all
+  recomputed/validated in the service layer regardless of what the DTO claims.
+- **Not yet wired to real users**: services take a plain `string? userId` parameter for audit trails
+  (`CreatedBy` on ledger entries) rather than depending on `ApplicationUser` directly, since Application
+  must not reference Persistence/Identity. The Web layer will pass `User.FindFirstValue(ClaimTypes.NameIdentifier)`.
+- I still can't run a real compiler in this sandbox — no .NET SDK available — so this hasn't been
+  build-verified. I've been careful with types and using statements, but do a `dotnet build` as your
+  first step once you open it locally, and let me know if anything doesn't compile so I can fix it.
+
+## Infrastructure layer notes
+
+- **IFileStorageService's contract lives in Application** (`Application/Interfaces/IFileStorageService.cs`),
+  implemented here as `LocalFileStorageService` — saves under `wwwroot/uploads/{subFolder}/` with a
+  GUID filename and an extension whitelist (jpg/jpeg/png/gif/webp). Swappable for cloud storage later
+  without touching any calling code, since Web/Application only ever see the interface.
+- **Backup/restore uses SQL Server's native T-SQL** (`BACKUP DATABASE` / `RESTORE DATABASE`), not a
+  custom export format — this is simpler and more reliable than reinventing binary export/import, but
+  note the backup file path must be reachable by the **SQL Server service account**, which is only
+  guaranteed to be the same machine as the web app in a single-server deployment. `Restore` switches
+  the DB to `SINGLE_USER` first since SQL Server won't restore over an in-use database.
+- **Serilog writes to three sinks**: console (dev), a rolling daily file under `Logs/`, and a
+  `Warning`+ SQL Server table (`ApplicationLogs`, auto-created) so errors are queryable from within
+  the app later without grepping log files.
+- **NotificationGenerationJob** is a `BackgroundService` (not a full job scheduler like Hangfire/Quartz —
+  didn't want to add a dependency the spec didn't ask for) that re-scans every 30 minutes. Since
+  `INotificationService.GenerateNotificationsAsync()` already dedupes against existing unread
+  notifications, running it more often than needed is harmless.
+- Infrastructure depends on Domain, Application, **and Persistence** (needs the connection string and,
+  indirectly, `GroceryStoreDbContext`'s database name for the backup service) — this is the one layer
+  that's allowed to see everything below it.
+
+## Web layer notes
+
+- **Permissions, not just roles**: `[Authorize(Policy = Permissions.ProductsManagement)]` etc. on every
+  controller, backed by `RolePermissions` (a static Role→Permission table) and a custom
+  `PermissionAuthorizationHandler`. Admin gets everything; Cashier gets Sales+Reports; StoreKeeper gets
+  everything except Sales/Users — matching the spec's permission list without a full DB-editable ACL
+  system (that's the seam to extend if you need per-user overrides later).
+- **The POS screen is the centerpiece**: `Views/POS/Index.cshtml` is a single-page cart experience —
+  type-ahead product search (also barcode-scanner-friendly, since a scanner just types+Enters into the
+  same box), live cart totals, a customer picker for credit/partial sales, and a `fetch()` checkout that
+  calls `SalesInvoiceService.CheckoutAsync` and opens a print-ready receipt in a new tab. Checkout posts
+  JSON, so `Program.cs` reconfigures antiforgery to accept the token via header instead of a form field.
+- **Purchases are Draft → Approve**, matching the Application layer's workflow: `Create` saves a draft,
+  and a separate "اعتماد الفاتورة" (Approve) button on the details page triggers the actual stock/balance/
+  cash transaction. Purchase/Sales Returns are created from an approved/completed invoice's details page.
+- **Arabic RTL throughout** (`<html lang="ar" dir="rtl">`, Bootstrap's RTL build, Arabic labels/messages)
+  since the spec calls for Arabic RTL support; the localization middleware is wired up if you want to add
+  an English toggle later.
+- **DataTables + SweetAlert2** are wired via small shared JS helpers (`initDataTable`, `confirmDelete`,
+  `toast`) rather than repeating boilerplate on every page.
+- I still can't compile or run this in the sandbox (no .NET SDK), so treat this as thoroughly-reasoned-
+  through but not machine-verified. Likely first-build issues to watch for: NuGet package version pins
+  (I used plausible-for-.NET-10 versions but should be checked against what's actually on nuget.org when
+  you restore), and any namespace typo I couldn't catch without a compiler.
+
+## Getting started once you have the .NET 10 SDK
+
+```
+cd GroceryStore
+dotnet restore
+dotnet ef migrations add InitialCreate -p GroceryStore.Persistence -s GroceryStore.Web
+dotnet run --project GroceryStore.Web
+```
+
+Update `GroceryStore.Web/appsettings.json`'s connection string for your SQL Server instance first.
+On first run, `Program.cs` auto-applies migrations and seeds the three roles plus a default Admin login:
+**admin@grocerystore.local / Admin@12345** (change this immediately in a real deployment).
+
+## What's deliberately left as follow-up work
+
+- **Barcode scanner hardware integration**: the POS search box already accepts scanner input (scanners
+  type + Enter like a keyboard), but there's no explicit scan-confirmation UX polish.
+- **Client-side validation coverage**: server-side FluentValidation + `ModelState` are complete everywhere;
+  a few of the more improvised views (POS, dynamic line-item tables) rely on JS-side checks rather than
+  `asp-validation-for`, since those fields aren't simple model-bound inputs.
+- **Reports as exportable PDF/Excel**: currently in-browser tables only; the `pdf`/`xlsx` skills could
+  generate downloadable versions of any `IReportService` result if you want that next.
+- Let me know if you'd like me to harden any specific area (tests, exact NuGet versions, a CI pipeline,
+  or turning any of the "lighter" screens — e.g. the count/adjustment views — into fuller experiences).

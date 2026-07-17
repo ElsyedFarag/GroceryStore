@@ -1,0 +1,35 @@
+@model SalesInvoiceDto
+@{
+    ViewData["Title"] = "تفاصيل الفاتورة";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h3><i class="bi bi-receipt"></i> فاتورة: @Model.InvoiceNumber</h3>
+    <div>
+        <a asp-controller="POS" asp-action="Receipt" asp-route-id="@Model.Id" class="btn btn-outline-secondary" target="_blank"><i class="bi bi-printer"></i> طباعة</a>
+        <a asp-controller="SalesReturns" asp-action="Create" asp-route-salesInvoiceId="@Model.Id" class="btn btn-outline-warning"><i class="bi bi-arrow-return-left"></i> إنشاء مرتجع</a>
+    </div>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-md-3"><div class="card"><div class="card-body"><div class="text-muted small">العميل</div><div class="fw-bold">@(Model.CustomerName ?? "عميل نقدي")</div></div></div></div>
+    <div class="col-md-3"><div class="card"><div class="card-body"><div class="text-muted small">التاريخ</div><div class="fw-bold">@Model.Date.ToLocalTime().ToString("yyyy-MM-dd HH:mm")</div></div></div></div>
+    <div class="col-md-3"><div class="card"><div class="card-body"><div class="text-muted small">الإجمالي</div><div class="fw-bold">@Model.TotalAmount.ToString("C")</div></div></div></div>
+    <div class="col-md-3"><div class="card"><div class="card-body"><div class="text-muted small">المتبقي</div><div class="fw-bold text-danger">@Model.RemainingAmount.ToString("C")</div></div></div></div>
+</div>
+
+<div class="card">
+    <div class="card-body">
+        <table class="table">
+            <thead><tr><th>المنتج</th><th>الكمية</th><th>السعر</th><th>الخصم</th><th>الإجمالي</th></tr></thead>
+            <tbody>
+                @foreach (var item in Model.Items)
+                {
+                    <tr><td>@item.ProductName</td><td>@item.Quantity</td><td>@item.Price.ToString("C")</td><td>@item.Discount.ToString("C")</td><td>@item.Total.ToString("C")</td></tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<a asp-action="Index" class="btn btn-outline-secondary mt-3">العودة للقائمة</a>

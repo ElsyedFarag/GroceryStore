@@ -1,0 +1,92 @@
+@model DashboardViewModel
+@{
+    ViewData["Title"] = "لوحة التحكم";
+}
+
+<h3 class="mb-4"><i class="bi bi-speedometer2"></i> لوحة التحكم</h3>
+
+<div class="row g-3 mb-4">
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-body">
+                <div class="text-muted small">مبيعات اليوم</div>
+                <div class="fs-3 fw-bold">@Model.TodaySales.ToString("C")</div>
+                <div class="text-muted small">@Model.TodayInvoiceCount فاتورة</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-body">
+                <div class="text-muted small">رصيد الصندوق</div>
+                <div class="fs-3 fw-bold">@Model.CashBoxBalance.ToString("C")</div>
+                <a asp-controller="CashBox" asp-action="Index" class="small">عرض التفاصيل</a>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-body">
+                <div class="text-muted small">تنبيهات غير مقروءة</div>
+                <div class="fs-3 fw-bold">@Model.Notifications.Count</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-3">
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header">مبيعات آخر 7 أيام</div>
+            <div class="card-body">
+                <canvas id="salesChart" height="180"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header"><i class="bi bi-exclamation-triangle text-danger"></i> منتجات منخفضة المخزون</div>
+            <ul class="list-group list-group-flush">
+                @if (!Model.LowStockProducts.Any())
+                {
+                    <li class="list-group-item text-muted">لا توجد منتجات منخفضة المخزون حالياً</li>
+                }
+                @foreach (var p in Model.LowStockProducts.Take(8))
+                {
+                    <li class="list-group-item d-flex justify-content-between">
+                        <span>@p.ProductName</span>
+                        <span class="badge low-stock-badge">@p.CurrentStock / @p.MinimumStock</span>
+                    </li>
+                }
+            </ul>
+        </div>
+    </div>
+</div>
+
+<div class="card mt-3">
+    <div class="card-header"><i class="bi bi-bell"></i> التنبيهات</div>
+    <ul class="list-group list-group-flush">
+        @if (!Model.Notifications.Any())
+        {
+            <li class="list-group-item text-muted">لا توجد تنبيهات جديدة</li>
+        }
+        @foreach (var n in Model.Notifications.Take(10))
+        {
+            <li class="list-group-item">@n.Message <span class="text-muted small">(@n.CreatedAt.ToLocalTime().ToString("g"))</span></li>
+        }
+    </ul>
+</div>
+
+@section Scripts {
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script>
+        const labels = @Html.Raw(Json.Serialize(Model.Last7DaysSales.Select(d => d.Date.ToString("MM/dd"))));
+        const data = @Html.Raw(Json.Serialize(Model.Last7DaysSales.Select(d => d.TotalSales)));
+        new Chart(document.getElementById('salesChart'), {
+            type: 'line',
+            data: { labels: labels, datasets: [{ label: 'المبيعات', data: data, borderColor: '#0d6efd', tension: 0.3 }] },
+            options: { plugins: { legend: { display: false } } }
+        });
+    </script>
+}

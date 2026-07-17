@@ -1,0 +1,205 @@
+using AutoMapper;
+using GroceryStore.Application.Common;
+using GroceryStore.Application.DTOs;
+using GroceryStore.Application.Interfaces;
+using GroceryStore.Domain.Entities;
+using GroceryStore.Domain.Enums;
+using GroceryStore.Domain.Interfaces;
+using Microsoft.EntityFrameworkCore;
+
+namespace GroceryStore.Application.Services;
+
+public class SalesInvoiceService : ISalesInvoiceService
+{
+    private readonly IUnitOfWork _uow;
+    private readonly IMapper _mapper;
+
+    public SalesInvoiceService(IUnitOfWork uow, IMapper mapper)
+    {
+        _uow = uow;
+        _mapper = mapper;
+    }
+
+    public async Task<Result<SalesInvoiceDto>> CheckoutAsync(CreateSalesInvoiceDto dto, CancellationToken ct = default)
+    {
+        var numberTaken = await _uow.SalesInvoices.ExistsAsync(s => s.InvoiceNumber == dto.InvoiceNumber, ct);
+        if (numberTaken)
+            return Result<SalesInvoiceDto>.Failure("An invoice with this number already exists.");
+
+        if (dto.CustomerId.HasValue)
+        {
+            var customerExists = await _uow.Customers.ExistsAsync(c => c.Id == dto.CustomerId.Value, ct);
+            if (!customerExists)
+                return Result<SalesInvoiceDto>.Failure("Customer not found.");
+        }
+
+        var cashBox = await _uow.CashBoxes.Query().FirstOrDefaultAsync(ct);
+        if (cashBox is null)
+            return Result<SalesInvoiceDto>.Failure("No cash box is open. Open the cash box before processing sales.");
+
+        // Load all products up front, both to price the sale server-side (never trust client-sent prices)
+        // and to validate stock availability before committing to anything.
+        var productIds = dto.Items.Select(i => i.ProductId).Distinct().ToList();
+        var products = await _uow.Products.Query()
+            .Where(p => productIds.Contains(p.Id))
+            .ToDictionaryAsync(p => p.Id, ct);
+
+        if (products.Count != productIds.Count)
+            return Result<SalesInvoiceDto>.Failure("One or more products in the cart could not be found.");
+
+        foreach (var line in dto.Items)
+        {
+            var product = products[line.ProductId];
+
+            if (!product.IsActive)
+                return Result<SalesInvoiceDto>.Failure($"Product '{product.Name}' is not active and cannot be sold.");
+
+            if (product.CurrentStock < line.Quantity)
+                return Result<SalesInvoiceDto>.Failure($"Insufficient stock for '{product.Name}'. Available: {product.CurrentStock}, requested: {line.Quantity}.");
+        }
+
+        var subTotal = dto.Items.Sum(i => products[i.ProductId].SellingPrice * i.Quantity);
+        var itemDiscounts = dto.Items.Sum(i => i.Discount);
+        var total = subTotal - itemDiscounts - dto.Discount;
+
+        if (total < 0)
+            return Result<SalesInvoiceDto>.Failure("Total discount cannot exceed the subtotal.");
+
+        if (dto.PaidAmount > total)
+            return Result<SalesInvoiceDto>.Failure("Paid amount cannot exceed the invoice total.");
+
+        if (!dto.CustomerId.HasValue && dto.PaidAmount < total)
+            return Result<SalesInvoiceDto>.Failure("A walk-in sale (no customer selected) must be paid in full; select a customer to allow credit or partial payment.");
+
+        await _uow.BeginTransactionAsync(ct);
+        try
+        {
+            var invoice = new SalesInvoice
+            {
+                InvoiceNumber = dto.InvoiceNumber,
+                CustomerId = dto.CustomerId,
+                Date = DateTime.UtcNow,
+                SubTotal = subTotal,
+                Discount = itemDiscounts + dto.Discount,
+                TotalAmount = total,
+                PaidAmount = dto.PaidAmount,
+                PaymentMethod = dto.PaymentMethod,
+                Status = InvoiceStatus.Approved, // sales complete immediately, unlike purchases
+                CashierId = dto.CashierId,
+                Items = dto.Items.Select(i => new SalesInvoiceItem
+                {
+                    ProductId = i.ProductId,
+                    Quantity = i.Quantity,
+                    Price = products[i.ProductId].SellingPrice,
+                    Discount = i.Discount
+                }).ToList()
+            };
+
+            await _uow.SalesInvoices.AddAsync(invoice, ct);
+            await _uow.SaveChangesAsync(ct); // flush so invoice.Id is available for ledger references
+
+            // Decrease stock + write an InventoryTransaction per line.
+            foreach (var line in dto.Items)
+            {
+                var product = products[line.ProductId];
+                product.CurrentStock -= line.Quantity;
+                _uow.Products.Update(product);
+
+                await _uow.InventoryTransactions.AddAsync(new InventoryTransaction
+                {
+                    ProductId = product.Id,
+                    Type = InventoryTransactionType.Sale,
+                    QuantityChange = -line.Quantity,
+                    StockBalanceAfter = product.CurrentStock,
+                    ReferenceType = nameof(SalesInvoice),
+                    ReferenceId = invoice.Id,
+                    CreatedBy = dto.CashierId
+                }, ct);
+            }
+
+            // Update customer balance by whatever remains unpaid.
+            if (dto.CustomerId.HasValue && invoice.RemainingAmount > 0)
+            {
+                var customer = await _uow.Customers.GetByIdAsync(dto.CustomerId.Value, ct);
+                customer!.CurrentBalance += invoice.RemainingAmount;
+                _uow.Customers.Update(customer);
+            }
+
+            // Update the cash box with whatever was actually paid now.
+            if (dto.PaidAmount > 0)
+            {
+                cashBox.CurrentBalance += dto.PaidAmount;
+                _uow.CashBoxes.Update(cashBox);
+
+                await _uow.CashTransactions.AddAsync(new CashTransaction
+                {
+                    CashBoxId = cashBox.Id,
+                    Type = CashTransactionType.Income,
+                    Source = CashTransactionSource.Sale,
+                    Amount = dto.PaidAmount,
+                    ReferenceType = nameof(SalesInvoice),
+                    ReferenceId = invoice.Id,
+                    CreatedBy = dto.CashierId
+                }, ct);
+            }
+
+            await _uow.CommitTransactionAsync(ct);
+
+            return Result<SalesInvoiceDto>.Success(await LoadDtoAsync(invoice.Id, ct));
+        }
+        catch
+        {
+            await _uow.RollbackTransactionAsync(ct);
+            throw;
+        }
+    }
+
+    public async Task<SalesInvoiceDto?> GetByIdAsync(int id, CancellationToken ct = default)
+    {
+        var invoice = await _uow.SalesInvoices.Query()
+            .Include(s => s.Customer)
+            .Include(s => s.Items).ThenInclude(i => i.Product)
+            .FirstOrDefaultAsync(s => s.Id == id, ct);
+
+        return invoice is null ? null : _mapper.Map<SalesInvoiceDto>(invoice);
+    }
+
+    public async Task<PagedResult<SalesInvoiceDto>> SearchAsync(PagedRequest request, int? customerId = null, CancellationToken ct = default)
+    {
+        var query = _uow.SalesInvoices.Query()
+            .Include(s => s.Customer)
+            .Include(s => s.Items).ThenInclude(i => i.Product)
+            .AsQueryable();
+
+        if (customerId.HasValue)
+            query = query.Where(s => s.CustomerId == customerId.Value);
+
+        if (!string.IsNullOrWhiteSpace(request.SearchTerm))
+            query = query.Where(s => s.InvoiceNumber.Contains(request.SearchTerm));
+
+        var total = await query.CountAsync(ct);
+        var items = await query
+            .OrderByDescending(s => s.Date)
+            .Skip((request.PageNumber - 1) * request.PageSize)
+            .Take(request.PageSize)
+            .ToListAsync(ct);
+
+        return new PagedResult<SalesInvoiceDto>
+        {
+            Items = _mapper.Map<List<SalesInvoiceDto>>(items),
+            TotalCount = total,
+            PageNumber = request.PageNumber,
+            PageSize = request.PageSize
+        };
+    }
+
+    private async Task<SalesInvoiceDto> LoadDtoAsync(int id, CancellationToken ct)
+    {
+        var invoice = await _uow.SalesInvoices.Query()
+            .Include(s => s.Customer)
+            .Include(s => s.Items).ThenInclude(i => i.Product)
+            .FirstAsync(s => s.Id == id, ct);
+
+        return _mapper.Map<SalesInvoiceDto>(invoice);
+    }
+}

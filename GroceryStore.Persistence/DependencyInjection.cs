@@ -1,0 +1,37 @@
+using GroceryStore.Domain.Interfaces;
+using GroceryStore.Persistence.Identity;
+using GroceryStore.Persistence.Repositories;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace GroceryStore.Persistence;
+
+public static class DependencyInjection
+{
+    public static IServiceCollection AddPersistence(this IServiceCollection services, IConfiguration configuration)
+    {
+        var connectionString = configuration.GetConnectionString("DefaultConnection")
+            ?? throw new InvalidOperationException("Connection string 'DefaultConnection' not found.");
+
+        services.AddDbContext<GroceryStoreDbContext>(options =>
+            options.UseSqlServer(connectionString, sql =>
+                sql.MigrationsAssembly(typeof(GroceryStoreDbContext).Assembly.FullName)));
+
+        services.AddIdentity<ApplicationUser, IdentityRole>(options =>
+        {
+            // Reasonable defaults for a POS/back-office system; tighten as needed.
+            options.Password.RequiredLength = 8;
+            options.Password.RequireNonAlphanumeric = false;
+            options.Lockout.MaxFailedAccessAttempts = 5;
+            options.User.RequireUniqueEmail = false; // cashiers may not have email addresses
+        })
+            .AddEntityFrameworkStores<GroceryStoreDbContext>()
+            .AddDefaultTokenProviders();
+
+        services.AddScoped<IUnitOfWork, UnitOfWork>();
+
+        return services;
+    }
+}

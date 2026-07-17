@@ -1,0 +1,39 @@
+@model LoginViewModel
+@{
+    ViewData["Title"] = "تسجيل الدخول";
+    Layout = "_Layout";
+}
+
+<div class="d-flex align-items-center justify-content-center" style="min-height:100vh;">
+    <div class="card shadow-sm" style="width: 380px;">
+        <div class="card-body p-4">
+            <h4 class="text-center mb-4"><i class="bi bi-shop"></i> نظام إدارة محل البقالة</h4>
+
+            <form asp-action="Login" method="post">
+                <input type="hidden" asp-for="ReturnUrl" />
+                <div asp-validation-summary="ModelOnly" class="text-danger small mb-2"></div>
+
+                <div class="mb-3">
+                    <label asp-for="UserNameOrEmail" class="form-label"></label>
+                    <input asp-for="UserNameOrEmail" class="form-control" autofocus />
+                    <span asp-validation-for="UserNameOrEmail" class="text-danger small"></span>
+                </div>
+
+                <div class="mb-3">
+                    <label asp-for="Password" class="form-label"></label>
+                    <input asp-for="Password" class="form-control" />
+                    <span asp-validation-for="Password" class="text-danger small"></span>
+                </div>
+
+                <div class="form-check mb-3">
+                    <input asp-for="RememberMe" class="form-check-input" />
+                    <label asp-for="RememberMe" class="form-check-label"></label>
+                </div>
+
+                <button type="submit" class="btn btn-primary w-100">
+                    <i class="bi bi-box-arrow-in-left"></i> دخول
+                </button>
+            </form>
+        </div>
+    </div>
+</div>

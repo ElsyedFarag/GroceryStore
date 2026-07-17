@@ -1,0 +1,43 @@
+@model PagedResult<ExpenseDto>
+@{
+    ViewData["Title"] = "المصروفات";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h3><i class="bi bi-receipt-cutoff"></i> المصروفات</h3>
+    <a asp-action="Create" class="btn btn-primary"><i class="bi bi-plus-lg"></i> إضافة مصروف</a>
+</div>
+
+<div class="card">
+    <div class="card-body">
+        <table class="table table-hover align-middle">
+            <thead><tr><th>التاريخ</th><th>الفئة</th><th>المبلغ</th><th>ملاحظات</th><th class="text-end">إجراءات</th></tr></thead>
+            <tbody>
+                @foreach (var e in Model.Items)
+                {
+                    <tr>
+                        <td>@e.Date.ToString("yyyy-MM-dd")</td>
+                        <td>@e.Category</td>
+                        <td>@e.Amount.ToString("C")</td>
+                        <td>@e.Notes</td>
+                        <td class="text-end">
+                            <form asp-action="Delete" asp-route-id="@e.Id" method="post" class="d-inline" onsubmit="return confirmDelete(event)">
+                                <button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i></button>
+                            </form>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+
+        @if (Model.TotalPages > 1)
+        {
+            <nav><ul class="pagination">
+                @for (int i = 1; i <= Model.TotalPages; i++)
+                {
+                    <li class="page-item @(i == Model.PageNumber ? "active" : "")"><a class="page-link" asp-route-page="@i">@i</a></li>
+                }
+            </ul></nav>
+        }
+    </div>
+</div>

@@ -1,0 +1,55 @@
+@model CustomerStatementDto
+@{
+    ViewData["Title"] = "كشف حساب العميل";
+}
+
+<h3 class="mb-4"><i class="bi bi-file-text"></i> كشف حساب: @Model.CustomerName</h3>
+
+<div class="row g-3 mb-4">
+    <div class="col-md-4">
+        <div class="card"><div class="card-body">
+            <div class="text-muted small">الرصيد المستحق حالياً</div>
+            <div class="fs-3 fw-bold text-danger">@Model.CurrentBalance.ToString("C")</div>
+        </div></div>
+    </div>
+    <div class="col-md-8">
+        <div class="card"><div class="card-body">
+            <h6 class="mb-3">تسجيل دفعة</h6>
+            <form asp-action="RecordPayment" method="post" class="row g-2">
+                <input type="hidden" name="CustomerId" value="@Model.CustomerId" />
+                <div class="col-md-4">
+                    <input type="number" step="0.01" name="Amount" class="form-control" placeholder="المبلغ" required />
+                </div>
+                <div class="col-md-5">
+                    <input type="text" name="Notes" class="form-control" placeholder="ملاحظات (اختياري)" />
+                </div>
+                <div class="col-md-3">
+                    <button type="submit" class="btn btn-success w-100"><i class="bi bi-cash"></i> تسجيل الدفعة</button>
+                </div>
+            </form>
+        </div></div>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-body">
+        <table class="table table-hover">
+            <thead><tr><th>التاريخ</th><th>النوع</th><th>المرجع</th><th>مدين</th><th>دائن</th><th>الرصيد</th></tr></thead>
+            <tbody>
+                @foreach (var line in Model.Lines)
+                {
+                    <tr>
+                        <td>@line.Date.ToString("yyyy-MM-dd")</td>
+                        <td>@line.TransactionType</td>
+                        <td>@line.Reference</td>
+                        <td>@(line.Debit > 0 ? line.Debit.ToString("C") : "")</td>
+                        <td>@(line.Credit > 0 ? line.Credit.ToString("C") : "")</td>
+                        <td class="fw-bold">@line.RunningBalance.ToString("C")</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<a asp-action="Index" class="btn btn-outline-secondary mt-3">العودة لقائمة العملاء</a>

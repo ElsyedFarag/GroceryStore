@@ -1,0 +1,50 @@
+using GroceryStore.Application.Common;
+using GroceryStore.Application.DTOs;
+
+namespace GroceryStore.Application.Interfaces;
+
+public interface ICashBoxService
+{
+    Task<CashBoxDto?> GetMainCashBoxAsync(CancellationToken ct = default);
+    Task<Result<CashBoxDto>> OpenAsync(OpenCashBoxDto dto, CancellationToken ct = default);
+    Task<Result> RecordManualTransactionAsync(RecordManualCashTransactionDto dto, string? createdByUserId, CancellationToken ct = default);
+    Task<PagedResult<CashTransactionDto>> GetTransactionsAsync(PagedRequest request, DateTime? date = null, CancellationToken ct = default);
+    Task<Result<DailyClosingResultDto>> CloseAsync(CloseCashBoxDto dto, CancellationToken ct = default);
+}
+
+public interface IExpenseService
+{
+    Task<Result<ExpenseDto>> CreateAsync(CreateExpenseDto dto, CancellationToken ct = default);
+    Task<Result> DeleteAsync(int id, CancellationToken ct = default);
+    Task<PagedResult<ExpenseDto>> SearchAsync(PagedRequest request, CancellationToken ct = default);
+}
+
+public interface IReportService
+{
+    Task<IReadOnlyList<SalesReportRowDto>> GetDailySalesAsync(ReportDateRangeDto range, CancellationToken ct = default);
+    Task<IReadOnlyList<SalesReportRowDto>> GetMonthlySalesAsync(int year, CancellationToken ct = default);
+    Task<IReadOnlyList<SalesByProductRowDto>> GetSalesByProductAsync(ReportDateRangeDto range, CancellationToken ct = default);
+    Task<IReadOnlyList<SalesByCustomerRowDto>> GetSalesByCustomerAsync(ReportDateRangeDto range, CancellationToken ct = default);
+
+    Task<IReadOnlyList<PurchasesBySupplierRowDto>> GetPurchasesBySupplierAsync(ReportDateRangeDto range, CancellationToken ct = default);
+    Task<IReadOnlyList<PurchasesByDateRowDto>> GetPurchasesByDateAsync(ReportDateRangeDto range, CancellationToken ct = default);
+
+    Task<IReadOnlyList<CurrentStockRowDto>> GetCurrentStockAsync(CancellationToken ct = default);
+    Task<IReadOnlyList<LowStockRowDto>> GetLowStockReportAsync(CancellationToken ct = default);
+    Task<IReadOnlyList<InventoryMovementRowDto>> GetInventoryMovementAsync(ReportDateRangeDto range, int? productId = null, CancellationToken ct = default);
+
+    Task<FinancialSummaryDto> GetFinancialSummaryAsync(ReportDateRangeDto range, CancellationToken ct = default);
+}
+
+public interface INotificationService
+{
+    Task<IReadOnlyList<NotificationDto>> GetUnreadAsync(CancellationToken ct = default);
+    Task MarkAsReadAsync(int id, CancellationToken ct = default);
+
+    /// <summary>
+    /// Scans for low-stock products, customers/suppliers over a debt threshold, and creates
+    /// Notification rows for anything not already flagged. Intended to run on a schedule
+    /// (see Infrastructure background job, next step) as well as after each sale/purchase.
+    /// </summary>
+    Task GenerateNotificationsAsync(CancellationToken ct = default);
+}

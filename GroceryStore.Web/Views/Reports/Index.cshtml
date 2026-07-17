@@ -1,0 +1,84 @@
+@model ReportsViewModel
+@{
+    ViewData["Title"] = "التقارير";
+}
+
+<h3 class="mb-4"><i class="bi bi-graph-up"></i> التقارير</h3>
+
+<form method="get" class="row g-2 mb-4">
+    <div class="col-md-3"><input type="date" name="from" value="@Model.From.ToString("yyyy-MM-dd")" class="form-control" /></div>
+    <div class="col-md-3"><input type="date" name="to" value="@Model.To.ToString("yyyy-MM-dd")" class="form-control" /></div>
+    <div class="col-md-2"><button type="submit" class="btn btn-primary w-100">تطبيق</button></div>
+</form>
+
+<div class="row g-3 mb-4">
+    <div class="col-md-3"><div class="card"><div class="card-body"><div class="text-muted small">إيرادات المبيعات</div><div class="fs-5 fw-bold text-success">@Model.FinancialSummary.TotalSalesRevenue.ToString("C")</div></div></div></div>
+    <div class="col-md-3"><div class="card"><div class="card-body"><div class="text-muted small">تكلفة المشتريات</div><div class="fs-5 fw-bold">@Model.FinancialSummary.TotalPurchaseCost.ToString("C")</div></div></div></div>
+    <div class="col-md-3"><div class="card"><div class="card-body"><div class="text-muted small">المصروفات</div><div class="fs-5 fw-bold text-danger">@Model.FinancialSummary.TotalExpenses.ToString("C")</div></div></div></div>
+    <div class="col-md-3"><div class="card"><div class="card-body"><div class="text-muted small">صافي الربح</div><div class="fs-5 fw-bold @(Model.FinancialSummary.NetProfit >= 0 ? "text-success" : "text-danger")">@Model.FinancialSummary.NetProfit.ToString("C")</div></div></div></div>
+</div>
+
+<ul class="nav nav-tabs mb-3" role="tablist">
+    <li class="nav-item"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#sales">المبيعات</button></li>
+    <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#purchases">المشتريات</button></li>
+    <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#stock">المخزون</button></li>
+</ul>
+
+<div class="tab-content">
+    <div class="tab-pane fade show active" id="sales">
+        <div class="row g-3">
+            <div class="col-md-6">
+                <div class="card"><div class="card-header">المبيعات اليومية</div><div class="card-body">
+                    <table class="table table-sm"><thead><tr><th>التاريخ</th><th>عدد الفواتير</th><th>الإجمالي</th></tr></thead>
+                    <tbody>@foreach (var r in Model.DailySales) { <tr><td>@r.Date.ToString("yyyy-MM-dd")</td><td>@r.InvoiceCount</td><td>@r.TotalSales.ToString("C")</td></tr> }</tbody></table>
+                </div></div>
+            </div>
+            <div class="col-md-6">
+                <div class="card"><div class="card-header">المبيعات حسب المنتج</div><div class="card-body">
+                    <table class="table table-sm"><thead><tr><th>المنتج</th><th>الكمية</th><th>الإيراد</th></tr></thead>
+                    <tbody>@foreach (var r in Model.SalesByProduct.Take(15)) { <tr><td>@r.ProductName</td><td>@r.QuantitySold</td><td>@r.TotalRevenue.ToString("C")</td></tr> }</tbody></table>
+                </div></div>
+            </div>
+            <div class="col-md-12">
+                <div class="card"><div class="card-header">المبيعات حسب العميل</div><div class="card-body">
+                    <table class="table table-sm"><thead><tr><th>العميل</th><th>عدد الفواتير</th><th>الإجمالي</th></tr></thead>
+                    <tbody>@foreach (var r in Model.SalesByCustomer) { <tr><td>@r.CustomerName</td><td>@r.InvoiceCount</td><td>@r.TotalPurchased.ToString("C")</td></tr> }</tbody></table>
+                </div></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="tab-pane fade" id="purchases">
+        <div class="row g-3">
+            <div class="col-md-6">
+                <div class="card"><div class="card-header">المشتريات حسب المورد</div><div class="card-body">
+                    <table class="table table-sm"><thead><tr><th>المورد</th><th>عدد الفواتير</th><th>الإجمالي</th></tr></thead>
+                    <tbody>@foreach (var r in Model.PurchasesBySupplier) { <tr><td>@r.SupplierName</td><td>@r.InvoiceCount</td><td>@r.TotalPurchased.ToString("C")</td></tr> }</tbody></table>
+                </div></div>
+            </div>
+            <div class="col-md-6">
+                <div class="card"><div class="card-header">المشتريات حسب التاريخ</div><div class="card-body">
+                    <table class="table table-sm"><thead><tr><th>التاريخ</th><th>عدد الفواتير</th><th>الإجمالي</th></tr></thead>
+                    <tbody>@foreach (var r in Model.PurchasesByDate) { <tr><td>@r.Date.ToString("yyyy-MM-dd")</td><td>@r.InvoiceCount</td><td>@r.TotalAmount.ToString("C")</td></tr> }</tbody></table>
+                </div></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="tab-pane fade" id="stock">
+        <div class="row g-3">
+            <div class="col-md-6">
+                <div class="card"><div class="card-header">المخزون الحالي</div><div class="card-body" style="max-height:400px;overflow-y:auto;">
+                    <table class="table table-sm"><thead><tr><th>المنتج</th><th>الصنف</th><th>الكمية</th><th>قيمة المخزون</th></tr></thead>
+                    <tbody>@foreach (var r in Model.CurrentStock) { <tr><td>@r.ProductName</td><td>@r.CategoryName</td><td>@r.CurrentStock</td><td>@r.StockValue.ToString("C")</td></tr> }</tbody></table>
+                </div></div>
+            </div>
+            <div class="col-md-6">
+                <div class="card"><div class="card-header text-danger">مخزون منخفض</div><div class="card-body">
+                    <table class="table table-sm"><thead><tr><th>المنتج</th><th>الحالي</th><th>الحد الأدنى</th></tr></thead>
+                    <tbody>@foreach (var r in Model.LowStock) { <tr class="table-warning"><td>@r.ProductName</td><td>@r.CurrentStock</td><td>@r.MinimumStock</td></tr> }</tbody></table>
+                </div></div>
+            </div>
+        </div>
+    </div>
+</div>

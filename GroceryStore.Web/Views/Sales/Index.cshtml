@@ -1,0 +1,48 @@
+@model PagedResult<SalesInvoiceDto>
+@{
+    ViewData["Title"] = "فواتير المبيعات";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h3><i class="bi bi-receipt"></i> فواتير المبيعات</h3>
+    <a asp-controller="POS" asp-action="Index" class="btn btn-primary"><i class="bi bi-cash-register"></i> نقطة البيع</a>
+</div>
+
+<form method="get" class="row g-2 mb-3">
+    <div class="col-md-4"><input type="text" name="search" value="@ViewBag.Search" class="form-control" placeholder="بحث برقم الفاتورة..." /></div>
+    <div class="col-md-2"><button type="submit" class="btn btn-outline-primary w-100"><i class="bi bi-search"></i> بحث</button></div>
+</form>
+
+<div class="card">
+    <div class="card-body">
+        <table class="table table-hover align-middle">
+            <thead><tr><th>رقم الفاتورة</th><th>العميل</th><th>التاريخ</th><th>الإجمالي</th><th>المتبقي</th><th class="text-end">إجراءات</th></tr></thead>
+            <tbody>
+                @foreach (var inv in Model.Items)
+                {
+                    <tr>
+                        <td>@inv.InvoiceNumber</td>
+                        <td>@(inv.CustomerName ?? "عميل نقدي")</td>
+                        <td>@inv.Date.ToLocalTime().ToString("yyyy-MM-dd HH:mm")</td>
+                        <td>@inv.TotalAmount.ToString("C")</td>
+                        <td class="@(inv.RemainingAmount > 0 ? "text-danger" : "")">@inv.RemainingAmount.ToString("C")</td>
+                        <td class="text-end">
+                            <a asp-action="Details" asp-route-id="@inv.Id" class="btn btn-sm btn-outline-primary">عرض</a>
+                            <a asp-controller="POS" asp-action="Receipt" asp-route-id="@inv.Id" class="btn btn-sm btn-outline-secondary" target="_blank"><i class="bi bi-printer"></i></a>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+
+        @if (Model.TotalPages > 1)
+        {
+            <nav><ul class="pagination">
+                @for (int i = 1; i <= Model.TotalPages; i++)
+                {
+                    <li class="page-item @(i == Model.PageNumber ? "active" : "")"><a class="page-link" asp-route-page="@i" asp-route-search="@ViewBag.Search">@i</a></li>
+                }
+            </ul></nav>
+        }
+    </div>
+</div>

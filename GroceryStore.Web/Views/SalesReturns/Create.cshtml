@@ -1,0 +1,46 @@
+@model CreateSalesReturnDto
+@{
+    ViewData["Title"] = "مرتجع بيع";
+    var invoice = (SalesInvoiceDto)ViewBag.Invoice;
+}
+
+<h3 class="mb-4"><i class="bi bi-arrow-return-left"></i> مرتجع لفاتورة: @invoice.InvoiceNumber</h3>
+
+<div class="card">
+    <div class="card-body">
+        <form asp-action="Create" method="post">
+            <input type="hidden" asp-for="SalesInvoiceId" />
+            <div class="mb-3">
+                <label asp-for="ReturnNumber" class="form-label">رقم المرتجع</label>
+                <input asp-for="ReturnNumber" class="form-control" style="max-width:300px;" />
+            </div>
+
+            <table class="table">
+                <thead><tr><th>المنتج</th><th>الكمية المباعة</th><th>الكمية المرتجعة</th><th>السعر</th></tr></thead>
+                <tbody>
+                    @for (int i = 0; i < invoice.Items.Count; i++)
+                    {
+                        var item = invoice.Items[i];
+                        <tr>
+                            <td>@item.ProductName</td>
+                            <td>@item.Quantity</td>
+                            <td style="width:130px;">
+                                <input type="hidden" name="Items[@i].ProductId" value="@item.ProductId" />
+                                <input type="number" step="0.001" min="0" max="@item.Quantity" name="Items[@i].Quantity" value="0" class="form-control form-control-sm" />
+                            </td>
+                            <td>@item.Price.ToString("C")</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+
+            <div class="mb-3">
+                <label asp-for="Notes" class="form-label">ملاحظات</label>
+                <textarea asp-for="Notes" class="form-control" rows="2"></textarea>
+            </div>
+
+            <button type="submit" class="btn btn-primary"><i class="bi bi-check-lg"></i> تسجيل المرتجع</button>
+            <a asp-controller="Sales" asp-action="Details" asp-route-id="@invoice.Id" class="btn btn-outline-secondary">إلغاء</a>
+        </form>
+    </div>
+</div>

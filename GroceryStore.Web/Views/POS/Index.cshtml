@@ -1,0 +1,207 @@
+@{
+    ViewData["Title"] = "نقطة البيع";
+    Layout = "_Layout";
+}
+
+<div class="row g-3">
+    <!-- Product search / grid -->
+    <div class="col-md-8">
+        <div class="card mb-3">
+            <div class="card-body">
+                <input type="text" id="scanInput" class="form-control form-control-lg" placeholder="امسح الباركود أو ابحث عن منتج..." autofocus />
+            </div>
+        </div>
+        <div class="row g-2" id="productGrid" style="max-height: 70vh; overflow-y:auto;"></div>
+    </div>
+
+    <!-- Cart -->
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between">
+                <span><i class="bi bi-cart"></i> السلة</span>
+                <button class="btn btn-sm btn-outline-danger" id="clearCartBtn">تفريغ</button>
+            </div>
+            <div class="card-body p-0">
+                <table class="table table-sm mb-0">
+                    <thead><tr><th>المنتج</th><th>الكمية</th><th>السعر</th><th></th></tr></thead>
+                    <tbody id="cartBody"></tbody>
+                </table>
+            </div>
+            <div class="card-footer">
+                <div class="mb-2">
+                    <label class="form-label small">العميل (اختياري - مطلوب للدفع الآجل)</label>
+                    <select id="customerSelect" class="form-select form-select-sm"><option value="">-- عميل نقدي --</option></select>
+                </div>
+                <div class="row g-2 mb-2">
+                    <div class="col-6">
+                        <label class="form-label small">الخصم الإجمالي</label>
+                        <input type="number" id="discountInput" class="form-control form-control-sm" value="0" step="0.01" />
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label small">طريقة الدفع</label>
+                        <select id="paymentMethodSelect" class="form-select form-select-sm">
+                            <option value="1">نقدي</option>
+                            <option value="2">آجل</option>
+                            <option value="3">دفع جزئي</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="mb-2" id="paidAmountWrapper">
+                    <label class="form-label small">المبلغ المدفوع</label>
+                    <input type="number" id="paidAmountInput" class="form-control form-control-sm" step="0.01" />
+                </div>
+
+                <div class="d-flex justify-content-between fs-5 fw-bold mb-2">
+                    <span>الإجمالي</span>
+                    <span id="totalDisplay">0.00</span>
+                </div>
+
+                <button class="btn btn-primary w-100 btn-lg" id="checkoutBtn"><i class="bi bi-cash-register"></i> إتمام البيع</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@Html.AntiForgeryToken()
+
+@section Scripts {
+    <script>
+        let cart = []; // { productId, name, price, quantity, discount, stock }
+
+        async function searchProducts(term) {
+            const res = await fetch(`/POS/SearchProducts?term=${encodeURIComponent(term || '')}`);
+            const products = await res.json();
+            renderProductGrid(products);
+        }
+
+        function renderProductGrid(products) {
+            const grid = document.getElementById('productGrid');
+            grid.innerHTML = products.map(p => `
+                <div class="col-6 col-lg-4">
+                    <div class="card pos-product-card h-100" onclick="addToCart(${p.id}, '${p.name.replace(/'/g, "\\'")}', ${p.sellingPrice}, ${p.currentStock})">
+                        <div class="card-body text-center">
+                            <div class="fw-bold">${p.name}</div>
+                            <div class="text-muted small">${p.barcode}</div>
+                            <div class="text-primary fw-bold">${p.sellingPrice.toFixed(2)}</div>
+                            <div class="text-muted small">متوفر: ${p.currentStock}</div>
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function addToCart(productId, name, price, stock) {
+            const existing = cart.find(i => i.productId === productId);
+            if (existing) {
+                if (existing.quantity + 1 > stock) { toast('الكمية المطلوبة تتجاوز المخزون المتاح', 'error'); return; }
+                existing.quantity++;
+            } else {
+                if (stock <= 0) { toast('هذا المنتج غير متوفر في المخزون', 'error'); return; }
+                cart.push({ productId, name, price, quantity: 1, discount: 0, stock });
+            }
+            renderCart();
+        }
+
+        function renderCart() {
+            const body = document.getElementById('cartBody');
+            body.innerHTML = cart.map((item, idx) => `
+                <tr>
+                    <td>${item.name}</td>
+                    <td><input type="number" min="0.001" step="0.001" value="${item.quantity}" class="form-control form-control-sm" style="width:70px" onchange="updateQty(${idx}, this.value)" /></td>
+                    <td>${(item.price * item.quantity - item.discount).toFixed(2)}</td>
+                    <td><button class="btn btn-sm btn-outline-danger" onclick="removeItem(${idx})"><i class="bi bi-x"></i></button></td>
+                </tr>
+            `).join('');
+            updateTotal();
+        }
+
+        function updateQty(idx, value) {
+            const qty = parseFloat(value) || 0;
+            if (qty > cart[idx].stock) { toast('الكمية تتجاوز المخزون المتاح', 'error'); renderCart(); return; }
+            cart[idx].quantity = qty;
+            renderCart();
+        }
+
+        function removeItem(idx) { cart.splice(idx, 1); renderCart(); }
+
+        document.getElementById('clearCartBtn').addEventListener('click', () => { cart = []; renderCart(); });
+
+        function updateTotal() {
+            const subTotal = cart.reduce((sum, i) => sum + i.price * i.quantity - i.discount, 0);
+            const discount = parseFloat(document.getElementById('discountInput').value) || 0;
+            const total = Math.max(0, subTotal - discount);
+            document.getElementById('totalDisplay').textContent = total.toFixed(2);
+
+            const paymentMethod = document.getElementById('paymentMethodSelect').value;
+            const paidInput = document.getElementById('paidAmountInput');
+            if (paymentMethod === '1') paidInput.value = total.toFixed(2); // cash = pay in full automatically
+            return total;
+        }
+
+        document.getElementById('discountInput').addEventListener('input', updateTotal);
+        document.getElementById('paymentMethodSelect').addEventListener('change', updateTotal);
+
+        let scanTimeout;
+        document.getElementById('scanInput').addEventListener('input', (e) => {
+            clearTimeout(scanTimeout);
+            scanTimeout = setTimeout(() => searchProducts(e.target.value), 250);
+        });
+
+        // Load initial customer list.
+        (async function loadCustomers() {
+            const res = await fetch('/POS/SearchCustomers?term=');
+            const customers = await res.json();
+            const select = document.getElementById('customerSelect');
+            customers.forEach(c => {
+                const opt = document.createElement('option');
+                opt.value = c.id;
+                opt.textContent = `${c.name} (مستحق: ${c.currentBalance.toFixed(2)})`;
+                select.appendChild(opt);
+            });
+        })();
+
+        searchProducts(''); // initial product grid load
+
+        document.getElementById('checkoutBtn').addEventListener('click', async () => {
+            if (cart.length === 0) { toast('السلة فارغة', 'error'); return; }
+
+            const total = updateTotal();
+            const customerId = document.getElementById('customerSelect').value || null;
+            const paymentMethod = parseInt(document.getElementById('paymentMethodSelect').value);
+            const paidAmount = parseFloat(document.getElementById('paidAmountInput').value) || 0;
+
+            if (!customerId && paidAmount < total) {
+                toast('البيع النقدي بدون عميل يجب دفعه بالكامل', 'error');
+                return;
+            }
+
+            const payload = {
+                customerId: customerId ? parseInt(customerId) : null,
+                discount: parseFloat(document.getElementById('discountInput').value) || 0,
+                paidAmount: paidAmount,
+                paymentMethod: paymentMethod,
+                items: cart.map(i => ({ productId: i.productId, quantity: i.quantity, discount: i.discount }))
+            };
+
+            const token = document.querySelector('input[name="__RequestVerificationToken"]')?.value;
+
+            const res = await fetch('/POS/Checkout', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'RequestVerificationToken': token || '' },
+                body: JSON.stringify(payload)
+            });
+
+            if (!res.ok) {
+                const err = await res.json();
+                toast((err.errors || ['حدث خطأ']).join(' '), 'error');
+                return;
+            }
+
+            const data = await res.json();
+            cart = [];
+            renderCart();
+            window.open(data.receiptUrl, '_blank');
+            toast('تم إتمام عملية البيع بنجاح');
+        });
+    </script>
+}

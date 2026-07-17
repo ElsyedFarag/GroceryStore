@@ -1,0 +1,34 @@
+using System.Reflection;
+using FluentValidation;
+using GroceryStore.Application.Interfaces;
+using GroceryStore.Application.Mappings;
+using GroceryStore.Application.Services;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace GroceryStore.Application;
+
+public static class DependencyInjection
+{
+    public static IServiceCollection AddApplication(this IServiceCollection services)
+    {
+        services.AddAutoMapper(cfg => cfg.AddProfile<MappingProfile>());
+        services.AddValidatorsFromAssembly(Assembly.GetExecutingAssembly());
+
+        services.AddScoped<ICategoryService, CategoryService>();
+        services.AddScoped<IUnitService, UnitService>();
+        services.AddScoped<IProductService, ProductService>();
+        services.AddScoped<ISupplierService, SupplierService>();
+        services.AddScoped<ICustomerService, CustomerService>();
+        services.AddScoped<IPurchaseInvoiceService, PurchaseInvoiceService>();
+        services.AddScoped<IPurchaseReturnService, PurchaseReturnService>();
+        services.AddScoped<ISalesInvoiceService, SalesInvoiceService>();
+        services.AddScoped<ISalesReturnService, SalesReturnService>();
+        services.AddScoped<IInventoryService, InventoryService>();
+        services.AddScoped<ICashBoxService, CashBoxService>();
+        services.AddScoped<IExpenseService, ExpenseService>();
+        services.AddScoped<IReportService, ReportService>();
+        services.AddScoped<INotificationService, NotificationService>();
+
+        return services;
+    }
+}
