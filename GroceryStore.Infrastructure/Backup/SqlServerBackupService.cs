@@ -1,7 +1,10 @@
+using GroceryStore.Application.DTOs;
 using GroceryStore.Application.Interfaces;
+using GroceryStore.Infrastructure.Settings;
 using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 
 namespace GroceryStore.Infrastructure.Backup;
 
@@ -14,18 +17,20 @@ public class SqlServerBackupService : IDatabaseBackupService
 {
     private readonly string _connectionString;
     private readonly string _databaseName;
-    private readonly string _backupDirectory;
+    private readonly IOptionsMonitor<BackupOptions> _backupOptions;
     private readonly ILogger<SqlServerBackupService> _logger;
 
-    public SqlServerBackupService(IConfiguration configuration, ILogger<SqlServerBackupService> logger)
+    private string _backupDirectory => _backupOptions.CurrentValue.Directory;
+
+    public SqlServerBackupService(IConfiguration configuration, IOptionsMonitor<BackupOptions> backupOptions, ILogger<SqlServerBackupService> logger)
     {
         _connectionString = configuration.GetConnectionString("DefaultConnection")
             ?? throw new InvalidOperationException("Connection string 'DefaultConnection' not found.");
+        _backupOptions = backupOptions;
         _logger = logger;
 
         var builder = new SqlConnectionStringBuilder(_connectionString);
         _databaseName = builder.InitialCatalog;
-        _backupDirectory = configuration["Backup:Directory"] ?? "C:\\GroceryStoreBackups";
     }
 
     public async Task<BackupResult> CreateBackupAsync(CancellationToken ct = default)
@@ -37,8 +42,7 @@ public class SqlServerBackupService : IDatabaseBackupService
         // otherwise the DBA needs to pre-create/share _backupDirectory on the DB server itself.
         Directory.CreateDirectory(_backupDirectory);
 
-        var sql = $"BACKUP DATABASE [{_databaseName}] TO DISK = @path WITH FORMAT, INIT, NAME = @name, COMPRESSION;";
-
+        var sql = $"BACKUP DATABASE [{_databaseName}] TO DISK = @path WITH FORMAT, INIT, NAME = @name;";
         await using var connection = new SqlConnection(_connectionString);
         await connection.OpenAsync(ct);
         await using var command = new SqlCommand(sql, connection) { CommandTimeout = 600 };
@@ -86,5 +90,48 @@ public class SqlServerBackupService : IDatabaseBackupService
             .ToList();
 
         return Task.FromResult<IReadOnlyList<string>>(files);
+    }
+
+    public Task<IReadOnlyList<BackupFileDto>> ListBackupDetailsAsync(CancellationToken ct = default)
+    {
+        if (!Directory.Exists(_backupDirectory))
+            return Task.FromResult<IReadOnlyList<BackupFileDto>>(Array.Empty<BackupFileDto>());
+
+        var files = Directory.GetFiles(_backupDirectory, "*.bak")
+            .Select(f => new FileInfo(f))
+            .OrderByDescending(f => f.CreationTimeUtc)
+            .Select(f => new BackupFileDto(f.Name, f.FullName, f.Length, f.CreationTimeUtc))
+            .ToList();
+
+        return Task.FromResult<IReadOnlyList<BackupFileDto>>(files);
+    }
+
+    public Task DeleteBackupAsync(string fileName, CancellationToken ct = default)
+    {
+        // fileName comes from user input (a delete button in the UI) — resolve it strictly inside
+        // _backupDirectory so a crafted name like "..\\..\\appsettings.json" can't escape it.
+        var safeName = Path.GetFileName(fileName);
+        var fullPath = Path.Combine(_backupDirectory, safeName);
+
+        if (File.Exists(fullPath))
+        {
+            File.Delete(fullPath);
+            _logger.LogInformation("Backup file deleted: {Path}", fullPath);
+        }
+
+        return Task.CompletedTask;
+    }
+
+    public async Task ApplyRetentionAsync(int keepCount, CancellationToken ct = default)
+    {
+        if (keepCount <= 0) return;
+
+        var details = await ListBackupDetailsAsync(ct);
+        var toDelete = details.OrderByDescending(f => f.CreatedAtUtc).Skip(keepCount);
+
+        foreach (var file in toDelete)
+        {
+            await DeleteBackupAsync(file.FileName, ct);
+        }
     }
 }

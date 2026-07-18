@@ -32,9 +32,9 @@
                 <label asp-for="Role" class="form-label"></label>
                 <select asp-for="Role" class="form-select">
                     <option value="">-- اختر الدور --</option>
-                    <option value="Admin">مدير (Admin)</option>
-                    <option value="Cashier">كاشير (Cashier)</option>
-                    <option value="StoreKeeper">أمين مخزن (StoreKeeper)</option>
+                    <option value="Admin">مدير</option>
+                    <option value="Cashier">كاشير</option>
+                    <option value="StoreKeeper">أمين مخزن</option>
                 </select>
                 <span asp-validation-for="Role" class="text-danger small"></span>
             </div>
@@ -55,3 +55,6 @@
         </form>
     </div>
 </div>
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

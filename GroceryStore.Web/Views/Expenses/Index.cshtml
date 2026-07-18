@@ -17,7 +17,7 @@
                 {
                     <tr>
                         <td>@e.Date.ToString("yyyy-MM-dd")</td>
-                        <td>@e.Category</td>
+                        <td>@e.Category.ToArabicString()</td>
                         <td>@e.Amount.ToString("C")</td>
                         <td>@e.Notes</td>
                         <td class="text-end">

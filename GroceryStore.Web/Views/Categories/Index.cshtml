@@ -3,20 +3,23 @@
     ViewData["Title"] = "الأصناف";
 }
 
-<div class="d-flex justify-content-between align-items-center mb-4">
-    <h3><i class="bi bi-tags"></i> الأصناف</h3>
+<div class="page-header">
+    <h3 class="mb-0"><i class="bi bi-tags"></i> الأصناف</h3>
     <a asp-action="Create" class="btn btn-primary"><i class="bi bi-plus-lg"></i> إضافة صنف</a>
 </div>
 
 <div class="card">
-    <div class="card-body">
-        <table id="categoriesTable" class="table table-hover align-middle">
+    <div class="card-header">
+        <input type="text" id="categoriesTable-search" class="form-control form-control-sm" style="max-width:280px;" placeholder="بحث..." />
+    </div>
+    <div class="card-body p-0">
+        <table id="categoriesTable" class="table table-hover align-middle mb-0">
             <thead>
                 <tr>
-                    <th>#</th>
-                    <th>الاسم</th>
-                    <th>الوصف</th>
-                    <th>عدد المنتجات</th>
+                    <th data-sort="number">#</th>
+                    <th data-sort="text">الاسم</th>
+                    <th data-sort="text">الوصف</th>
+                    <th data-sort="number">عدد المنتجات</th>
                     <th class="text-end">إجراءات</th>
                 </tr>
             </thead>
@@ -39,8 +42,12 @@
             </tbody>
         </table>
     </div>
+    <div class="card-footer d-flex justify-content-between align-items-center small text-muted">
+        <span id="categoriesTable-info"></span>
+        <div id="categoriesTable-pagination"></div>
+    </div>
 </div>
 
 @section Scripts {
-    <script>$(function () { initDataTable('#categoriesTable'); });</script>
+    <script>initSimpleTable('categoriesTable', { pageSize: 20 });</script>
 }

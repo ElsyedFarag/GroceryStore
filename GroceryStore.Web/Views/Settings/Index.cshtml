@@ -1,0 +1,114 @@
+@model SettingsViewModel
+@{
+    ViewData["Title"] = "إعدادات النظام";
+}
+
+<div class="page-header">
+    <h3 class="mb-0"><i class="bi bi-gear"></i> إعدادات النظام</h3>
+</div>
+
+<div class="row g-3">
+    <div class="col-lg-5">
+        <div class="card">
+            <div class="card-header">البيانات العامة</div>
+            <div class="card-body">
+                <form asp-action="UpdateGeneral" method="post">
+                    <div class="mb-3">
+                        <label class="form-label">اسم النظام / المحل</label>
+                        <input name="StoreName" value="@Model.Store.StoreName" class="form-control" required maxlength="150" />
+                        <div class="form-text">يظهر في الشريط الجانبي وعنوان الصفحة وتقارير PDF/Excel.</div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">العنوان</label>
+                        <input name="StoreAddress" value="@Model.Store.StoreAddress" class="form-control" maxlength="300" />
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">رقم الهاتف</label>
+                        <input name="StorePhone" value="@Model.Store.StorePhone" class="form-control" maxlength="30" />
+                    </div>
+
+                    <hr />
+                    <h6 class="mb-3">النسخ الاحتياطي التلقائي</h6>
+
+                    <div class="form-check form-switch mb-3">
+                        <input type="checkbox" name="AutoBackupEnabled" value="true" class="form-check-input" id="autoBackupSwitch" @(Model.Store.AutoBackupEnabled ? "checked" : "") />
+                        <label class="form-check-label" for="autoBackupSwitch">تفعيل النسخ الاحتياطي التلقائي</label>
+                    </div>
+
+                    <div class="row g-2">
+                        <div class="col-6">
+                            <label class="form-label small">كل كم ساعة</label>
+                            <input type="number" name="AutoBackupIntervalHours" value="@Model.Store.AutoBackupIntervalHours" class="form-control" min="1" max="168" required />
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label small">عدد النسخ المحتفظ بها</label>
+                            <input type="number" name="BackupRetentionCount" value="@Model.Store.BackupRetentionCount" class="form-control" min="1" max="365" required />
+                        </div>
+                    </div>
+                    <div class="form-text mb-3">يتم فحص الجدولة كل ساعة تقريبًا، وحذف النسخ الأقدم تلقائيًا بعد تجاوز العدد المحدد.</div>
+
+                    <button type="submit" class="btn btn-primary"><i class="bi bi-check-lg"></i> حفظ الإعدادات</button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-7">
+        <div class="card mb-3">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <span>النسخ الاحتياطية</span>
+                <form asp-action="CreateBackup" method="post">
+                    <button type="submit" class="btn btn-sm btn-success"><i class="bi bi-cloud-arrow-up"></i> إنشاء نسخة احتياطية الآن</button>
+                </form>
+            </div>
+            <div class="card-body">
+                <p class="text-muted small mb-3">
+                    <i class="bi bi-folder2"></i> مسار حفظ النسخ: <code>@Model.BackupDirectory</code>
+                    (يجب أن يكون خادم SQL Server قادرًا على الكتابة في هذا المسار)
+                </p>
+
+                @if (Model.Backups.Count == 0)
+                {
+                    <div class="text-center text-muted py-4">
+                        <i class="bi bi-inbox fs-3 d-block mb-2"></i>
+                        لا توجد نسخ احتياطية بعد
+                    </div>
+                }
+                else
+                {
+                    <table class="table table-sm align-middle">
+                        <thead><tr><th>اسم الملف</th><th>الحجم</th><th>تاريخ الإنشاء</th><th class="text-end">إجراءات</th></tr></thead>
+                        <tbody>
+                            @foreach (var b in Model.Backups)
+                            {
+                                <tr>
+                                    <td><code class="small">@b.FileName</code></td>
+                                    <td>@((b.SizeBytes / 1024.0 / 1024.0).ToString("N1")) MB</td>
+                                    <td>@b.CreatedAtUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm")</td>
+                                    <td class="text-end">
+                                        <a asp-action="DownloadBackup" asp-route-fileName="@b.FileName" class="btn btn-sm btn-outline-primary" title="تنزيل"><i class="bi bi-download"></i></a>
+
+                                        <form asp-action="RestoreBackup" asp-route-fileName="@b.FileName" method="post" class="d-inline"
+                                              onsubmit="return confirmAction(event, {
+                                                  title: 'استعادة هذه النسخة الاحتياطية؟',
+                                                  text: 'سيتم استبدال جميع البيانات الحالية بمحتوى هذه النسخة. هذا إجراء لا يمكن التراجع عنه.',
+                                                  icon: 'warning',
+                                                  confirmText: 'نعم، استعادة',
+                                                  confirmColor: '#dc3545'
+                                              })">
+                                            <button type="submit" class="btn btn-sm btn-outline-warning" title="استعادة"><i class="bi bi-arrow-counterclockwise"></i></button>
+                                        </form>
+
+                                        <form asp-action="DeleteBackup" asp-route-fileName="@b.FileName" method="post" class="d-inline" onsubmit="return confirmDelete(event)">
+                                            <button type="submit" class="btn btn-sm btn-outline-danger" title="حذف"><i class="bi bi-trash"></i></button>
+                                        </form>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                }
+            </div>
+        </div>
+    </div>
+</div>

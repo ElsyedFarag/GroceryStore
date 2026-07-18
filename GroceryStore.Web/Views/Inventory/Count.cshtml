@@ -3,28 +3,78 @@
     ViewData["Title"] = "جلسة الجرد";
 }
 
-<div class="d-flex justify-content-between align-items-center mb-4">
-    <h3><i class="bi bi-clipboard-check"></i> جرد: @Model.CountNumber @(Model.IsReconciled ? Html.Raw("<span class='badge bg-success'>تمت المطابقة</span>") : Html.Raw("<span class='badge bg-warning text-dark'>قيد الجرد</span>"))</h3>
+<div class="page-header">
+    <h3 class="mb-0">
+        <i class="bi bi-clipboard-check"></i> جرد: @Model.CountNumber
+        @if (Model.IsReconciled)
+        {
+            <span class="badge badge-soft-success ms-1">تمت المطابقة</span>
+        }
+        else
+        {
+            <span class="badge badge-soft-warning ms-1">قيد الجرد</span>
+        }
+    </h3>
+    <a asp-action="Index" class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-right"></i> العودة للمخزون</a>
 </div>
 
-<form asp-action="SubmitCount" method="post">
+<div class="row g-3 mb-3">
+    <div class="col-md-4">
+        <div class="stat-card">
+            <span class="stat-icon bg-icon-blue"><i class="bi bi-boxes"></i></span>
+            <div>
+                <div class="stat-value">@Model.Items.Count</div>
+                <div class="stat-label">إجمالي الأصناف</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="stat-card">
+            <span class="stat-icon bg-icon-orange"><i class="bi bi-exclamation-diamond"></i></span>
+            <div>
+                <div class="stat-value" id="discrepancy-count">@Model.Items.Count(i => i.Difference != 0)</div>
+                <div class="stat-label">أصناف بها فروقات</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="stat-card">
+            <span class="stat-icon bg-icon-green"><i class="bi bi-calendar-event"></i></span>
+            <div>
+                <div class="stat-value">@Model.Date.ToString("yyyy-MM-dd")</div>
+                <div class="stat-label">تاريخ الجرد</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<form asp-action="SubmitCount" method="post" id="count-form">
     <input type="hidden" name="InventoryCountId" value="@Model.Id" />
     <div class="card mb-3">
-        <div class="card-body">
-            <table class="table">
-                <thead><tr><th>المنتج</th><th>الكمية بالنظام</th><th>الكمية المعدودة فعلياً</th><th>الفرق</th></tr></thead>
+        <div class="card-header d-flex align-items-center justify-content-between flex-wrap gap-2">
+            <span>أصناف الجرد</span>
+            <input type="text" id="product-filter" class="form-control form-control-sm" style="max-width:260px;" placeholder="بحث عن منتج..." @(Model.IsReconciled ? "disabled" : "") />
+        </div>
+        <div class="card-body p-0">
+            <table class="table table-sm mb-0" id="count-table">
+                <thead><tr><th class="ps-3">المنتج</th><th>الكمية بالنظام</th><th style="width:160px;">الكمية المعدودة فعلياً</th><th>الفرق</th></tr></thead>
                 <tbody>
                     @for (int i = 0; i < Model.Items.Count; i++)
                     {
                         var item = Model.Items[i];
-                        <tr>
-                            <td>@item.ProductName</td>
-                            <td>@item.SystemQuantity</td>
-                            <td style="width:150px;">
+                        <tr class="count-row" data-name="@item.ProductName.ToLower()">
+                            <td class="ps-3">@item.ProductName</td>
+                            <td>@item.SystemQuantity.ToString("N2")</td>
+                            <td>
                                 <input type="hidden" name="CountedQuantities[@i].ProductId" value="@item.ProductId" />
-                                <input type="number" step="0.001" name="CountedQuantities[@i].CountedQuantity" value="@item.CountedQuantity" class="form-control form-control-sm" @(Model.IsReconciled ? "disabled" : "") />
+                                <input type="number" step="0.001" min="0"
+                                       name="CountedQuantities[@i].CountedQuantity"
+                                       value="@item.CountedQuantity"
+                                       data-system-qty="@item.SystemQuantity"
+                                       class="form-control form-control-sm count-input"
+                                       @(Model.IsReconciled ? "disabled" : "") />
                             </td>
-                            <td class="@(item.Difference != 0 ? "text-danger fw-bold" : "")">@item.Difference</td>
+                            <td class="count-diff @(item.Difference != 0 ? "text-danger fw-bold" : "text-muted")">@item.Difference.ToString("N2")</td>
                         </tr>
                     }
                 </tbody>
@@ -40,9 +90,56 @@
 
 @if (!Model.IsReconciled)
 {
-    <form asp-action="Reconcile" asp-route-id="@Model.Id" method="post" class="d-inline">
+    <form asp-action="Reconcile" asp-route-id="@Model.Id" method="post" class="d-inline"
+          onsubmit="return confirmAction(event, {
+              title: 'اعتماد نتائج الجرد؟',
+              text: 'سيتم تعديل كميات المخزون الفعلية بناءً على الكميات المعدودة. لا يمكن التراجع عن هذا الإجراء.',
+              icon: 'warning',
+              confirmText: 'نعم، اعتماد ومطابقة',
+              confirmColor: '#059669'
+          })">
         <button type="submit" class="btn btn-success"><i class="bi bi-check-circle"></i> اعتماد ومطابقة المخزون</button>
     </form>
 }
 
-<a asp-action="Index" class="btn btn-outline-secondary">العودة للمخزون</a>
+@section Scripts {
+    <script>
+        // Live difference recalculation as the user enters counted quantities.
+        document.querySelectorAll('.count-input').forEach(function (input) {
+            input.addEventListener('input', function () {
+                const row = input.closest('tr');
+                const diffCell = row.querySelector('.count-diff');
+                const systemQty = parseFloat(input.dataset.systemQty) || 0;
+                const countedQty = parseFloat(input.value);
+
+                if (isNaN(countedQty)) {
+                    diffCell.textContent = '-';
+                    return;
+                }
+
+                const diff = countedQty - systemQty;
+                diffCell.textContent = diff.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+                diffCell.classList.toggle('text-danger', diff !== 0);
+                diffCell.classList.toggle('fw-bold', diff !== 0);
+                diffCell.classList.toggle('text-muted', diff === 0);
+
+                updateDiscrepancyCount();
+            });
+        });
+
+        function updateDiscrepancyCount() {
+            const count = document.querySelectorAll('.count-diff.text-danger').length;
+            const el = document.getElementById('discrepancy-count');
+            if (el) el.textContent = count;
+        }
+
+        // Client-side product filter — helps a lot on stores with large catalogs.
+        const filterInput = document.getElementById('product-filter');
+        filterInput?.addEventListener('input', function () {
+            const term = filterInput.value.trim().toLowerCase();
+            document.querySelectorAll('#count-table .count-row').forEach(function (row) {
+                row.style.display = row.dataset.name.includes(term) ? '' : 'none';
+            });
+        });
+    </script>
+}

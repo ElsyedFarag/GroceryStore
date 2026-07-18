@@ -30,7 +30,7 @@
                             @{
                                 var badgeClass = inv.Status switch { GroceryStore.Domain.Enums.InvoiceStatus.Approved => "bg-success", GroceryStore.Domain.Enums.InvoiceStatus.Cancelled => "bg-secondary", _ => "bg-warning text-dark" };
                             }
-                            <span class="badge @badgeClass">@inv.Status</span>
+                            <span class="badge @badgeClass">@inv.Status.ToArabicString()</span>
                         </td>
                         <td class="text-end"><a asp-action="Details" asp-route-id="@inv.Id" class="btn btn-sm btn-outline-primary">عرض</a></td>
                     </tr>

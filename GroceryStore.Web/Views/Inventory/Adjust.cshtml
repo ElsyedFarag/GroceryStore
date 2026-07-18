@@ -14,24 +14,50 @@
 
             <div class="mb-3">
                 <label asp-for="ProductId" class="form-label">المنتج</label>
-                <select asp-for="ProductId" class="form-select" asp-items="products"><option value="">-- اختر --</option></select>
+                <select asp-for="ProductId" class="form-select" asp-items="products" required><option value="">-- اختر --</option></select>
                 <span asp-validation-for="ProductId" class="text-danger small"></span>
             </div>
 
             <div class="mb-3">
                 <label asp-for="QuantityChange" class="form-label">التغيير في الكمية (موجب للزيادة، سالب للنقصان)</label>
-                <input asp-for="QuantityChange" class="form-control" type="number" step="0.001" />
+                <input asp-for="QuantityChange" id="QuantityChange" class="form-control" type="number" step="0.001" required />
                 <span asp-validation-for="QuantityChange" class="text-danger small"></span>
+                <span id="qty-warning" class="text-danger small d-none">يجب ألا تكون الكمية صفراً</span>
             </div>
 
             <div class="mb-3">
                 <label asp-for="Reason" class="form-label">السبب</label>
-                <textarea asp-for="Reason" class="form-control" rows="2" placeholder="مثال: تلف، فقد، جرد يدوي..."></textarea>
+                <textarea asp-for="Reason" class="form-control" rows="2" placeholder="مثال: تلف، فقد، جرد يدوي..." required maxlength="500"></textarea>
                 <span asp-validation-for="Reason" class="text-danger small"></span>
             </div>
 
-            <button type="submit" class="btn btn-primary"><i class="bi bi-check-lg"></i> حفظ التعديل</button>
+            <button type="submit" id="submit-btn" class="btn btn-primary"><i class="bi bi-check-lg"></i> حفظ التعديل</button>
             <a asp-action="Index" class="btn btn-outline-secondary">إلغاء</a>
         </form>
     </div>
 </div>
+
+@section Scripts {
+    <script>
+        (function () {
+            const qtyInput = document.getElementById('QuantityChange');
+            const warning = document.getElementById('qty-warning');
+            const submitBtn = document.getElementById('submit-btn');
+
+            function validateQty() {
+                const invalid = (parseFloat(qtyInput.value) || 0) === 0;
+                warning.classList.toggle('d-none', !invalid);
+                submitBtn.disabled = invalid;
+                return !invalid;
+            }
+
+            qtyInput.addEventListener('input', validateQty);
+            qtyInput.closest('form').addEventListener('submit', function (e) {
+                if (!validateQty()) e.preventDefault();
+            });
+        })();
+    </script>
+}
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

@@ -1,0 +1,85 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using GroceryStore.Application.DTOs;
+using GroceryStore.Application.Interfaces;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
+
+namespace GroceryStore.Infrastructure.Settings;
+
+/// <summary>
+/// Persists store settings straight into appsettings.json (the "Store" and "Backup" sections),
+/// rather than a database table — this is small, single-row, environment-style configuration,
+/// and editing the file means IOptionsMonitor&lt;T&gt; consumers (the layout, the auto-backup job)
+/// pick up changes automatically via the host's built-in reloadOnChange file watcher.
+///
+/// Uses System.Text.Json.Nodes so only the "Store"/"Backup" keys are touched — everything else
+/// in the file (connection strings, logging config, etc.) is preserved untouched.
+/// </summary>
+public class AppSettingsService : IAppSettingsService
+{
+    private readonly string _appSettingsPath;
+    private readonly ILogger<AppSettingsService> _logger;
+    private static readonly SemaphoreSlim WriteLock = new(1, 1);
+
+    public AppSettingsService(IHostEnvironment environment, ILogger<AppSettingsService> logger)
+    {
+        _appSettingsPath = Path.Combine(environment.ContentRootPath, "appsettings.json");
+        _logger = logger;
+    }
+
+    public async Task<StoreSettingsDto> GetAsync(CancellationToken ct = default)
+    {
+        var root = await ReadRootAsync(ct);
+
+        var store = root["Store"]?.AsObject();
+        var backup = root["Backup"]?.AsObject();
+
+        return new StoreSettingsDto(
+            StoreName: store?["Name"]?.GetValue<string>() ?? "نظام إدارة محل البقالة",
+            StoreAddress: store?["Address"]?.GetValue<string>(),
+            StorePhone: store?["Phone"]?.GetValue<string>(),
+            AutoBackupEnabled: backup?["AutoBackupEnabled"]?.GetValue<bool>() ?? false,
+            AutoBackupIntervalHours: backup?["AutoBackupIntervalHours"]?.GetValue<int>() ?? 24,
+            BackupRetentionCount: backup?["RetentionCount"]?.GetValue<int>() ?? 14);
+    }
+
+    public async Task UpdateAsync(StoreSettingsDto settings, CancellationToken ct = default)
+    {
+        await WriteLock.WaitAsync(ct);
+        try
+        {
+            var root = await ReadRootAsync(ct);
+
+            var store = root["Store"]?.AsObject() ?? new JsonObject();
+            store["Name"] = settings.StoreName;
+            store["Address"] = settings.StoreAddress;
+            store["Phone"] = settings.StorePhone;
+            root["Store"] = store;
+
+            var backup = root["Backup"]?.AsObject() ?? new JsonObject();
+            backup["AutoBackupEnabled"] = settings.AutoBackupEnabled;
+            backup["AutoBackupIntervalHours"] = settings.AutoBackupIntervalHours;
+            backup["RetentionCount"] = settings.BackupRetentionCount;
+            root["Backup"] = backup;
+
+            var json = root.ToJsonString(new JsonSerializerOptions { WriteIndented = true });
+            await File.WriteAllTextAsync(_appSettingsPath, json, ct);
+
+            _logger.LogInformation("Store settings updated (store name: {StoreName}).", settings.StoreName);
+        }
+        finally
+        {
+            WriteLock.Release();
+        }
+    }
+
+    private async Task<JsonObject> ReadRootAsync(CancellationToken ct)
+    {
+        if (!File.Exists(_appSettingsPath))
+            return new JsonObject();
+
+        var text = await File.ReadAllTextAsync(_appSettingsPath, ct);
+        return JsonNode.Parse(text)?.AsObject() ?? new JsonObject();
+    }
+}

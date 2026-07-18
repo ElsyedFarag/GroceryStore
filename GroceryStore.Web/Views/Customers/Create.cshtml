@@ -12,16 +12,16 @@
 
             <div class="mb-3">
                 <label asp-for="Name" class="form-label"></label>
-                <input asp-for="Name" class="form-control" autofocus />
+                <input asp-for="Name" class="form-control" autofocus required maxlength="200" />
                 <span asp-validation-for="Name" class="text-danger small"></span>
             </div>
             <div class="mb-3">
                 <label asp-for="Phone" class="form-label"></label>
-                <input asp-for="Phone" class="form-control" />
+                <input asp-for="Phone" class="form-control" maxlength="30" />
             </div>
             <div class="mb-3">
                 <label asp-for="Address" class="form-label"></label>
-                <input asp-for="Address" class="form-control" />
+                <input asp-for="Address" class="form-control" maxlength="300" />
             </div>
 
             <button type="submit" class="btn btn-primary"><i class="bi bi-check-lg"></i> حفظ</button>
@@ -29,3 +29,6 @@
         </form>
     </div>
 </div>
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

@@ -5,7 +5,7 @@
 }
 
 <div class="d-flex justify-content-between align-items-center mb-4">
-    <h3><i class="bi bi-receipt"></i> فاتورة شراء: @Model.InvoiceNumber <span class="badge @badgeClass">@Model.Status</span></h3>
+    <h3><i class="bi bi-receipt"></i> فاتورة شراء: @Model.InvoiceNumber <span class="badge @badgeClass">@Model.Status.ToArabicString()</span></h3>
     <div>
         @if (Model.Status == GroceryStore.Domain.Enums.InvoiceStatus.Draft)
         {

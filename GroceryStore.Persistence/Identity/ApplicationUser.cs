@@ -37,4 +37,5 @@ public static class Permissions
     public const string InventoryManagement = "Permissions.Inventory";
     public const string Reports = "Permissions.Reports";
     public const string UsersManagement = "Permissions.Users";
+    public const string SettingsManagement = "Permissions.Settings";
 }

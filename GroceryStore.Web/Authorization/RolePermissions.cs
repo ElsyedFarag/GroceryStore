@@ -15,7 +15,7 @@ public static class RolePermissions
         {
             Permissions.ProductsManagement, Permissions.CategoriesManagement, Permissions.SuppliersManagement,
             Permissions.PurchasesManagement, Permissions.SalesManagement, Permissions.InventoryManagement,
-            Permissions.Reports, Permissions.UsersManagement
+            Permissions.Reports, Permissions.UsersManagement, Permissions.SettingsManagement
         },
         [Roles.Cashier] = new[]
         {
@@ -35,6 +35,6 @@ public static class RolePermissions
     {
         Permissions.ProductsManagement, Permissions.CategoriesManagement, Permissions.SuppliersManagement,
         Permissions.PurchasesManagement, Permissions.SalesManagement, Permissions.InventoryManagement,
-        Permissions.Reports, Permissions.UsersManagement
+        Permissions.Reports, Permissions.UsersManagement, Permissions.SettingsManagement
     };
 }

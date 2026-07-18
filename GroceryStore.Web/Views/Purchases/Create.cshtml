@@ -15,11 +15,11 @@
             <div class="row g-3 mb-4">
                 <div class="col-md-4">
                     <label asp-for="InvoiceNumber" class="form-label"></label>
-                    <input asp-for="InvoiceNumber" class="form-control" />
+                    <input asp-for="InvoiceNumber" class="form-control" required maxlength="50" />
                 </div>
                 <div class="col-md-4">
                     <label asp-for="SupplierId" class="form-label">المورد</label>
-                    <select asp-for="SupplierId" class="form-select" asp-items="suppliers"><option value="">-- اختر --</option></select>
+                    <select asp-for="SupplierId" class="form-select" asp-items="suppliers" required><option value="">-- اختر --</option></select>
                 </div>
                 <div class="col-md-4">
                     <label asp-for="PaymentMethod" class="form-label">طريقة الدفع</label>
@@ -35,8 +35,16 @@
             <table class="table" id="itemsTable">
                 <thead><tr><th>المنتج</th><th style="width:120px;">الكمية</th><th style="width:140px;">سعر الوحدة</th><th style="width:120px;">الإجمالي</th><th></th></tr></thead>
                 <tbody></tbody>
+                <tfoot>
+                    <tr>
+                        <td colspan="3" class="text-end fw-bold">الإجمالي الكلي</td>
+                        <td class="fw-bold"><span id="grandTotal">0.00</span></td>
+                        <td></td>
+                    </tr>
+                </tfoot>
             </table>
             <button type="button" class="btn btn-sm btn-outline-primary" id="addRowBtn"><i class="bi bi-plus"></i> إضافة عنصر</button>
+            <div id="items-warning" class="text-danger small mt-2 d-none">أضف عنصراً واحداً على الأقل، مع اختيار المنتج وكمية أكبر من صفر لكل عنصر.</div>
 
             <div class="row g-3 mt-4">
                 <div class="col-md-4">
@@ -67,9 +75,9 @@
             const tr = document.createElement('tr');
             const options = productOptions.map(p => `<option value="${p.value}">${p.text}</option>`).join('');
             tr.innerHTML = `
-                <td><select name="Items[${rowIndex}].ProductId" class="form-select form-select-sm"><option value="">-- اختر --</option>${options}</select></td>
-                <td><input name="Items[${rowIndex}].Quantity" type="number" step="0.001" class="form-control form-control-sm qty" /></td>
-                <td><input name="Items[${rowIndex}].UnitPrice" type="number" step="0.01" class="form-control form-control-sm price" /></td>
+                <td><select name="Items[${rowIndex}].ProductId" class="form-select form-select-sm" required><option value="">-- اختر --</option>${options}</select></td>
+                <td><input name="Items[${rowIndex}].Quantity" type="number" step="0.001" min="0.001" class="form-control form-control-sm qty" required /></td>
+                <td><input name="Items[${rowIndex}].UnitPrice" type="number" step="0.01" min="0" class="form-control form-control-sm price" required /></td>
                 <td><span class="lineTotal">0.00</span></td>
                 <td><button type="button" class="btn btn-sm btn-outline-danger removeRowBtn"><i class="bi bi-x"></i></button></td>
             `;
@@ -82,13 +90,34 @@
             const qty = tr.querySelector('.qty');
             const price = tr.querySelector('.price');
             const total = tr.querySelector('.lineTotal');
-            const recalc = () => { total.textContent = ((parseFloat(qty.value) || 0) * (parseFloat(price.value) || 0)).toFixed(2); };
+            const recalc = () => {
+                total.textContent = ((parseFloat(qty.value) || 0) * (parseFloat(price.value) || 0)).toFixed(2);
+                updateGrandTotal();
+            };
             qty.addEventListener('input', recalc);
             price.addEventListener('input', recalc);
-            tr.querySelector('.removeRowBtn').addEventListener('click', () => tr.remove());
+            tr.querySelector('.removeRowBtn').addEventListener('click', () => { tr.remove(); updateGrandTotal(); });
+        }
+
+        function updateGrandTotal() {
+            const totals = Array.from(document.querySelectorAll('#itemsTable .lineTotal')).map(el => parseFloat(el.textContent) || 0);
+            document.getElementById('grandTotal').textContent = totals.reduce((a, b) => a + b, 0).toFixed(2);
         }
 
         document.getElementById('addRowBtn').addEventListener('click', addRow);
         addRow(); // start with one row
+
+        document.getElementById('purchaseForm').addEventListener('submit', function (e) {
+            const rows = document.querySelectorAll('#itemsTable tbody tr');
+            const warning = document.getElementById('items-warning');
+            const valid = rows.length > 0 && Array.from(rows).every(r => {
+                const productId = r.querySelector('select').value;
+                const qty = parseFloat(r.querySelector('.qty').value);
+                return productId && qty > 0;
+            });
+
+            warning.classList.toggle('d-none', valid);
+            if (!valid) e.preventDefault();
+        });
     </script>
 }

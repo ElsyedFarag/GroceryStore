@@ -2,6 +2,8 @@ using GroceryStore.Application.Interfaces;
 using GroceryStore.Infrastructure.Backup;
 using GroceryStore.Infrastructure.BackgroundJobs;
 using GroceryStore.Infrastructure.FileStorage;
+using GroceryStore.Infrastructure.Reporting;
+using GroceryStore.Infrastructure.Settings;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -18,8 +20,26 @@ public static class DependencyInjection
             new LocalFileStorageService(webRootPath, sp.GetRequiredService<ILogger<LocalFileStorageService>>()));
 
         services.AddScoped<IDatabaseBackupService, SqlServerBackupService>();
+        services.AddScoped<IReportExportService, ReportExportService>();
+        services.AddScoped<IAppSettingsService, AppSettingsService>();
+
+        // "Store" / "Backup" sections of appsettings.json — edited live from the Settings screen
+        // (see AppSettingsService), picked up automatically here thanks to the host's default
+        // reloadOnChange:true file watcher on appsettings.json.
+        services.AddOptions<StoreOptions>().BindConfiguration("Store");
+        services.AddOptions<BackupOptions>().BindConfiguration("Backup");
+
+        // Optional: use a nicer Arabic typeface (e.g. Cairo, matching the web UI) for exported
+        // PDFs instead of the "Tahoma" default. Drop the .ttf files under wwwroot/fonts and
+        // uncomment below (see wwwroot/fonts/README.md for where to get them):
+        //
+        // var cairoRegular = Path.Combine(webRootPath, "fonts", "Cairo-Regular.ttf");
+        // var cairoBold = Path.Combine(webRootPath, "fonts", "Cairo-Bold.ttf");
+        // if (File.Exists(cairoRegular)) QuestPDF.Drawing.FontManager.RegisterFont(File.OpenRead(cairoRegular));
+        // if (File.Exists(cairoBold)) QuestPDF.Drawing.FontManager.RegisterFont(File.OpenRead(cairoBold));
 
         services.AddHostedService<NotificationGenerationJob>();
+        services.AddHostedService<AutoBackupJob>();
 
         return services;
     }

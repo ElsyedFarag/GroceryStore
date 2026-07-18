@@ -3,15 +3,18 @@
     ViewData["Title"] = "الوحدات";
 }
 
-<div class="d-flex justify-content-between align-items-center mb-4">
-    <h3><i class="bi bi-rulers"></i> وحدات القياس</h3>
+<div class="page-header">
+    <h3 class="mb-0"><i class="bi bi-rulers"></i> وحدات القياس</h3>
     <a asp-action="Create" class="btn btn-primary"><i class="bi bi-plus-lg"></i> إضافة وحدة</a>
 </div>
 
 <div class="card">
-    <div class="card-body">
-        <table id="unitsTable" class="table table-hover align-middle">
-            <thead><tr><th>#</th><th>الاسم</th><th>الرمز</th><th class="text-end">إجراءات</th></tr></thead>
+    <div class="card-header">
+        <input type="text" id="unitsTable-search" class="form-control form-control-sm" style="max-width:280px;" placeholder="بحث..." />
+    </div>
+    <div class="card-body p-0">
+        <table id="unitsTable" class="table table-hover align-middle mb-0">
+            <thead><tr><th data-sort="number">#</th><th data-sort="text">الاسم</th><th data-sort="text">الرمز</th><th class="text-end">إجراءات</th></tr></thead>
             <tbody>
                 @foreach (var u in Model)
                 {
@@ -29,6 +32,10 @@
             </tbody>
         </table>
     </div>
+    <div class="card-footer d-flex justify-content-between align-items-center small text-muted">
+        <span id="unitsTable-info"></span>
+        <div id="unitsTable-pagination"></div>
+    </div>
 </div>
 
-@section Scripts { <script>$(function () { initDataTable('#unitsTable'); });</script> }
+@section Scripts { <script>initSimpleTable('unitsTable', { pageSize: 20 });</script> }

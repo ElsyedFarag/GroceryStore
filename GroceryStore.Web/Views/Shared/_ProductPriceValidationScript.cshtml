@@ -1,0 +1,32 @@
+<script>
+    // Mirrors the server-side FluentValidation rule: SellingPrice >= PurchasePrice
+    // (see CreateProductDtoValidator / UpdateProductDtoValidator). This is a client-side
+    // convenience check only — the server remains the source of truth.
+    (function () {
+        const purchaseInput = document.getElementById('PurchasePrice');
+        const sellingInput = document.getElementById('SellingPrice');
+        const warning = document.getElementById('price-warning');
+        const submitBtn = document.getElementById('submit-btn');
+
+        if (!purchaseInput || !sellingInput) return;
+
+        function validatePrices() {
+            const purchase = parseFloat(purchaseInput.value) || 0;
+            const selling = parseFloat(sellingInput.value) || 0;
+            const invalid = selling < purchase;
+
+            warning?.classList.toggle('d-none', !invalid);
+            sellingInput.classList.toggle('is-invalid', invalid);
+            if (submitBtn) submitBtn.disabled = invalid;
+
+            return !invalid;
+        }
+
+        purchaseInput.addEventListener('input', validatePrices);
+        sellingInput.addEventListener('input', validatePrices);
+
+        purchaseInput.closest('form')?.addEventListener('submit', function (e) {
+            if (!validatePrices()) e.preventDefault();
+        });
+    })();
+</script>

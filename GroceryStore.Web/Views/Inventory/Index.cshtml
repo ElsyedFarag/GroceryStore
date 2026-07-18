@@ -3,9 +3,9 @@
     ViewData["Title"] = "المخزون";
 }
 
-<div class="d-flex justify-content-between align-items-center mb-4">
-    <h3><i class="bi bi-boxes"></i> استعلام المخزون</h3>
-    <div>
+<div class="page-header">
+    <h3 class="mb-0"><i class="bi bi-boxes"></i> استعلام المخزون</h3>
+    <div class="d-flex flex-wrap gap-2">
         <a asp-action="LowStock" class="btn btn-outline-danger"><i class="bi bi-exclamation-triangle"></i> مخزون منخفض</a>
         <a asp-action="History" class="btn btn-outline-info"><i class="bi bi-clock-history"></i> سجل الحركة</a>
         <a asp-action="Adjust" class="btn btn-outline-primary"><i class="bi bi-sliders"></i> تعديل يدوي</a>
@@ -19,9 +19,9 @@
 </form>
 
 <div class="card">
-    <div class="card-body">
-        <table id="stockTable" class="table table-hover align-middle">
-            <thead><tr><th>المنتج</th><th>الباركود</th><th>الصنف</th><th>المخزون الحالي</th><th>الحد الأدنى</th><th></th></tr></thead>
+    <div class="card-body p-0">
+        <table id="stockTable" class="table table-hover align-middle mb-0">
+            <thead><tr><th data-sort="text">المنتج</th><th>الباركود</th><th data-sort="text">الصنف</th><th data-sort="number">المخزون الحالي</th><th data-sort="number">الحد الأدنى</th><th></th></tr></thead>
             <tbody>
                 @foreach (var p in Model)
                 {
@@ -37,6 +37,10 @@
             </tbody>
         </table>
     </div>
+    <div class="card-footer d-flex justify-content-between align-items-center small text-muted">
+        <span id="stockTable-info"></span>
+        <div id="stockTable-pagination"></div>
+    </div>
 </div>
 
-@section Scripts { <script>$(function () { initDataTable('#stockTable'); });</script> }
+@section Scripts { <script>initSimpleTable('stockTable', { pageSize: 20 });</script> }

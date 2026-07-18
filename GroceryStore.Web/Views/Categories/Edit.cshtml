@@ -13,13 +13,13 @@
 
             <div class="mb-3">
                 <label asp-for="Name" class="form-label">اسم الصنف</label>
-                <input asp-for="Name" class="form-control" autofocus />
+                <input asp-for="Name" class="form-control" autofocus required maxlength="150" />
                 <span asp-validation-for="Name" class="text-danger small"></span>
             </div>
 
             <div class="mb-3">
                 <label asp-for="Description" class="form-label">الوصف</label>
-                <textarea asp-for="Description" class="form-control" rows="3"></textarea>
+                <textarea asp-for="Description" class="form-control" rows="3" maxlength="500"></textarea>
                 <span asp-validation-for="Description" class="text-danger small"></span>
             </div>
 
@@ -28,3 +28,7 @@
         </form>
     </div>
 </div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

@@ -12,13 +12,13 @@
 
             <div class="mb-3">
                 <label asp-for="Name" class="form-label">الاسم (مثال: كيلوجرام)</label>
-                <input asp-for="Name" class="form-control" autofocus />
+                <input asp-for="Name" class="form-control" autofocus required maxlength="50" />
                 <span asp-validation-for="Name" class="text-danger small"></span>
             </div>
 
             <div class="mb-3">
                 <label asp-for="Symbol" class="form-label">الرمز (مثال: كجم)</label>
-                <input asp-for="Symbol" class="form-control" />
+                <input asp-for="Symbol" class="form-control" maxlength="10" />
                 <span asp-validation-for="Symbol" class="text-danger small"></span>
             </div>
 
@@ -27,3 +27,6 @@
         </form>
     </div>
 </div>
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

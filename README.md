@@ -223,12 +223,64 @@ On first run, `Program.cs` auto-applies migrations and seeds the three roles plu
 
 ## What's deliberately left as follow-up work
 
+- **Build verification**: this environment has no .NET SDK and no access to nuget.org, so nothing here
+  has actually been compiled. Run `dotnet restore && dotnet build` first and expect to fix a handful of
+  small issues (missing usings, minor signature mismatches) — the codebase was written and reviewed
+  carefully, but a from-scratch static read can't catch everything a real compiler does.
+- **PDF export Arabic font**: `ReportExportService` renders PDFs with "Tahoma" (bundled with Windows) for
+  now. See `GroceryStore.Web/wwwroot/fonts/README.md` if you'd like to switch to the "Cairo" typeface used
+  in the web UI — that step needs a font file this sandbox couldn't download.
 - **Barcode scanner hardware integration**: the POS search box already accepts scanner input (scanners
   type + Enter like a keyboard), but there's no explicit scan-confirmation UX polish.
-- **Client-side validation coverage**: server-side FluentValidation + `ModelState` are complete everywhere;
-  a few of the more improvised views (POS, dynamic line-item tables) rely on JS-side checks rather than
-  `asp-validation-for`, since those fields aren't simple model-bound inputs.
-- **Reports as exportable PDF/Excel**: currently in-browser tables only; the `pdf`/`xlsx` skills could
-  generate downloadable versions of any `IReportService` result if you want that next.
-- Let me know if you'd like me to harden any specific area (tests, exact NuGet versions, a CI pipeline,
-  or turning any of the "lighter" screens — e.g. the count/adjustment views — into fuller experiences).
+- **Client-side validation coverage**: HTML5 `required`/`min`/`max`/`maxlength` constraints and a few
+  cross-field JS checks (e.g. selling price ≥ purchase price, at least one invoice line item) were added
+  to the main forms (Products, Categories, Units, Customers, Suppliers, Expenses, Inventory
+  adjust/count, Purchases, Sales/Purchase returns). Since the DTOs use FluentValidation rather than
+  DataAnnotations, ASP.NET's unobtrusive client validation doesn't wire itself up automatically — the
+  attributes were added by hand to mirror each validator. A few secondary forms (Sales/POS checkout,
+  CashBox open/close) still rely mostly on server-side FluentValidation and could use the same treatment.
+- **Settings screen writes to appsettings.json**: this needs the app's process to have write access
+  to its own content root folder. Fine for the typical single-server on-prem setup this project
+  targets; if you deploy somewhere with a read-only app folder (e.g. some containerized/IIS locked-down
+  setups), swap `AppSettingsService` to write to a small JSON file elsewhere (or a DB table) instead.
+- Let me know if you'd like me to harden any specific area further (automated tests, exact NuGet lockfile,
+  a CI pipeline, or a deeper pass over the remaining forms).
+
+## What this session added
+
+- **Professional UI redesign**: new design system (`wwwroot/css/site.css`) — branded color palette,
+  Cairo Arabic typeface, collapsible/responsive sidebar with section grouping and active-link
+  highlighting, redesigned header with a working notifications bell (`NotificationsViewComponent`,
+  backed by the existing `INotificationService`), stat cards, and a restyled login screen.
+- **Reports export (PDF/Excel)**: `IReportExportService` (`GroceryStore.Infrastructure/Reporting`) using
+  QuestPDF and ClosedXML — new "تصدير PDF" / "تصدير Excel" buttons on the Reports screen download the
+  full report set (financial summary + all seven report tables) for the selected date range.
+- **Inventory count UX**: live client-side difference calculation as counted quantities are typed, a
+  product search filter for large catalogs, discrepancy/summary stat cards, and a confirmation dialog
+  before the irreversible "اعتماد ومطابقة" (reconcile) action.
+- **Client-side validation** on the forms listed above.
+
+## What this session added (round 2)
+
+- **Site settings screen** (`/Settings`, Admin only — new `Permissions.SettingsManagement` policy):
+  change the system/store name, address and phone from the UI. Persisted straight into
+  `appsettings.json` (`GroceryStore.Infrastructure/Settings/AppSettingsService.cs`) rather than a
+  DB table, so it needs no migration; `IOptionsMonitor<StoreOptions>` consumers (and the layout's
+  brand text / `<title>` / PDF-Excel export header) pick up the change automatically.
+- **Backup control**: the same Settings screen lists existing `.bak` files with size/date, lets you
+  trigger a manual backup, download or delete any file, and restore from one (with a strong
+  confirmation dialog — restoring is destructive and irreversible). A new `AutoBackupJob` hosted
+  service checks an hourly schedule and, if "auto backup" is enabled on the Settings screen, creates
+  a backup on the configured interval and prunes old files down to the configured retention count.
+  Note: the app needs write access to the backup directory and to `appsettings.json` itself for this
+  to work — typical for an on-prem single-server deployment, worth checking if you deploy differently.
+- **DataTables.js removed entirely** — replaced with a small dependency-free `initSimpleTable()` in
+  `site.js` (search + click-to-sort headers + client pagination) used on Units/Categories/Inventory.
+  No table library is loaded anymore; jQuery stays only for jquery-validation-unobtrusive.
+- **Full Arabic pass**: added `EnumDisplayExtensions` (`GroceryStore.Web/Extensions`) so every enum
+  that reaches a view (invoice status, payment method, inventory transaction type, cash transaction
+  type/source, expense category, notification type, and Identity role names) renders in Arabic
+  instead of the raw C# member name — this was a real gap before (e.g. purchase invoice badges were
+  showing "Approved"/"Draft" in English). Also removed the remaining English parentheticals
+  (role picker, "Daily Closing" heading).
+

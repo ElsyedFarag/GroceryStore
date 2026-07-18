@@ -15,7 +15,7 @@
                     <tr>
                         <td>@t.Date.ToLocalTime().ToString("yyyy-MM-dd HH:mm")</td>
                         <td>@t.ProductName</td>
-                        <td>@t.Type</td>
+                        <td>@t.Type.ToArabicString()</td>
                         <td class="@(t.QuantityChange < 0 ? "text-danger" : "text-success")">@t.QuantityChange</td>
                         <td>@t.StockBalanceAfter</td>
                         <td>@t.Notes</td>

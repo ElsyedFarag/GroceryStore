@@ -49,7 +49,7 @@ else
         </div>
         <div class="col-md-6">
             <div class="card"><div class="card-body">
-                <h6>إغلاق اليوم (Daily Closing)</h6>
+                <h6>إغلاق اليوم</h6>
                 <form asp-action="Close" method="post" class="row g-2">
                     <input type="hidden" name="CashBoxId" value="@cashBox.Id" />
                     <div class="col-8"><input type="number" step="0.01" name="CountedBalance" class="form-control" placeholder="النقدية الفعلية المعدودة" required /></div>
@@ -69,8 +69,8 @@ else
                     {
                         <tr>
                             <td>@t.Date.ToLocalTime().ToString("yyyy-MM-dd HH:mm")</td>
-                            <td class="@(t.Type == GroceryStore.Domain.Enums.CashTransactionType.Income ? "text-success" : "text-danger")">@t.Type</td>
-                            <td>@t.Source</td>
+                            <td class="@(t.Type == GroceryStore.Domain.Enums.CashTransactionType.Income ? "text-success" : "text-danger")">@t.Type.ToArabicString()</td>
+                            <td>@t.Source.ToArabicString()</td>
                             <td>@t.Amount.ToString("C")</td>
                             <td>@t.Notes</td>
                         </tr>
