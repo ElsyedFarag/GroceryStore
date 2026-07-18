@@ -24,6 +24,10 @@ public class SalesInvoice : BaseAuditableEntity
     /// <summary>User (cashier) who processed the sale. FK to ApplicationUser.Id (string) kept as string to avoid a Domain -> Identity dependency.</summary>
     public string? CashierId { get; set; }
 
+    /// <summary>The cashier shift this sale was processed under, if shift tracking is in use.</summary>
+    public int? ShiftId { get; set; }
+    public Shift? Shift { get; set; }
+
     public ICollection<SalesInvoiceItem> Items { get; set; } = new List<SalesInvoiceItem>();
     public ICollection<SalesReturn> Returns { get; set; } = new List<SalesReturn>();
 }

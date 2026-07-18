@@ -25,14 +25,15 @@ public class ProductsController : Controller
         _fileStorage = fileStorage;
     }
 
-    public async Task<IActionResult> Index(string? search, int? categoryId, int page = 1, CancellationToken ct = default)
+    public async Task<IActionResult> Index(string? search, int? categoryId, bool nearExpiryOnly = false, int page = 1, CancellationToken ct = default)
     {
         var request = new PagedRequest { PageNumber = page, PageSize = 20, SearchTerm = search };
-        var result = await _productService.SearchAsync(request, categoryId, ct);
+        var result = await _productService.SearchAsync(request, categoryId, nearExpiryOnly, ct);
 
         ViewBag.Categories = await GetCategorySelectListAsync(ct);
         ViewBag.Search = search;
         ViewBag.CategoryId = categoryId;
+        ViewBag.NearExpiryOnly = nearExpiryOnly;
 
         return View(result);
     }
@@ -88,6 +89,7 @@ public class ProductsController : Controller
             PurchasePrice = product.PurchasePrice,
             SellingPrice = product.SellingPrice,
             MinimumStock = product.MinimumStock,
+            ExpiryDate = product.ExpiryDate,
             ImagePath = product.ImagePath,
             IsActive = product.IsActive
         });

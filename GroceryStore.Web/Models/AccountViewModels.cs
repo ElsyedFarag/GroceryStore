@@ -49,3 +49,49 @@ public class RegisterUserViewModel
     [Display(Name = "الدور الوظيفي")]
     public string Role { get; set; } = string.Empty;
 }
+
+/// <summary>
+/// Self-service profile editing for the currently logged-in user.
+/// Deliberately has NO Role property — role changes are an Admin-only action
+/// (see UsersController), never something a user can do to their own account.
+/// </summary>
+public class ProfileViewModel
+{
+    public string Id { get; set; } = string.Empty;
+
+    [Required(ErrorMessage = "الاسم الكامل مطلوب")]
+    [Display(Name = "الاسم الكامل")]
+    public string FullName { get; set; } = string.Empty;
+
+    [Required(ErrorMessage = "اسم المستخدم مطلوب")]
+    [Display(Name = "اسم المستخدم")]
+    public string UserName { get; set; } = string.Empty;
+
+    [EmailAddress(ErrorMessage = "صيغة البريد الإلكتروني غير صحيحة")]
+    [Display(Name = "البريد الإلكتروني")]
+    public string? Email { get; set; }
+
+    /// <summary>Read-only, shown for context only (not editable here — Admin-only via UsersController).</summary>
+    public IReadOnlyList<string> Roles { get; set; } = Array.Empty<string>();
+}
+
+/// <summary>Separate model for the password section of the profile page.</summary>
+public class ChangePasswordViewModel
+{
+    [Required(ErrorMessage = "كلمة المرور الحالية مطلوبة")]
+    [DataType(DataType.Password)]
+    [Display(Name = "كلمة المرور الحالية")]
+    public string CurrentPassword { get; set; } = string.Empty;
+
+    [Required(ErrorMessage = "كلمة المرور الجديدة مطلوبة")]
+    [DataType(DataType.Password)]
+    [MinLength(8, ErrorMessage = "يجب ألا تقل كلمة المرور عن 8 أحرف")]
+    [Display(Name = "كلمة المرور الجديدة")]
+    public string NewPassword { get; set; } = string.Empty;
+
+    [Required(ErrorMessage = "تأكيد كلمة المرور مطلوب")]
+    [DataType(DataType.Password)]
+    [Compare(nameof(NewPassword), ErrorMessage = "كلمتا المرور غير متطابقتين")]
+    [Display(Name = "تأكيد كلمة المرور الجديدة")]
+    public string ConfirmNewPassword { get; set; } = string.Empty;
+}

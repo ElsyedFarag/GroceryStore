@@ -103,6 +103,27 @@ public class NotificationService : INotificationService
             });
         }
 
+        // Products that have expired or are within the near-expiry window.
+        var expiryCutoff = DateTime.Today.AddDays(Product.NearExpiryWindowDays);
+        var expiringProducts = await _uow.Products.Query()
+            .Where(p => p.IsActive && p.ExpiryDate != null && p.ExpiryDate.Value.Date <= expiryCutoff)
+            .ToListAsync(ct);
+
+        foreach (var product in expiringProducts.Where(p => !AlreadyFlagged(NotificationType.NearExpiry, p.Id)))
+        {
+            var message = product.IsExpired
+                ? $"'{product.Name}' expired on {product.ExpiryDate:yyyy-MM-dd}."
+                : $"'{product.Name}' expires soon ({product.ExpiryDate:yyyy-MM-dd}).";
+
+            newNotifications.Add(new Notification
+            {
+                Type = NotificationType.NearExpiry,
+                Message = message,
+                ReferenceType = nameof(Product),
+                ReferenceId = product.Id
+            });
+        }
+
         if (newNotifications.Count == 0) return;
 
         foreach (var n in newNotifications)

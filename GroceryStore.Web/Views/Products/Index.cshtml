@@ -9,7 +9,7 @@
     <a asp-action="Create" class="btn btn-primary"><i class="bi bi-plus-lg"></i> إضافة منتج</a>
 </div>
 
-<form method="get" class="row g-2 mb-3">
+<form method="get" class="row g-2 mb-3 align-items-center">
     <div class="col-md-4">
         <input type="text" name="search" value="@ViewBag.Search" class="form-control" placeholder="بحث بالاسم أو الباركود..." />
     </div>
@@ -17,6 +17,10 @@
         <select name="categoryId" class="form-select" asp-items="categories">
             <option value="">-- كل الأصناف --</option>
         </select>
+    </div>
+    <div class="col-md-3 form-check">
+        <input type="checkbox" name="nearExpiryOnly" value="true" class="form-check-input" id="nearExpiryOnly" checked="@(((bool)ViewBag.NearExpiryOnly) ? "checked" : null)" />
+        <label class="form-check-label" for="nearExpiryOnly">قاربت على الانتهاء فقط</label>
     </div>
     <div class="col-md-2">
         <button type="submit" class="btn btn-outline-primary w-100"><i class="bi bi-search"></i> بحث</button>
@@ -29,13 +33,13 @@
             <thead>
                 <tr>
                     <th></th><th>الاسم</th><th>الباركود</th><th>الصنف</th>
-                    <th>سعر الشراء</th><th>سعر البيع</th><th>المخزون</th><th class="text-end">إجراءات</th>
+                    <th>سعر الشراء</th><th>سعر البيع</th><th>المخزون</th><th>الصلاحية</th><th class="text-end">إجراءات</th>
                 </tr>
             </thead>
             <tbody>
                 @foreach (var p in Model.Items)
                 {
-                    <tr class="@(p.IsLowStock ? "table-warning" : "")">
+                    <tr class="@(p.IsExpired ? "table-danger" : p.IsNearExpiry ? "table-warning" : p.IsLowStock ? "table-warning" : "")">
                         <td>
                             @if (!string.IsNullOrEmpty(p.ImagePath))
                             {
@@ -52,6 +56,24 @@
                             @if (p.IsLowStock)
                             {
                                 <i class="bi bi-exclamation-triangle-fill text-danger" title="مخزون منخفض"></i>
+                            }
+                        </td>
+                        <td>
+                            @if (p.ExpiryDate.HasValue)
+                            {
+                                @p.ExpiryDate.Value.ToString("yyyy-MM-dd")
+                                @if (p.IsExpired)
+                                {
+                                    <span class="badge bg-danger">منتهي الصلاحية</span>
+                                }
+                                else if (p.IsNearExpiry)
+                                {
+                                    <span class="badge bg-warning text-dark">قارب على الانتهاء</span>
+                                }
+                            }
+                            else
+                            {
+                                <span class="text-muted">—</span>
                             }
                         </td>
                         <td class="text-end">
@@ -72,7 +94,7 @@
                     @for (int i = 1; i <= Model.TotalPages; i++)
                     {
                         <li class="page-item @(i == Model.PageNumber ? "active" : "")">
-                            <a class="page-link" asp-route-page="@i" asp-route-search="@ViewBag.Search" asp-route-categoryId="@ViewBag.CategoryId">@i</a>
+                            <a class="page-link" asp-route-page="@i" asp-route-search="@ViewBag.Search" asp-route-categoryId="@ViewBag.CategoryId" asp-route-nearExpiryOnly="@ViewBag.NearExpiryOnly">@i</a>
                         </li>
                     }
                 </ul>

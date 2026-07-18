@@ -55,5 +55,12 @@ public enum NotificationType
 {
     LowStock = 1,
     CustomerDebt = 2,
-    SupplierBalance = 3
+    SupplierBalance = 3,
+    NearExpiry = 4
+}
+
+public enum ShiftStatus
+{
+    Open = 1,
+    Closed = 2
 }

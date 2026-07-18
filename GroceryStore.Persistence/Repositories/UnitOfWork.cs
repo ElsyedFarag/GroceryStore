@@ -27,6 +27,7 @@ public class UnitOfWork : IUnitOfWork
     private IGenericRepository<SupplierPayment>? _supplierPayments;
     private IGenericRepository<CustomerPayment>? _customerPayments;
     private IGenericRepository<Notification>? _notifications;
+    private IGenericRepository<Shift>? _shifts;
 
     public UnitOfWork(GroceryStoreDbContext context)
     {
@@ -50,6 +51,7 @@ public class UnitOfWork : IUnitOfWork
     public IGenericRepository<SupplierPayment> SupplierPayments => _supplierPayments ??= new GenericRepository<SupplierPayment>(_context);
     public IGenericRepository<CustomerPayment> CustomerPayments => _customerPayments ??= new GenericRepository<CustomerPayment>(_context);
     public IGenericRepository<Notification> Notifications => _notifications ??= new GenericRepository<Notification>(_context);
+    public IGenericRepository<Shift> Shifts => _shifts ??= new GenericRepository<Shift>(_context);
 
     public Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
         => _context.SaveChangesAsync(cancellationToken);

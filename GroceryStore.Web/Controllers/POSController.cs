@@ -17,6 +17,7 @@ public class POSController : Controller
     private readonly ICustomerService _customerService;
     private readonly ISalesInvoiceService _salesInvoiceService;
     private readonly ICashBoxService _cashBoxService;
+    private readonly IShiftService _shiftService;
     private readonly IAppSettingsService _settingsService;
     private readonly UserManager<ApplicationUser> _userManager;
 
@@ -25,6 +26,7 @@ public class POSController : Controller
         ICustomerService customerService,
         ISalesInvoiceService salesInvoiceService,
         ICashBoxService cashBoxService,
+        IShiftService shiftService,
         IAppSettingsService settingsService,
         UserManager<ApplicationUser> userManager)
     {
@@ -32,6 +34,7 @@ public class POSController : Controller
         _customerService = customerService;
         _salesInvoiceService = salesInvoiceService;
         _cashBoxService = cashBoxService;
+        _shiftService = shiftService;
         _settingsService = settingsService;
         _userManager = userManager;
     }
@@ -43,6 +46,14 @@ public class POSController : Controller
         {
             TempData["Error"] = "يجب فتح الصندوق أولاً قبل البدء بالبيع.";
             return RedirectToAction("Index", "CashBox");
+        }
+
+        var cashierId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        var shift = cashierId is null ? null : await _shiftService.GetOpenShiftForCashierAsync(cashierId, ct);
+        if (shift is null)
+        {
+            TempData["Error"] = "يجب فتح وردية أولاً قبل البدء بالبيع.";
+            return RedirectToAction("Index", "Shifts");
         }
 
         return View();

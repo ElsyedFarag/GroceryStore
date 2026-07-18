@@ -71,6 +71,7 @@ public static class EnumDisplayExtensions
         NotificationType.LowStock => "مخزون منخفض",
         NotificationType.CustomerDebt => "مديونية عميل",
         NotificationType.SupplierBalance => "رصيد مورد",
+        NotificationType.NearExpiry => "قرب انتهاء الصلاحية",
         _ => type.ToString()
     };
 

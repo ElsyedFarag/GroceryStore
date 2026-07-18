@@ -1,0 +1,33 @@
+@model IReadOnlyList<ShiftDto>
+@{
+    ViewData["Title"] = "الورديات المفتوحة";
+    var names = ViewBag.CashierNames as Dictionary<string, string>;
+}
+
+<h3 class="mb-4"><i class="bi bi-people"></i> الورديات المفتوحة الآن</h3>
+
+<div class="card">
+    <div class="card-body">
+        @if (!Model.Any())
+        {
+            <p class="text-muted">لا توجد ورديات مفتوحة حالياً.</p>
+        }
+        else
+        {
+            <table class="table table-sm">
+                <thead><tr><th>الكاشير</th><th>فُتحت</th><th>الرصيد الافتتاحي</th><th></th></tr></thead>
+                <tbody>
+                    @foreach (var s in Model)
+                    {
+                        <tr>
+                            <td>@(names != null && names.TryGetValue(s.CashierId, out var n) ? n : s.CashierId)</td>
+                            <td>@s.OpenedAt.ToLocalTime().ToString("g")</td>
+                            <td>@s.OpeningCash.ToString("C")</td>
+                            <td><a class="btn btn-sm btn-outline-primary" asp-action="Report" asp-route-id="@s.Id"><i class="bi bi-file-text"></i> تقرير</a></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        }
+    </div>
+</div>

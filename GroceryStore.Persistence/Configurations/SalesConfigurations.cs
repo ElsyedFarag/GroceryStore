@@ -27,6 +27,11 @@ public class SalesInvoiceConfiguration : IEntityTypeConfiguration<SalesInvoice>
             .HasForeignKey(s => s.CustomerId)
             .OnDelete(DeleteBehavior.Restrict);
 
+        builder.HasOne(s => s.Shift)
+            .WithMany(sh => sh.SalesInvoices)
+            .HasForeignKey(s => s.ShiftId)
+            .OnDelete(DeleteBehavior.Restrict);
+
         builder.HasMany(s => s.Items)
             .WithOne(i => i.SalesInvoice)
             .HasForeignKey(i => i.SalesInvoiceId)
@@ -71,6 +76,11 @@ public class SalesReturnConfiguration : IEntityTypeConfiguration<SalesReturn>
         builder.HasOne(r => r.SalesInvoice)
             .WithMany(s => s.Returns)
             .HasForeignKey(r => r.SalesInvoiceId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasOne(r => r.Shift)
+            .WithMany(sh => sh.SalesReturns)
+            .HasForeignKey(r => r.ShiftId)
             .OnDelete(DeleteBehavior.Restrict);
 
         builder.HasMany(r => r.Items)

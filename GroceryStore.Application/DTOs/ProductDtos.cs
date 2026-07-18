@@ -13,9 +13,12 @@ public record ProductDto(
     decimal SellingPrice,
     decimal CurrentStock,
     decimal MinimumStock,
+    DateTime? ExpiryDate,
     string? ImagePath,
     bool IsActive,
-    bool IsLowStock);
+    bool IsLowStock,
+    bool IsExpired,
+    bool IsNearExpiry);
 
 public class CreateProductDto
 {
@@ -27,6 +30,7 @@ public class CreateProductDto
     public decimal PurchasePrice { get; set; }
     public decimal SellingPrice { get; set; }
     public decimal MinimumStock { get; set; }
+    public DateTime? ExpiryDate { get; set; }
     public string? ImagePath { get; set; }
 }
 
@@ -41,6 +45,7 @@ public class UpdateProductDto
     public decimal PurchasePrice { get; set; }
     public decimal SellingPrice { get; set; }
     public decimal MinimumStock { get; set; }
+    public DateTime? ExpiryDate { get; set; }
     public string? ImagePath { get; set; }
     public bool IsActive { get; set; }
 }

@@ -12,6 +12,17 @@ public interface ICashBoxService
     Task<Result<DailyClosingResultDto>> CloseAsync(CloseCashBoxDto dto, CancellationToken ct = default);
 }
 
+public interface IShiftService
+{
+    /// <summary>The cashier's currently open shift, if any. Used to gate POS checkout and to resume the right session on page load.</summary>
+    Task<ShiftDto?> GetOpenShiftForCashierAsync(string cashierId, CancellationToken ct = default);
+    Task<Result<ShiftDto>> OpenAsync(string cashierId, OpenShiftDto dto, CancellationToken ct = default);
+    Task<Result<ShiftReportDto>> CloseAsync(string cashierId, CloseShiftDto dto, CancellationToken ct = default);
+    Task<ShiftReportDto?> GetReportAsync(int shiftId, CancellationToken ct = default);
+    Task<IReadOnlyList<ShiftDto>> GetOpenShiftsAsync(CancellationToken ct = default);
+    Task<PagedResult<ShiftDto>> SearchAsync(PagedRequest request, CancellationToken ct = default);
+}
+
 public interface IExpenseService
 {
     Task<Result<ExpenseDto>> CreateAsync(CreateExpenseDto dto, CancellationToken ct = default);

@@ -20,8 +20,8 @@ public class MappingProfile : Profile
                 p.CategoryId, p.Category.Name,
                 p.UnitId, p.Unit.Name,
                 p.PurchasePrice, p.SellingPrice,
-                p.CurrentStock, p.MinimumStock,
-                p.ImagePath, p.IsActive, p.IsLowStock));
+                p.CurrentStock, p.MinimumStock, p.ExpiryDate,
+                p.ImagePath, p.IsActive, p.IsLowStock, p.IsExpired, p.IsNearExpiry));
 
         CreateMap<Product, ProductLookupDto>()
             .ConstructUsing(p => new ProductLookupDto(p.Id, p.Name, p.Barcode, p.SellingPrice, p.CurrentStock, p.Unit.Name));
@@ -56,7 +56,7 @@ public class MappingProfile : Profile
             .ConstructUsing((s, ctx) => new SalesInvoiceDto(
                 s.Id, s.InvoiceNumber, s.CustomerId, s.Customer != null ? s.Customer.Name : null, s.Date,
                 s.SubTotal, s.Discount, s.TotalAmount, s.PaidAmount, s.RemainingAmount,
-                s.PaymentMethod, s.Status, s.CashierId,
+                s.PaymentMethod, s.Status, s.CashierId, s.ShiftId,
                 ctx.Mapper.Map<List<SalesInvoiceItemDto>>(s.Items)));
 
         CreateMap<SalesReturnItem, SalesReturnItemDto>()
@@ -94,5 +94,13 @@ public class MappingProfile : Profile
 
         CreateMap<Notification, NotificationDto>()
             .ConstructUsing(n => new NotificationDto(n.Id, n.Type, n.Message, n.ReferenceType, n.ReferenceId, n.IsRead, n.CreatedAt));
+
+        // CashierName is deliberately left blank here: Application has no dependency on Identity,
+        // so the Web layer resolves and displays the cashier's display name from CashierId.
+        CreateMap<Shift, ShiftDto>()
+            .ConstructUsing(s => new ShiftDto(
+                s.Id, s.CashierId, string.Empty, s.CashBoxId, s.Status, s.OpenedAt, s.ClosedAt,
+                s.OpeningCash, s.ExpectedClosingCash, s.CountedClosingCash, s.Variance,
+                s.OpeningNotes, s.ClosingNotes));
     }
 }

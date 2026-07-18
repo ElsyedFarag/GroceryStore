@@ -37,6 +37,15 @@ public class SalesInvoiceService : ISalesInvoiceService
         if (cashBox is null)
             return Result<SalesInvoiceDto>.Failure("No cash box is open. Open the cash box before processing sales.");
 
+        Shift? shift = null;
+        if (!string.IsNullOrWhiteSpace(dto.CashierId))
+        {
+            shift = await _uow.Shifts.Query()
+                .FirstOrDefaultAsync(s => s.CashierId == dto.CashierId && s.Status == ShiftStatus.Open, ct);
+            if (shift is null)
+                return Result<SalesInvoiceDto>.Failure("You must open a shift before processing sales.");
+        }
+
         // Load all products up front, both to price the sale server-side (never trust client-sent prices)
         // and to validate stock availability before committing to anything.
         var productIds = dto.Items.Select(i => i.ProductId).Distinct().ToList();
@@ -86,6 +95,7 @@ public class SalesInvoiceService : ISalesInvoiceService
                 PaymentMethod = dto.PaymentMethod,
                 Status = InvoiceStatus.Approved, // sales complete immediately, unlike purchases
                 CashierId = dto.CashierId,
+                ShiftId = shift?.Id,
                 Items = dto.Items.Select(i => new SalesInvoiceItem
                 {
                     ProductId = i.ProductId,

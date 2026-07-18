@@ -54,6 +54,9 @@ public class SalesReturnService : ISalesReturnService
         await _uow.BeginTransactionAsync(ct);
         try
         {
+            var shift = createdByUserId is null ? null : await _uow.Shifts.Query()
+                .FirstOrDefaultAsync(s => s.CashierId == createdByUserId && s.Status == ShiftStatus.Open, ct);
+
             var salesReturn = new SalesReturn
             {
                 ReturnNumber = dto.ReturnNumber,
@@ -61,6 +64,7 @@ public class SalesReturnService : ISalesReturnService
                 Date = dto.Date,
                 Notes = dto.Notes,
                 TotalAmount = total,
+                ShiftId = shift?.Id,
                 Items = dto.Items.Select(i => new SalesReturnItem
                 {
                     ProductId = i.ProductId,

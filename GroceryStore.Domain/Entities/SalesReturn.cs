@@ -13,6 +13,10 @@ public class SalesReturn : BaseAuditableEntity
     public string? Notes { get; set; }
     public decimal TotalAmount { get; set; }
 
+    /// <summary>The cashier shift this return was processed under, if shift tracking is in use.</summary>
+    public int? ShiftId { get; set; }
+    public Shift? Shift { get; set; }
+
     public ICollection<SalesReturnItem> Items { get; set; } = new List<SalesReturnItem>();
 }
 

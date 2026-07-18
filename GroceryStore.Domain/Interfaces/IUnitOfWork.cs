@@ -21,6 +21,7 @@ public interface IUnitOfWork : IDisposable
     IGenericRepository<SupplierPayment> SupplierPayments { get; }
     IGenericRepository<CustomerPayment> CustomerPayments { get; }
     IGenericRepository<Notification> Notifications { get; }
+    IGenericRepository<Shift> Shifts { get; }
 
     /// <summary>Persists all changes tracked in this unit of work in a single transaction.</summary>
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);

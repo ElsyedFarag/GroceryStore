@@ -1,0 +1,85 @@
+@model ProfileViewModel
+@{
+    ViewData["Title"] = "ملفي الشخصي";
+}
+
+<h3 class="mb-4"><i class="bi bi-person-circle"></i> ملفي الشخصي</h3>
+
+<div class="row g-4">
+    <div class="col-12 col-lg-6">
+        <div class="card">
+            <div class="card-header">بياناتي</div>
+            <div class="card-body">
+                <form asp-controller="Account" asp-action="Profile" method="post">
+                    <div asp-validation-summary="ModelOnly" class="text-danger small mb-2"></div>
+                    <input type="hidden" asp-for="Id" />
+
+                    <div class="mb-3">
+                        <label class="form-label">الدور الوظيفي</label>
+                        <div>
+                            @foreach (var role in Model.Roles)
+                            {
+                                <span class="badge bg-secondary">@role.ToArabicRoleName()</span>
+                            }
+                        </div>
+                        <div class="form-text">
+                            <i class="bi bi-lock"></i> الدور الوظيفي يحدده مدير النظام فقط ولا يمكن تعديله من هنا.
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label asp-for="FullName" class="form-label"></label>
+                        <input asp-for="FullName" class="form-control" />
+                        <span asp-validation-for="FullName" class="text-danger small"></span>
+                    </div>
+
+                    <div class="mb-3">
+                        <label asp-for="UserName" class="form-label"></label>
+                        <input asp-for="UserName" class="form-control" />
+                        <span asp-validation-for="UserName" class="text-danger small"></span>
+                    </div>
+
+                    <div class="mb-3">
+                        <label asp-for="Email" class="form-label"></label>
+                        <input asp-for="Email" class="form-control" />
+                        <span asp-validation-for="Email" class="text-danger small"></span>
+                    </div>
+
+                    <button type="submit" class="btn btn-primary"><i class="bi bi-check-lg"></i> حفظ البيانات</button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-12 col-lg-6">
+        <div class="card">
+            <div class="card-header">تغيير كلمة المرور (الرقم السري)</div>
+            <div class="card-body">
+                <form asp-controller="Account" asp-action="ChangePassword" method="post">
+                    <div asp-validation-summary="ModelOnly" class="text-danger small mb-2"></div>
+
+                    <div class="mb-3">
+                        <label for="CurrentPassword" class="form-label">كلمة المرور الحالية</label>
+                        <input type="password" id="CurrentPassword" name="CurrentPassword" class="form-control" />
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="NewPassword" class="form-label">كلمة المرور الجديدة</label>
+                        <input type="password" id="NewPassword" name="NewPassword" class="form-control" />
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="ConfirmNewPassword" class="form-label">تأكيد كلمة المرور الجديدة</label>
+                        <input type="password" id="ConfirmNewPassword" name="ConfirmNewPassword" class="form-control" />
+                    </div>
+
+                    <button type="submit" class="btn btn-outline-primary"><i class="bi bi-key"></i> تغيير كلمة المرور</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

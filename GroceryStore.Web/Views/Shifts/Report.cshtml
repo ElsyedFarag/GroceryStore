@@ -1,0 +1,43 @@
+@model ShiftReportDto
+@{
+    ViewData["Title"] = "تقرير الوردية";
+    var cashierName = ViewBag.CashierName as string;
+    var s = Model.Shift;
+}
+
+<h3 class="mb-4"><i class="bi bi-file-text"></i> تقرير الوردية #@s.Id</h3>
+
+<div class="row g-3 mb-4">
+    <div class="col-md-3"><div class="card"><div class="card-body"><div class="text-muted small">الكاشير</div><div class="fs-6">@cashierName</div></div></div></div>
+    <div class="col-md-3"><div class="card"><div class="card-body"><div class="text-muted small">فُتحت</div><div class="fs-6">@s.OpenedAt.ToLocalTime().ToString("g")</div></div></div></div>
+    <div class="col-md-3"><div class="card"><div class="card-body"><div class="text-muted small">أُغلقت</div><div class="fs-6">@(s.ClosedAt?.ToLocalTime().ToString("g") ?? "لا تزال مفتوحة")</div></div></div></div>
+    <div class="col-md-3"><div class="card"><div class="card-body"><div class="text-muted small">الحالة</div><div class="fs-6">@(s.Status == ShiftStatus.Open ? "مفتوحة" : "مغلقة")</div></div></div></div>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-md-4"><div class="card"><div class="card-body"><div class="text-muted small">عدد الفواتير</div><div class="fs-4 fw-bold">@Model.SalesCount</div></div></div></div>
+    <div class="col-md-4"><div class="card"><div class="card-body"><div class="text-muted small">إجمالي المبيعات</div><div class="fs-4 fw-bold">@Model.SalesTotal.ToString("C")</div></div></div></div>
+    <div class="col-md-4"><div class="card"><div class="card-body"><div class="text-muted small">النقدية المحصّلة</div><div class="fs-4 fw-bold">@Model.CashCollected.ToString("C")</div></div></div></div>
+    <div class="col-md-4"><div class="card"><div class="card-body"><div class="text-muted small">عدد المرتجعات</div><div class="fs-4 fw-bold">@Model.ReturnsCount</div></div></div></div>
+    <div class="col-md-4"><div class="card"><div class="card-body"><div class="text-muted small">إجمالي المرتجعات</div><div class="fs-4 fw-bold">@Model.ReturnsTotal.ToString("C")</div></div></div></div>
+</div>
+
+<div class="card" style="max-width: 500px;">
+    <div class="card-header">تسوية النقدية</div>
+    <div class="card-body">
+        <table class="table table-sm">
+            <tr><td>الرصيد الافتتاحي</td><td class="text-end">@s.OpeningCash.ToString("C")</td></tr>
+            <tr><td>+ النقدية المحصّلة</td><td class="text-end">@Model.CashCollected.ToString("C")</td></tr>
+            <tr><td>- المرتجعات</td><td class="text-end">@Model.ReturnsTotal.ToString("C")</td></tr>
+            <tr class="fw-bold"><td>= الرصيد المتوقع</td><td class="text-end">@Model.ExpectedClosingCash.ToString("C")</td></tr>
+            <tr><td>الرصيد الفعلي المعدود</td><td class="text-end">@(s.CountedClosingCash?.ToString("C") ?? "-")</td></tr>
+            <tr class="@(s.Variance is > 0 ? "text-success" : s.Variance is < 0 ? "text-danger" : "")">
+                <td class="fw-bold">الفرق</td><td class="text-end fw-bold">@(s.Variance?.ToString("C") ?? "-")</td>
+            </tr>
+        </table>
+        @if (!string.IsNullOrWhiteSpace(s.ClosingNotes))
+        {
+            <div class="text-muted small mt-2">ملاحظات الإغلاق: @s.ClosingNotes</div>
+        }
+    </div>
+</div>

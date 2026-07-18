@@ -46,6 +46,7 @@ public class ProductService : IProductService
             PurchasePrice = dto.PurchasePrice,
             SellingPrice = dto.SellingPrice,
             MinimumStock = dto.MinimumStock,
+            ExpiryDate = dto.ExpiryDate,
             CurrentStock = 0,
             ImagePath = dto.ImagePath,
             IsActive = true
@@ -78,6 +79,7 @@ public class ProductService : IProductService
         product.PurchasePrice = dto.PurchasePrice;
         product.SellingPrice = dto.SellingPrice;
         product.MinimumStock = dto.MinimumStock;
+        product.ExpiryDate = dto.ExpiryDate;
         product.ImagePath = dto.ImagePath;
         product.IsActive = dto.IsActive;
 
@@ -130,7 +132,7 @@ public class ProductService : IProductService
         return product is null ? null : _mapper.Map<ProductLookupDto>(product);
     }
 
-    public async Task<PagedResult<ProductDto>> SearchAsync(PagedRequest request, int? categoryId = null, CancellationToken ct = default)
+    public async Task<PagedResult<ProductDto>> SearchAsync(PagedRequest request, int? categoryId = null, bool nearExpiryOnly = false, CancellationToken ct = default)
     {
         var query = _uow.Products.Query().Include(p => p.Category).Include(p => p.Unit).AsQueryable();
 
@@ -139,6 +141,12 @@ public class ProductService : IProductService
 
         if (!string.IsNullOrWhiteSpace(request.SearchTerm))
             query = query.Where(p => p.Name.Contains(request.SearchTerm) || p.Barcode.Contains(request.SearchTerm));
+
+        if (nearExpiryOnly)
+        {
+            var cutoff = DateTime.Today.AddDays(Product.NearExpiryWindowDays);
+            query = query.Where(p => p.ExpiryDate != null && p.ExpiryDate.Value.Date <= cutoff);
+        }
 
         var total = await query.CountAsync(ct);
         var items = await query

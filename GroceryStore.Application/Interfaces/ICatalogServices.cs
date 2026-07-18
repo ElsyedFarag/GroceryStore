@@ -28,5 +28,5 @@ public interface IProductService
     Task<Result> DeleteAsync(int id, CancellationToken ct = default);
     Task<ProductDto?> GetByIdAsync(int id, CancellationToken ct = default);
     Task<ProductLookupDto?> GetByBarcodeAsync(string barcode, CancellationToken ct = default);
-    Task<PagedResult<ProductDto>> SearchAsync(PagedRequest request, int? categoryId = null, CancellationToken ct = default);
+    Task<PagedResult<ProductDto>> SearchAsync(PagedRequest request, int? categoryId = null, bool nearExpiryOnly = false, CancellationToken ct = default);
 }

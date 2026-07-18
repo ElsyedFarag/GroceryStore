@@ -108,6 +108,128 @@ public class AccountController : Controller
         return RedirectToAction(nameof(Register));
     }
 
+    // ---- Self-service: any authenticated user can view/edit their OWN data and password.
+    // No policy restriction here on purpose — every user (Admin/Cashier/StoreKeeper) may reach this.
+    // Role is never editable from here; that stays exclusively in UsersController behind
+    // Permissions.UsersManagement (Admin-only). ----
+
+    [Authorize]
+    [HttpGet]
+    public async Task<IActionResult> Profile()
+    {
+        var user = await _userManager.GetUserAsync(User);
+        if (user is null) return RedirectToAction(nameof(Login));
+
+        var roles = await _userManager.GetRolesAsync(user);
+        var model = new ProfileViewModel
+        {
+            Id = user.Id,
+            FullName = user.FullName,
+            UserName = user.UserName ?? string.Empty,
+            Email = user.Email,
+            Roles = roles.ToList()
+        };
+        return View(model);
+    }
+
+    [Authorize]
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Profile(ProfileViewModel model)
+    {
+        var user = await _userManager.GetUserAsync(User);
+        if (user is null) return RedirectToAction(nameof(Login));
+
+        // Reload roles for redisplay regardless of outcome (view needs them; also guards
+        // against any attempt to smuggle a Role value in since the model has none to bind).
+        model.Id = user.Id;
+        model.Roles = (await _userManager.GetRolesAsync(user)).ToList();
+
+        if (!ModelState.IsValid)
+            return View(model);
+
+        // Username uniqueness check (excluding self)
+        var existingByName = await _userManager.FindByNameAsync(model.UserName);
+        if (existingByName is not null && existingByName.Id != user.Id)
+        {
+            ModelState.AddModelError(nameof(model.UserName), "اسم المستخدم هذا مستخدم بالفعل.");
+            return View(model);
+        }
+
+        if (!string.IsNullOrWhiteSpace(model.Email))
+        {
+            var existingByEmail = await _userManager.FindByEmailAsync(model.Email);
+            if (existingByEmail is not null && existingByEmail.Id != user.Id)
+            {
+                ModelState.AddModelError(nameof(model.Email), "البريد الإلكتروني هذا مستخدم بالفعل.");
+                return View(model);
+            }
+        }
+
+        user.FullName = model.FullName;
+
+        var setUserNameResult = await _userManager.SetUserNameAsync(user, model.UserName);
+        if (!setUserNameResult.Succeeded)
+        {
+            foreach (var error in setUserNameResult.Errors)
+                ModelState.AddModelError(string.Empty, error.Description);
+            return View(model);
+        }
+
+        var setEmailResult = await _userManager.SetEmailAsync(user, model.Email);
+        if (!setEmailResult.Succeeded)
+        {
+            foreach (var error in setEmailResult.Errors)
+                ModelState.AddModelError(string.Empty, error.Description);
+            return View(model);
+        }
+
+        user.EmailConfirmed = true;
+        await _userManager.UpdateAsync(user);
+
+        // Refresh the sign-in cookie since UserName/claims may have changed.
+        await _signInManager.RefreshSignInAsync(user);
+
+        TempData["Success"] = "تم تحديث بياناتك بنجاح.";
+        return RedirectToAction(nameof(Profile));
+    }
+
+    [Authorize]
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ChangePassword(ChangePasswordViewModel passwordModel)
+    {
+        var user = await _userManager.GetUserAsync(User);
+        if (user is null) return RedirectToAction(nameof(Login));
+
+        var profileModel = new ProfileViewModel
+        {
+            Id = user.Id,
+            FullName = user.FullName,
+            UserName = user.UserName ?? string.Empty,
+            Email = user.Email,
+            Roles = (await _userManager.GetRolesAsync(user)).ToList()
+        };
+
+        // Validate only the password fields (ProfileViewModel isn't posted from this form).
+        ModelState.Clear();
+        if (!TryValidateModel(passwordModel))
+            return View(nameof(Profile), profileModel);
+
+        var result = await _userManager.ChangePasswordAsync(user, passwordModel.CurrentPassword, passwordModel.NewPassword);
+        if (!result.Succeeded)
+        {
+            foreach (var error in result.Errors)
+                ModelState.AddModelError(string.Empty, error.Description);
+            return View(nameof(Profile), profileModel);
+        }
+
+        await _signInManager.RefreshSignInAsync(user);
+
+        TempData["Success"] = "تم تغيير كلمة المرور بنجاح.";
+        return RedirectToAction(nameof(Profile));
+    }
+
     private IActionResult LocalRedirectOrHome(string? returnUrl)
         => !string.IsNullOrEmpty(returnUrl) && Url.IsLocalUrl(returnUrl)
             ? LocalRedirect(returnUrl)

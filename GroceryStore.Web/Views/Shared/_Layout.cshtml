@@ -87,6 +87,7 @@
                             <li class="nav-item"><a class="@NavClass("POS") sidebar-pos" asp-controller="POS" asp-action="Index"><i class="bi bi-cash-register"></i><span>نقطة البيع</span></a></li>
                             <li class="nav-item"><a class="@NavClass("Sales")" asp-controller="Sales" asp-action="Index"><i class="bi bi-receipt"></i><span>فواتير المبيعات</span></a></li>
                             <li class="nav-item"><a class="@NavClass("SalesReturns")" asp-controller="SalesReturns" asp-action="Index"><i class="bi bi-arrow-return-left"></i><span>مرتجعات البيع</span></a></li>
+                            <li class="nav-item"><a class="@NavClass("Shifts")" asp-controller="Shifts" asp-action="Index"><i class="bi bi-clock-history"></i><span>الورديات</span></a></li>
                         </ul>
                     }
 
@@ -109,6 +110,7 @@
                             @if ((await AuthorizationService.AuthorizeAsync(User, Permissions.Reports)).Succeeded)
                             {
                                 <li class="nav-item"><a class="@NavClass("Reports")" asp-controller="Reports" asp-action="Index"><i class="bi bi-graph-up"></i><span>التقارير</span></a></li>
+                                <li class="nav-item"><a class="nav-link" asp-controller="Shifts" asp-action="Active"><i class="bi bi-people"></i><span>الورديات المفتوحة</span></a></li>
                             }
                             @if ((await AuthorizationService.AuthorizeAsync(User, Permissions.UsersManagement)).Succeeded)
                             {
@@ -146,6 +148,12 @@
                                 <span class="d-none d-md-inline">@User.Identity!.Name</span>
                             </button>
                             <ul class="dropdown-menu dropdown-menu-end">
+                                <li>
+                                    <a class="dropdown-item" asp-controller="Account" asp-action="Profile">
+                                        <i class="bi bi-person-gear ms-1"></i> ملفي الشخصي
+                                    </a>
+                                </li>
+                                <li><hr class="dropdown-divider" /></li>
                                 <li>
                                     <form asp-controller="Account" asp-action="Logout" method="post">
                                         <button type="submit" class="dropdown-item text-danger">

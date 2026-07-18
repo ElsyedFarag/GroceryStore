@@ -1,0 +1,101 @@
+@model PagedResult<ShiftDto>
+@{
+    ViewData["Title"] = "الورديات";
+    var openShift = ViewBag.OpenShift as ShiftDto;
+}
+
+<h3 class="mb-4"><i class="bi bi-clock-history"></i> الورديات</h3>
+
+@if (openShift is null)
+{
+    <div class="card" style="max-width: 420px;">
+        <div class="card-body">
+            <h6>لا توجد وردية مفتوحة حالياً</h6>
+            <form asp-action="Open" method="post">
+                <div class="mb-3">
+                    <label class="form-label">الرصيد النقدي الافتتاحي</label>
+                    <input type="number" step="0.01" name="OpeningCash" class="form-control" required />
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">ملاحظات (اختياري)</label>
+                    <input type="text" name="OpeningNotes" class="form-control" />
+                </div>
+                <button type="submit" class="btn btn-success w-100"><i class="bi bi-play-circle"></i> فتح وردية</button>
+            </form>
+        </div>
+    </div>
+}
+else
+{
+    <div class="row g-3 mb-4">
+        <div class="col-md-4"><div class="card"><div class="card-body"><div class="text-muted small">فُتحت في</div><div class="fs-6">@openShift.OpenedAt.ToLocalTime().ToString("g")</div></div></div></div>
+        <div class="col-md-4"><div class="card"><div class="card-body"><div class="text-muted small">الرصيد الافتتاحي</div><div class="fs-4 fw-bold">@openShift.OpeningCash.ToString("C")</div></div></div></div>
+        <div class="col-md-4"><div class="card"><div class="card-body"><div class="text-muted small">الحالة</div><div class="fs-6"><span class="badge bg-success">مفتوحة</span></div></div></div></div>
+    </div>
+
+    <div class="card mb-4" style="max-width: 420px;">
+        <div class="card-body">
+            <h6>إغلاق الوردية</h6>
+            <form asp-action="Close" method="post">
+                <input type="hidden" name="ShiftId" value="@openShift.Id" />
+                <div class="mb-3">
+                    <label class="form-label">النقدية الفعلية المعدودة</label>
+                    <input type="number" step="0.01" name="CountedClosingCash" class="form-control" required />
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">ملاحظات (اختياري)</label>
+                    <input type="text" name="ClosingNotes" class="form-control" />
+                </div>
+                <button type="submit" class="btn btn-warning w-100"><i class="bi bi-stop-circle"></i> إغلاق الوردية</button>
+            </form>
+        </div>
+    </div>
+}
+
+<div class="card">
+    <div class="card-header">سجل ورديّاتي</div>
+    <div class="card-body">
+        <table class="table table-sm">
+            <thead><tr><th>#</th><th>فُتحت</th><th>أُغلقت</th><th>الافتتاحي</th><th>المتوقع</th><th>الفعلي</th><th>الفرق</th><th>الحالة</th><th></th></tr></thead>
+            <tbody>
+                @foreach (var s in Model.Items)
+                {
+                    <tr>
+                        <td>@s.Id</td>
+                        <td>@s.OpenedAt.ToLocalTime().ToString("g")</td>
+                        <td>@(s.ClosedAt?.ToLocalTime().ToString("g") ?? "-")</td>
+                        <td>@s.OpeningCash.ToString("C")</td>
+                        <td>@s.ExpectedClosingCash.ToString("C")</td>
+                        <td>@(s.CountedClosingCash?.ToString("C") ?? "-")</td>
+                        <td class="@(s.Variance is > 0 ? "text-success" : s.Variance is < 0 ? "text-danger" : "")">@(s.Variance?.ToString("C") ?? "-")</td>
+                        <td>
+                            @if (s.Status == ShiftStatus.Open)
+                            {
+                                <span class="badge bg-success">مفتوحة</span>
+                            }
+                            else
+                            {
+                                <span class="badge bg-secondary">مغلقة</span>
+                            }
+                        </td>
+                        <td><a class="btn btn-sm btn-outline-primary" asp-action="Report" asp-route-id="@s.Id"><i class="bi bi-file-text"></i> تقرير</a></td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+
+        @if (Model.TotalPages > 1)
+        {
+            <nav>
+                <ul class="pagination pagination-sm">
+                    @for (int i = 1; i <= Model.TotalPages; i++)
+                    {
+                        <li class="page-item @(i == Model.PageNumber ? "active" : "")">
+                            <a class="page-link" asp-action="Index" asp-route-page="@i">@i</a>
+                        </li>
+                    }
+                </ul>
+            </nav>
+        }
+    </div>
+</div>

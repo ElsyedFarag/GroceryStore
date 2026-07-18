@@ -16,6 +16,7 @@ public record SalesInvoiceDto(
     PaymentMethod PaymentMethod,
     InvoiceStatus Status,
     string? CashierId,
+    int? ShiftId,
     IReadOnlyList<SalesInvoiceItemDto> Items);
 
 public record SalesInvoiceItemDto(int ProductId, string ProductName, decimal Quantity, decimal Price, decimal Discount, decimal Total);

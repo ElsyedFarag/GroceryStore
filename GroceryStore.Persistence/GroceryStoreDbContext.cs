@@ -41,6 +41,7 @@ public class GroceryStoreDbContext : IdentityDbContext<ApplicationUser>
     public DbSet<CustomerPayment> CustomerPayments => Set<CustomerPayment>();
 
     public DbSet<Notification> Notifications => Set<Notification>();
+    public DbSet<Shift> Shifts => Set<Shift>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {

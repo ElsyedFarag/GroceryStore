@@ -29,6 +29,10 @@ public class ProductConfiguration : IEntityTypeConfiguration<Product>
         builder.Property(p => p.CurrentStock).HasColumnType("decimal(18,3)");
         builder.Property(p => p.MinimumStock).HasColumnType("decimal(18,3)");
 
+        // Nullable: not every product expires (e.g. cleaning supplies, packaging).
+        builder.Property(p => p.ExpiryDate);
+        builder.HasIndex(p => p.ExpiryDate); // speeds up the near-expiry notification scan
+
         // Barcode must be unique (per spec) among non-deleted products.
         builder.HasIndex(p => p.Barcode)
             .IsUnique()
@@ -49,5 +53,7 @@ public class ProductConfiguration : IEntityTypeConfiguration<Product>
         builder.HasQueryFilter(p => !p.IsDeleted);
 
         builder.Ignore(p => p.IsLowStock); // computed property, not mapped
+        builder.Ignore(p => p.IsExpired);
+        builder.Ignore(p => p.IsNearExpiry);
     }
 }
