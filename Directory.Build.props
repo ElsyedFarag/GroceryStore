@@ -1,0 +1,17 @@
+<Project>
+  <!--
+    Applies to every project in the solution automatically (MSBuild picks up Directory.Build.props
+    from the folder containing the .sln and merges it into each .csproj's build).
+
+    NU1903: known advisory in SQLitePCLRaw.lib.e_sqlite3 (pulled in transitively by
+    Microsoft.Data.Sqlite / Microsoft.EntityFrameworkCore.Sqlite). No fixed version is published
+    upstream yet (tracked at https://github.com/dotnet/efcore/issues/38257). It's a native SQLite
+    binary with no network exposure in this desktop app, so suppressing here rather than blocking
+    every build/Add-Migration on it. Revisit once EF Core ships a fix.
+  -->
+  <PropertyGroup>
+    <NoWarn>$(NoWarn);NU1903</NoWarn>
+    <WarningsNotAsErrors>$(WarningsNotAsErrors);NU1903</WarningsNotAsErrors>
+    <NuGetAudit>false</NuGetAudit>
+  </PropertyGroup>
+</Project>

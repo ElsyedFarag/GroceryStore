@@ -15,15 +15,18 @@ public class SettingsController : Controller
     private readonly IAppSettingsService _settingsService;
     private readonly IDatabaseBackupService _backupService;
     private readonly IOptionsMonitor<BackupOptions> _backupOptions;
+    private readonly IFileStorageService _fileStorage;
 
     public SettingsController(
         IAppSettingsService settingsService,
         IDatabaseBackupService backupService,
-        IOptionsMonitor<BackupOptions> backupOptions)
+        IOptionsMonitor<BackupOptions> backupOptions,
+        IFileStorageService fileStorage)
     {
         _settingsService = settingsService;
         _backupService = backupService;
         _backupOptions = backupOptions;
+        _fileStorage = fileStorage;
     }
 
     public async Task<IActionResult> Index(CancellationToken ct)
@@ -35,7 +38,8 @@ public class SettingsController : Controller
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> UpdateGeneral(
-        string storeName, string? storeAddress, string? storePhone,
+        string storeName, string? storeAddress, string? storePhone, string? storeEmail,
+        string? taxNumber, string? invoiceFooterNote, IFormFile? logoFile, bool removeLogo,
         bool autoBackupEnabled, int autoBackupIntervalHours, int backupRetentionCount,
         CancellationToken ct)
     {
@@ -45,10 +49,31 @@ public class SettingsController : Controller
             return RedirectToAction(nameof(Index));
         }
 
+        var current = await _settingsService.GetAsync(ct);
+        var logoPath = current.LogoPath;
+
+        if (logoFile is { Length: > 0 })
+        {
+            if (!string.IsNullOrWhiteSpace(logoPath))
+                await _fileStorage.DeleteAsync(logoPath, ct);
+
+            await using var stream = logoFile.OpenReadStream();
+            logoPath = await _fileStorage.SaveAsync(stream, logoFile.FileName, "store", ct);
+        }
+        else if (removeLogo && !string.IsNullOrWhiteSpace(logoPath))
+        {
+            await _fileStorage.DeleteAsync(logoPath, ct);
+            logoPath = null;
+        }
+
         var settings = new StoreSettingsDto(
             storeName.Trim(),
             storeAddress,
             storePhone,
+            storeEmail,
+            taxNumber,
+            logoPath,
+            invoiceFooterNote,
             autoBackupEnabled,
             Math.Clamp(autoBackupIntervalHours, 1, 168),
             Math.Clamp(backupRetentionCount, 1, 365));

@@ -1,51 +1,295 @@
-@model SalesInvoiceDto
+@model ReceiptViewModel
 @{
     ViewData["Title"] = "فاتورة مبيعات";
     Layout = null;
+    var inv = Model.Invoice;
+    var store = Model.Store;
+    var hasTax = !string.IsNullOrWhiteSpace(store.TaxNumber);
+    var hasEmail = !string.IsNullOrWhiteSpace(store.StoreEmail);
+    var hasFooter = !string.IsNullOrWhiteSpace(store.InvoiceFooterNote);
+    var hasLogo = !string.IsNullOrWhiteSpace(store.LogoPath);
 }
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
     <meta charset="utf-8" />
-    <title>فاتورة @Model.InvoiceNumber</title>
+    <title>فاتورة @inv.InvoiceNumber</title>
     <style>
-        body { font-family: 'Courier New', monospace; width: 300px; margin: 0 auto; padding: 10px; }
-        h3 { text-align: center; margin-bottom: 4px; }
-        .center { text-align: center; }
-        table { width: 100%; border-collapse: collapse; margin-top: 10px; }
-        td, th { padding: 2px 0; font-size: 12px; }
-        hr { border-top: 1px dashed #000; }
-        .total-row { font-weight: bold; font-size: 14px; }
+        @@font-face {
+            font-family: 'Cairo';
+            src: url('/fonts/Cairo/Cairo-Regular.ttf') format('truetype');
+            font-weight: 400;
+        }
+        @@font-face {
+            font-family: 'Cairo';
+            src: url('/fonts/Cairo/Cairo-SemiBold.ttf') format('truetype');
+            font-weight: 600;
+        }
+        @@font-face {
+            font-family: 'Cairo';
+            src: url('/fonts/Cairo/Cairo-Bold.ttf') format('truetype');
+            font-weight: 700;
+        }
+        @@font-face {
+            font-family: 'Cairo';
+            src: url('/fonts/Cairo/Cairo-ExtraBold.ttf') format('truetype');
+            font-weight: 800;
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            font-family: 'Cairo', 'Courier New', monospace;
+            width: 302px;
+            margin: 0 auto;
+            padding: 14px 12px 20px;
+            color: #111;
+            background: #fff;
+        }
+
+        .toolbar {
+            display: flex;
+            justify-content: center;
+            gap: 8px;
+            margin-bottom: 12px;
+        }
+        .toolbar button {
+            font-family: 'Cairo', sans-serif;
+            font-size: 13px;
+            padding: 6px 14px;
+            border-radius: 6px;
+            border: 1px solid #ccc;
+            background: #f5f5f5;
+            cursor: pointer;
+        }
+        .toolbar button.primary { background: #198754; color: #fff; border-color: #198754; }
+
+        .logo-wrap { text-align: center; margin-bottom: 6px; }
+        .logo-wrap img { max-height: 62px; max-width: 62px; object-fit: contain; }
+
+        .store-name {
+            text-align: center;
+            font-weight: 800;
+            font-size: 18px;
+            margin: 2px 0 3px;
+        }
+        .store-meta {
+            text-align: center;
+            font-size: 11px;
+            color: #333;
+            line-height: 1.55;
+        }
+
+        .divider { border: none; border-top: 1.5px dashed #888; margin: 10px 0; }
+        .divider.solid { border-top: 1.5px solid #222; }
+
+        .invoice-title {
+            text-align: center;
+            font-weight: 700;
+            font-size: 13.5px;
+            background: #111;
+            color: #fff;
+            border-radius: 4px;
+            padding: 4px 0;
+            margin-bottom: 8px;
+            letter-spacing: .5px;
+        }
+
+        .meta-table { width: 100%; font-size: 11.5px; border-collapse: collapse; }
+        .meta-table td { padding: 1.5px 0; }
+        .meta-table td.label { color: #555; white-space: nowrap; }
+        .meta-table td.value { text-align: left; font-weight: 600; }
+
+        table.items { width: 100%; border-collapse: collapse; margin-top: 4px; }
+        table.items thead th {
+            font-size: 11px;
+            font-weight: 700;
+            border-bottom: 1.5px solid #222;
+            padding: 4px 2px 5px;
+            text-align: center;
+        }
+        table.items thead th:first-child { text-align: right; }
+        table.items tbody td {
+            font-size: 12px;
+            padding: 4px 2px;
+            border-bottom: 1px dotted #ccc;
+            text-align: center;
+            vertical-align: top;
+        }
+        table.items tbody td:first-child { text-align: right; font-weight: 600; }
+        table.items tbody tr:last-child td { border-bottom: none; }
+
+        table.totals { width: 100%; border-collapse: collapse; font-size: 12.5px; margin-top: 4px; }
+        table.totals td { padding: 3px 0; }
+        table.totals td.t-label { color: #444; }
+        table.totals td.t-value { text-align: left; font-weight: 600; }
+        table.totals tr.grand td {
+            font-weight: 800;
+            font-size: 16px;
+            border-top: 1.5px solid #222;
+            border-bottom: 1.5px solid #222;
+            padding: 6px 0;
+        }
+        table.totals tr.remaining td { color: #b02a37; font-weight: 700; }
+
+        .badge-row { display: flex; justify-content: space-between; font-size: 11px; margin-top: 8px; }
+        .badge {
+            display: inline-block;
+            padding: 2px 8px;
+            border-radius: 10px;
+            background: #eef2f2;
+            font-weight: 600;
+        }
+        .badge.paid { background: #d1e7dd; color: #0f5132; }
+        .badge.due { background: #f8d7da; color: #842029; }
+
+        .footer-note { text-align: center; font-size: 12.5px; font-weight: 700; margin-top: 6px; }
+        .footer-sub { text-align: center; font-size: 10px; color: #777; margin-top: 3px; }
+        .barcode-text { text-align: center; font-size: 10.5px; letter-spacing: 2px; color: #333; margin-top: 6px; }
+
+        @@media print {
+            .toolbar { display: none; }
+            body { width: 100%; padding: 0 6px; }
+        }
     </style>
 </head>
-<body onload="window.print()">
-    <h3>محل البقالة</h3>
-    <div class="center">فاتورة مبيعات</div>
-    <div class="center">@Model.InvoiceNumber</div>
-    <div class="center">@Model.Date.ToLocalTime().ToString("yyyy-MM-dd HH:mm")</div>
-    @if (Model.CustomerName != null)
+<body>
+    <div class="toolbar">
+        <button class="primary" onclick="window.print()">🖨 طباعة</button>
+        <button onclick="window.close()">إغلاق</button>
+    </div>
+
+    @if (hasLogo)
     {
-        <div class="center">العميل: @Model.CustomerName</div>
+        <div class="logo-wrap"><img src="@store.LogoPath" alt="@store.StoreName" /></div>
     }
-    <hr />
-    <table>
-        <thead><tr><th class="text-start">الصنف</th><th>كمية</th><th>سعر</th><th>إجمالي</th></tr></thead>
+    <div class="store-name">@store.StoreName</div>
+    <div class="store-meta">
+        @if (!string.IsNullOrWhiteSpace(store.StoreAddress)) { @store.StoreAddress<br /> }
+        @{
+            var contactParts = new List<string>();
+            if (!string.IsNullOrWhiteSpace(store.StorePhone)) contactParts.Add("هاتف: " + store.StorePhone);
+            if (hasEmail) contactParts.Add(store.StoreEmail!);
+        }
+        @if (contactParts.Count > 0)
+        {
+            @string.Join(" | ", contactParts)
+            <br />
+        }
+        @if (hasTax)
+        {
+            <span>الرقم الضريبي: @store.TaxNumber</span>
+        }
+    </div>
+
+    <hr class="divider solid" />
+
+    <div class="invoice-title">فاتورة مبيعات</div>
+
+    <table class="meta-table">
+        <tr>
+            <td class="label">رقم الفاتورة</td>
+            <td class="value">@inv.InvoiceNumber</td>
+        </tr>
+        <tr>
+            <td class="label">التاريخ</td>
+            <td class="value">@inv.Date.ToLocalTime().ToString("yyyy-MM-dd HH:mm")</td>
+        </tr>
+        <tr>
+            <td class="label">العميل</td>
+            <td class="value">@(inv.CustomerName ?? "عميل نقدي")</td>
+        </tr>
+        @if (!string.IsNullOrWhiteSpace(Model.CashierName))
+        {
+            <tr>
+                <td class="label">الكاشير</td>
+                <td class="value">@Model.CashierName</td>
+            </tr>
+        }
+        <tr>
+            <td class="label">طريقة الدفع</td>
+            <td class="value">@inv.PaymentMethod.ToArabicString()</td>
+        </tr>
+    </table>
+
+    <hr class="divider" />
+
+    <table class="items">
+        <thead>
+            <tr>
+                <th>الصنف</th>
+                <th>كمية</th>
+                <th>سعر</th>
+                <th>إجمالي</th>
+            </tr>
+        </thead>
         <tbody>
-            @foreach (var item in Model.Items)
+            @foreach (var item in inv.Items)
             {
-                <tr><td>@item.ProductName</td><td>@item.Quantity</td><td>@item.Price.ToString("0.00")</td><td>@item.Total.ToString("0.00")</td></tr>
+                <tr>
+                    <td>@item.ProductName</td>
+                    <td>@item.Quantity.ToString("0.##")</td>
+                    <td>@item.Price.ToString("0.00")</td>
+                    <td>@item.Total.ToString("0.00")</td>
+                </tr>
             }
         </tbody>
     </table>
-    <hr />
-    <table>
-        <tr><td>المجموع الفرعي</td><td class="text-end">@Model.SubTotal.ToString("0.00")</td></tr>
-        <tr><td>الخصم</td><td class="text-end">@Model.Discount.ToString("0.00")</td></tr>
-        <tr class="total-row"><td>الإجمالي</td><td class="text-end">@Model.TotalAmount.ToString("0.00")</td></tr>
-        <tr><td>المدفوع</td><td class="text-end">@Model.PaidAmount.ToString("0.00")</td></tr>
-        <tr><td>المتبقي</td><td class="text-end">@Model.RemainingAmount.ToString("0.00")</td></tr>
+
+    <hr class="divider" />
+
+    <table class="totals">
+        <tr>
+            <td class="t-label">المجموع الفرعي</td>
+            <td class="t-value">@inv.SubTotal.ToString("0.00")</td>
+        </tr>
+        @if (inv.Discount > 0)
+        {
+            <tr>
+                <td class="t-label">الخصم</td>
+                <td class="t-value">- @inv.Discount.ToString("0.00")</td>
+            </tr>
+        }
+        <tr class="grand">
+            <td>الإجمالي المستحق</td>
+            <td class="t-value">@inv.TotalAmount.ToString("0.00")</td>
+        </tr>
+        <tr>
+            <td class="t-label">المدفوع</td>
+            <td class="t-value">@inv.PaidAmount.ToString("0.00")</td>
+        </tr>
+        @if (inv.RemainingAmount > 0)
+        {
+            <tr class="remaining">
+                <td>المتبقي</td>
+                <td class="t-value">@inv.RemainingAmount.ToString("0.00")</td>
+            </tr>
+        }
     </table>
-    <hr />
-    <div class="center">شكراً لتسوقكم معنا</div>
+
+    <div class="badge-row">
+        <span class="badge">@inv.Status.ToArabicString()</span>
+        @if (inv.RemainingAmount > 0)
+        {
+            <span class="badge due">غير مسدد بالكامل</span>
+        }
+        else
+        {
+            <span class="badge paid">مسدد بالكامل</span>
+        }
+    </div>
+
+    <hr class="divider" />
+
+    @if (hasFooter)
+    {
+        <div class="footer-note">@store.InvoiceFooterNote</div>
+    }
+    <div class="footer-sub">تمت الطباعة: @DateTime.Now.ToString("yyyy-MM-dd HH:mm")</div>
+    <div class="barcode-text">*@inv.InvoiceNumber*</div>
+
+    <script>
+        window.onload = function () { window.print(); };
+    </script>
 </body>
 </html>

@@ -12,19 +12,56 @@
         <div class="card">
             <div class="card-header">البيانات العامة</div>
             <div class="card-body">
-                <form asp-action="UpdateGeneral" method="post">
+                <form asp-action="UpdateGeneral" method="post" enctype="multipart/form-data">
                     <div class="mb-3">
                         <label class="form-label">اسم النظام / المحل</label>
                         <input name="StoreName" value="@Model.Store.StoreName" class="form-control" required maxlength="150" />
-                        <div class="form-text">يظهر في الشريط الجانبي وعنوان الصفحة وتقارير PDF/Excel.</div>
+                        <div class="form-text">يظهر في الشريط الجانبي وعنوان الصفحة وتقارير PDF/Excel والفاتورة.</div>
                     </div>
                     <div class="mb-3">
                         <label class="form-label">العنوان</label>
                         <input name="StoreAddress" value="@Model.Store.StoreAddress" class="form-control" maxlength="300" />
                     </div>
+                    <div class="row g-2">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">رقم الهاتف</label>
+                            <input name="StorePhone" value="@Model.Store.StorePhone" class="form-control" maxlength="30" />
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">البريد الإلكتروني</label>
+                            <input type="email" name="StoreEmail" value="@Model.Store.StoreEmail" class="form-control" maxlength="150" />
+                        </div>
+                    </div>
                     <div class="mb-3">
-                        <label class="form-label">رقم الهاتف</label>
-                        <input name="StorePhone" value="@Model.Store.StorePhone" class="form-control" maxlength="30" />
+                        <label class="form-label">الرقم الضريبي / السجل التجاري</label>
+                        <input name="TaxNumber" value="@Model.Store.TaxNumber" class="form-control" maxlength="60" />
+                        <div class="form-text">يظهر أسفل بيانات المحل في الفاتورة إن وُجد.</div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label">شعار المحل</label>
+                        <div class="d-flex align-items-center gap-3">
+                            @if (!string.IsNullOrWhiteSpace(Model.Store.LogoPath))
+                            {
+                                <img src="@Model.Store.LogoPath" alt="الشعار الحالي" style="height:64px;width:64px;object-fit:contain;border:1px solid #dee2e6;border-radius:8px;padding:4px;" />
+                            }
+                            <div class="flex-grow-1">
+                                <input type="file" name="logoFile" accept=".jpg,.jpeg,.png,.gif,.webp" class="form-control" />
+                                @if (!string.IsNullOrWhiteSpace(Model.Store.LogoPath))
+                                {
+                                    <div class="form-check mt-2">
+                                        <input type="checkbox" name="removeLogo" value="true" class="form-check-input" id="removeLogoCheck" />
+                                        <label class="form-check-label small" for="removeLogoCheck">إزالة الشعار الحالي</label>
+                                    </div>
+                                }
+                            </div>
+                        </div>
+                        <div class="form-text">يظهر في أعلى فاتورة المبيعات المطبوعة (PNG/JPG، يُفضّل مربّع الشكل).</div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label">رسالة ختام الفاتورة</label>
+                        <input name="InvoiceFooterNote" value="@Model.Store.InvoiceFooterNote" class="form-control" maxlength="200" placeholder="شكراً لتسوقكم معنا" />
                     </div>
 
                     <hr />

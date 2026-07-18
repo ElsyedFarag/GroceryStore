@@ -5,6 +5,11 @@
 		<ImplicitUsings>enable</ImplicitUsings>
 		<Nullable>enable</Nullable>
 		<RootNamespace>GroceryStore.Persistence</RootNamespace>
+		<!-- NU1903: known advisory in SQLitePCLRaw.lib.e_sqlite3 (pulled in by Microsoft.Data.Sqlite).
+		     No fixed version is published upstream yet (see dotnet/efcore#38257). This is a native
+		     SQLite binary with no network exposure in this app, so the risk here is negligible;
+		     suppressing so Add-Migration/PMC doesn't stop on it. Revisit once EF Core ships a fix. -->
+		<NoWarn>$(NoWarn);NU1903</NoWarn>
 	</PropertyGroup>
 
 	<ItemGroup>
@@ -13,8 +18,13 @@
 
 	<ItemGroup>
 	  <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="10.0.10" />
-	  <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" Version="10.0.10" />
+	  <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.10" />
+	  <PackageReference Include="Microsoft.EntityFrameworkCore.Tools" Version="10.0.10">
+	    <PrivateAssets>all</PrivateAssets>
+	    <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+	  </PackageReference>
 	</ItemGroup>
+
 
 
 

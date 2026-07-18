@@ -1,3 +1,5 @@
+using ElectronNET.API;
+using ElectronNET.API.Entities;
 using GroceryStore.Application;
 using GroceryStore.Infrastructure;
 using GroceryStore.Infrastructure.Logging;
@@ -11,6 +13,23 @@ using Serilog;
 using System.Globalization;
 
 var builder = WebApplication.CreateBuilder(args);
+
+// ---- SQLite lives in one plain file. If installed under Program Files (read-only for normal
+// users), the app folder itself isn't writable — so resolve the .db file to a per-user folder
+// that's always writable, instead of trusting the relative path from appsettings.json. ----
+var appDataDirectory = Path.Combine(
+    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+    "GroceryStorePOS");
+Directory.CreateDirectory(appDataDirectory);
+var dbPath = Path.Combine(appDataDirectory, "GroceryStoreDb.db");
+builder.Configuration["ConnectionStrings:DefaultConnection"] = $"Data Source={dbPath}";
+
+// ---- Electron.NET: run this ASP.NET Core app inside a native desktop window ----
+// When launched normally with `dotnet run`/IIS it behaves exactly like a web app;
+// when launched via `electronize start`/the packaged .exe, HybridSupport.IsElectronActive
+// becomes true and a native window opens automatically pointing at this same app.
+builder.Services.AddElectron();
+builder.WebHost.UseElectron(args);
 
 // ---- Logging (Serilog replaces the default provider) ----
 builder.Host.UseSerilog((context, loggerConfig) =>
@@ -59,6 +78,14 @@ builder.Services.Configure<RequestLocalizationOptions>(options =>
 
 var app = builder.Build();
 
+// ---- Open the desktop window once Electron (and this ASP.NET host) is ready.
+// Only wired up when running through Electron.NET (electronize start / the packaged .exe) -
+// a normal `dotnet run`/IIS launch never touches this. ----
+if (HybridSupport.IsElectronActive)
+{
+    Electron.App.Ready += async () => await ElectronAppReadyAsync();
+}
+
 // ---- Migrate + seed roles/admin user at startup ----
 using (var scope = app.Services.CreateScope())
 {
@@ -70,10 +97,20 @@ using (var scope = app.Services.CreateScope())
 if (!app.Environment.IsDevelopment())
 {
     app.UseExceptionHandler("/Home/Error");
-    app.UseHsts();
+
+    // HTTPS/HSTS only make sense for a real web deployment; the Electron desktop shell
+    // talks to this app over plain http on the local loopback, so skip them there.
+    if (!HybridSupport.IsElectronActive)
+    {
+        app.UseHsts();
+        app.UseHttpsRedirection();
+    }
+}
+else if (!HybridSupport.IsElectronActive)
+{
+    app.UseHttpsRedirection();
 }
 
-app.UseHttpsRedirection();
 app.UseStaticFiles();
 app.UseRequestLocalization();
 
@@ -87,3 +124,28 @@ app.MapControllerRoute(
     pattern: "{controller=Home}/{action=Index}/{id?}");
 
 app.Run();
+
+// ---- Opens the desktop window once Electron (and the underlying ASP.NET host) is ready.
+// Only invoked when running through Electron.NET (electronize start / the packaged .exe) -
+// a normal `dotnet run`/IIS launch never calls this. ----
+static async Task ElectronAppReadyAsync()
+{
+    var options = new BrowserWindowOptions
+    {
+        Width = 1400,
+        Height = 900,
+        MinWidth = 1024,
+        MinHeight = 640,
+        Show = false,
+        Title = "نظام إدارة محل البقالة",
+        Icon = Path.Combine(AppContext.BaseDirectory, "wwwroot", "icon.ico")
+    };
+
+    if (OperatingSystem.IsWindows() || OperatingSystem.IsLinux())
+        options.AutoHideMenuBar = true;
+
+    var window = await Electron.WindowManager.CreateWindowAsync(options);
+
+    window.OnReadyToShow += () => window.Show();
+    window.OnClosed += () => Electron.App.Quit();
+}

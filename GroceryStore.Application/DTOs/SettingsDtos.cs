@@ -9,6 +9,10 @@ public record StoreSettingsDto(
     string StoreName,
     string? StoreAddress,
     string? StorePhone,
+    string? StoreEmail,
+    string? TaxNumber,
+    string? LogoPath,
+    string? InvoiceFooterNote,
     bool AutoBackupEnabled,
     int AutoBackupIntervalHours,
     int BackupRetentionCount);

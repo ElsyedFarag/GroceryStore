@@ -39,6 +39,10 @@ public class AppSettingsService : IAppSettingsService
             StoreName: store?["Name"]?.GetValue<string>() ?? "نظام إدارة محل البقالة",
             StoreAddress: store?["Address"]?.GetValue<string>(),
             StorePhone: store?["Phone"]?.GetValue<string>(),
+            StoreEmail: store?["Email"]?.GetValue<string>(),
+            TaxNumber: store?["TaxNumber"]?.GetValue<string>(),
+            LogoPath: store?["LogoPath"]?.GetValue<string>(),
+            InvoiceFooterNote: store?["InvoiceFooterNote"]?.GetValue<string>(),
             AutoBackupEnabled: backup?["AutoBackupEnabled"]?.GetValue<bool>() ?? false,
             AutoBackupIntervalHours: backup?["AutoBackupIntervalHours"]?.GetValue<int>() ?? 24,
             BackupRetentionCount: backup?["RetentionCount"]?.GetValue<int>() ?? 14);
@@ -55,6 +59,10 @@ public class AppSettingsService : IAppSettingsService
             store["Name"] = settings.StoreName;
             store["Address"] = settings.StoreAddress;
             store["Phone"] = settings.StorePhone;
+            store["Email"] = settings.StoreEmail;
+            store["TaxNumber"] = settings.TaxNumber;
+            store["LogoPath"] = settings.LogoPath;
+            store["InvoiceFooterNote"] = settings.InvoiceFooterNote;
             root["Store"] = store;
 
             var backup = root["Backup"]?.AsObject() ?? new JsonObject();

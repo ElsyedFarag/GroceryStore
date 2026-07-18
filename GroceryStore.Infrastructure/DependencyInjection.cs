@@ -19,7 +19,7 @@ public static class DependencyInjection
         services.AddSingleton<IFileStorageService>(sp =>
             new LocalFileStorageService(webRootPath, sp.GetRequiredService<ILogger<LocalFileStorageService>>()));
 
-        services.AddScoped<IDatabaseBackupService, SqlServerBackupService>();
+        services.AddScoped<IDatabaseBackupService, SqliteBackupService>();
         services.AddScoped<IReportExportService, ReportExportService>();
         services.AddScoped<IAppSettingsService, AppSettingsService>();
 

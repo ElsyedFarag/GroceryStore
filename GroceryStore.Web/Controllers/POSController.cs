@@ -2,7 +2,9 @@ using GroceryStore.Persistence.Identity;
 using GroceryStore.Application.Common;
 using GroceryStore.Application.DTOs;
 using GroceryStore.Application.Interfaces;
+using GroceryStore.Web.Models;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using System.Security.Claims;
 
@@ -15,17 +17,23 @@ public class POSController : Controller
     private readonly ICustomerService _customerService;
     private readonly ISalesInvoiceService _salesInvoiceService;
     private readonly ICashBoxService _cashBoxService;
+    private readonly IAppSettingsService _settingsService;
+    private readonly UserManager<ApplicationUser> _userManager;
 
     public POSController(
         IProductService productService,
         ICustomerService customerService,
         ISalesInvoiceService salesInvoiceService,
-        ICashBoxService cashBoxService)
+        ICashBoxService cashBoxService,
+        IAppSettingsService settingsService,
+        UserManager<ApplicationUser> userManager)
     {
         _productService = productService;
         _customerService = customerService;
         _salesInvoiceService = salesInvoiceService;
         _cashBoxService = cashBoxService;
+        _settingsService = settingsService;
+        _userManager = userManager;
     }
 
     public async Task<IActionResult> Index(CancellationToken ct)
@@ -75,6 +83,17 @@ public class POSController : Controller
     public async Task<IActionResult> Receipt(int id, CancellationToken ct)
     {
         var invoice = await _salesInvoiceService.GetByIdAsync(id, ct);
-        return invoice is null ? NotFound() : View(invoice);
+        if (invoice is null) return NotFound();
+
+        var store = await _settingsService.GetAsync(ct);
+
+        string? cashierName = null;
+        if (!string.IsNullOrWhiteSpace(invoice.CashierId))
+        {
+            var cashier = await _userManager.FindByIdAsync(invoice.CashierId);
+            cashierName = cashier?.FullName;
+        }
+
+        return View(new ReceiptViewModel { Store = store, Invoice = invoice, CashierName = cashierName });
     }
 }

@@ -14,8 +14,7 @@ public class GroceryStoreDbContextFactory : IDesignTimeDbContextFactory<GroceryS
     public GroceryStoreDbContext CreateDbContext(string[] args)
     {
         var optionsBuilder = new DbContextOptionsBuilder<GroceryStoreDbContext>();
-        optionsBuilder.UseSqlServer(
-            "Server=(localdb)\\mssqllocaldb;Database=GroceryStoreDb;Trusted_Connection=True;MultipleActiveResultSets=true");
+        optionsBuilder.UseSqlite("Data Source=GroceryStoreDb.db");
 
         return new GroceryStoreDbContext(optionsBuilder.Options);
     }

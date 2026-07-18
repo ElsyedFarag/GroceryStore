@@ -1,0 +1,27 @@
+{
+  "executable": "GroceryStore.Web",
+  "splashscreen": {
+    "imageFile": ""
+  },
+  "environment": "Production",
+  "build": {
+    "appId": "grocery-store-pos",
+    "productName": "نظام إدارة محل البقالة",
+    "directories": {
+      "output": "bin/Desktop"
+    },
+    "win": {
+      "icon": "wwwroot/icon.ico"
+    },
+    "files": [
+      "**/*"
+    ],
+    "extraResources": [
+      {
+        "from": "bin/",
+        "to": "bin",
+        "filter": ["**/*"]
+      }
+    ]
+  }
+}

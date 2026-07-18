@@ -9,13 +9,12 @@ public static class SerilogConfiguration
     /// <summary>
     /// Call from Program.cs BEFORE building the host:
     ///   builder.Host.UseSerilog((ctx, cfg) => SerilogConfiguration.Configure(cfg, ctx.Configuration));
-    /// Logs to console (dev-friendly), a rolling daily file, and a SQL Server table (for querying
-    /// errors/audit trail from within the app itself later, e.g. an admin "activity log" screen).
+    /// Logs to console (dev-friendly) and a rolling daily file. (Previously also wrote to a SQL
+    /// Server table, but that required a SQL Server connection string; since the app now runs on
+    /// SQLite the file log is the durable trail — open Logs/grocerystore-*.log for the audit trail.)
     /// </summary>
     public static void Configure(LoggerConfiguration loggerConfig, IConfiguration configuration)
     {
-        var connectionString = configuration.GetConnectionString("DefaultConnection");
-
         loggerConfig
             .MinimumLevel.Information()
             .MinimumLevel.Override("Microsoft", LogEventLevel.Warning)
@@ -29,17 +28,5 @@ public static class SerilogConfiguration
                 rollingInterval: RollingInterval.Day,
                 retainedFileCountLimit: 30,
                 outputTemplate: "{Timestamp:yyyy-MM-dd HH:mm:ss.fff zzz} [{Level:u3}] {Message:lj}{NewLine}{Exception}");
-
-        if (!string.IsNullOrWhiteSpace(connectionString))
-        {
-            loggerConfig.WriteTo.MSSqlServer(
-                connectionString: connectionString,
-                sinkOptions: new Serilog.Sinks.MSSqlServer.MSSqlServerSinkOptions
-                {
-                    TableName = "ApplicationLogs",
-                    AutoCreateSqlTable = true
-                },
-                restrictedToMinimumLevel: LogEventLevel.Warning); // avoid flooding the DB with Info-level noise
-        }
     }
 }

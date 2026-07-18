@@ -1,7 +1,7 @@
 using GroceryStore.Application.DTOs;
 using GroceryStore.Application.Interfaces;
 using GroceryStore.Infrastructure.Settings;
-using Microsoft.Data.SqlClient;
+using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -9,47 +9,46 @@ using Microsoft.Extensions.Options;
 namespace GroceryStore.Infrastructure.Backup;
 
 /// <summary>
-/// Uses SQL Server's native BACKUP DATABASE / RESTORE DATABASE T-SQL statements.
-/// Requires the SQL Server service account to have write access to BackupDirectory
-/// (a path on the *database server*, not necessarily the web server, unless they're the same box).
+/// SQLite backups are just a copy of the single .db file — no server-side BACKUP/RESTORE
+/// statements needed. We use SQLite's own online backup API (via a second connection) rather
+/// than a plain File.Copy, so a backup taken while the app is running is always consistent
+/// even if something is mid-write at that instant.
 /// </summary>
-public class SqlServerBackupService : IDatabaseBackupService
+public class SqliteBackupService : IDatabaseBackupService
 {
     private readonly string _connectionString;
     private readonly string _databaseName;
     private readonly IOptionsMonitor<BackupOptions> _backupOptions;
-    private readonly ILogger<SqlServerBackupService> _logger;
+    private readonly ILogger<SqliteBackupService> _logger;
 
-    private string _backupDirectory => _backupOptions.CurrentValue.Directory;
+    private string _backupDirectory => Environment.ExpandEnvironmentVariables(_backupOptions.CurrentValue.Directory);
 
-    public SqlServerBackupService(IConfiguration configuration, IOptionsMonitor<BackupOptions> backupOptions, ILogger<SqlServerBackupService> logger)
+    public SqliteBackupService(IConfiguration configuration, IOptionsMonitor<BackupOptions> backupOptions, ILogger<SqliteBackupService> logger)
     {
         _connectionString = configuration.GetConnectionString("DefaultConnection")
             ?? throw new InvalidOperationException("Connection string 'DefaultConnection' not found.");
         _backupOptions = backupOptions;
         _logger = logger;
 
-        var builder = new SqlConnectionStringBuilder(_connectionString);
-        _databaseName = builder.InitialCatalog;
+        var builder = new SqliteConnectionStringBuilder(_connectionString);
+        _databaseName = Path.GetFileNameWithoutExtension(builder.DataSource);
     }
 
     public async Task<BackupResult> CreateBackupAsync(CancellationToken ct = default)
     {
-        var fileName = $"{_databaseName}_{DateTime.UtcNow:yyyyMMdd_HHmmss}.bak";
+        var fileName = $"{_databaseName}_{DateTime.UtcNow:yyyyMMdd_HHmmss}.db";
         var fullPath = Path.Combine(_backupDirectory, fileName);
-
-        // Directory.CreateDirectory only works if this app runs on the same machine as SQL Server;
-        // otherwise the DBA needs to pre-create/share _backupDirectory on the DB server itself.
         Directory.CreateDirectory(_backupDirectory);
 
-        var sql = $"BACKUP DATABASE [{_databaseName}] TO DISK = @path WITH FORMAT, INIT, NAME = @name;";
-        await using var connection = new SqlConnection(_connectionString);
-        await connection.OpenAsync(ct);
-        await using var command = new SqlCommand(sql, connection) { CommandTimeout = 600 };
-        command.Parameters.AddWithValue("@path", fullPath);
-        command.Parameters.AddWithValue("@name", $"{_databaseName}-Full Backup");
+        await using var source = new SqliteConnection(_connectionString);
+        await source.OpenAsync(ct);
 
-        await command.ExecuteNonQueryAsync(ct);
+        await using var destination = new SqliteConnection($"Data Source={fullPath}");
+        await destination.OpenAsync(ct);
+
+        // SQLite's native online backup: safe to run while the app is using the source database.
+        source.BackupDatabase(destination);
+
         _logger.LogInformation("Database backup created at {Path}", fullPath);
 
         var fileInfo = new FileInfo(fullPath);
@@ -61,22 +60,22 @@ public class SqlServerBackupService : IDatabaseBackupService
         if (!File.Exists(backupFilePath))
             throw new FileNotFoundException("Backup file not found.", backupFilePath);
 
-        // RESTORE DATABASE requires exclusive access - switch to SINGLE_USER first, then back to MULTI_USER.
-        var sql = $"""
-            ALTER DATABASE [{_databaseName}] SET SINGLE_USER WITH ROLLBACK IMMEDIATE;
-            RESTORE DATABASE [{_databaseName}] FROM DISK = @path WITH REPLACE;
-            ALTER DATABASE [{_databaseName}] SET MULTI_USER;
-            """;
+        var builder = new SqliteConnectionStringBuilder(_connectionString);
+        var targetPath = builder.DataSource;
 
-        // Restoring the database you're connected to requires connecting to `master` instead.
-        var masterConnectionString = new SqlConnectionStringBuilder(_connectionString) { InitialCatalog = "master" }.ConnectionString;
+        // All open connections/pools to the live database must be released before we can
+        // overwrite its file on disk.
+        SqliteConnection.ClearAllPools();
 
-        await using var connection = new SqlConnection(masterConnectionString);
-        await connection.OpenAsync(ct);
-        await using var command = new SqlCommand(sql, connection) { CommandTimeout = 600 };
-        command.Parameters.AddWithValue("@path", backupFilePath);
+        await using (var backup = new SqliteConnection($"Data Source={backupFilePath}"))
+        await using (var destination = new SqliteConnection(_connectionString))
+        {
+            await backup.OpenAsync(ct);
+            await destination.OpenAsync(ct);
+            backup.BackupDatabase(destination);
+        }
 
-        await command.ExecuteNonQueryAsync(ct);
+        SqliteConnection.ClearAllPools();
         _logger.LogWarning("Database {Database} was restored from {Path}", _databaseName, backupFilePath);
     }
 
@@ -85,7 +84,7 @@ public class SqlServerBackupService : IDatabaseBackupService
         if (!Directory.Exists(_backupDirectory))
             return Task.FromResult<IReadOnlyList<string>>(Array.Empty<string>());
 
-        var files = Directory.GetFiles(_backupDirectory, "*.bak")
+        var files = Directory.GetFiles(_backupDirectory, "*.db")
             .OrderByDescending(f => File.GetCreationTimeUtc(f))
             .ToList();
 
@@ -97,7 +96,7 @@ public class SqlServerBackupService : IDatabaseBackupService
         if (!Directory.Exists(_backupDirectory))
             return Task.FromResult<IReadOnlyList<BackupFileDto>>(Array.Empty<BackupFileDto>());
 
-        var files = Directory.GetFiles(_backupDirectory, "*.bak")
+        var files = Directory.GetFiles(_backupDirectory, "*.db")
             .Select(f => new FileInfo(f))
             .OrderByDescending(f => f.CreationTimeUtc)
             .Select(f => new BackupFileDto(f.Name, f.FullName, f.Length, f.CreationTimeUtc))

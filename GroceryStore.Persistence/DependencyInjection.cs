@@ -16,8 +16,8 @@ public static class DependencyInjection
             ?? throw new InvalidOperationException("Connection string 'DefaultConnection' not found.");
 
         services.AddDbContext<GroceryStoreDbContext>(options =>
-            options.UseSqlServer(connectionString, sql =>
-                sql.MigrationsAssembly(typeof(GroceryStoreDbContext).Assembly.FullName)));
+            options.UseSqlite(connectionString, sqlite =>
+                sqlite.MigrationsAssembly(typeof(GroceryStoreDbContext).Assembly.FullName)));
 
         services.AddIdentity<ApplicationUser, IdentityRole>(options =>
         {

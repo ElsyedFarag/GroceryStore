@@ -8,7 +8,19 @@
     <UserSecretsId>grocerystore-web-secrets</UserSecretsId>
   </PropertyGroup>
 
+  <!-- Electron.NET desktop packaging settings. Targeting win-x64 for now since that's the
+       only platform this has been packaged/tested for. The database itself (SQLite) is
+       cross-platform, so a win-x64 target isn't required by it. See the "Package
+       Building" step in the setup notes for how to publish a distributable .exe. -->
+  <PropertyGroup Label="ElectronNetCommon">
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <ElectronSingleInstance>true</ElectronSingleInstance>
+    <ElectronPackageId>grocery-store-pos</ElectronPackageId>
+    <Title>نظام إدارة محل البقالة</Title>
+  </PropertyGroup>
+
   <ItemGroup>
+    <PackageReference Include="ElectronNET.API" Version="23.6.2" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.10">
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
