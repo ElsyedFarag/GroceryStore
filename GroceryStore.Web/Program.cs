@@ -114,6 +114,10 @@ else if (!HybridSupport.IsElectronActive)
 app.UseStaticFiles();
 app.UseRequestLocalization();
 
+// Must run before routing/auth: an unlicensed machine is redirected to /Activation no matter
+// what it asked for, so there's no way to reach the rest of the app without activating first.
+app.UseMiddleware<GroceryStore.Web.Middleware.LicenseGateMiddleware>();
+
 app.UseRouting();
 
 app.UseAuthentication();

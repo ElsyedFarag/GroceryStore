@@ -1,0 +1,55 @@
+@model GroceryStore.Web.Models.ActivationViewModel
+@using GroceryStore.Application.Interfaces
+@{
+    ViewData["Title"] = "تفعيل البرنامج";
+    Layout = "_Layout";
+
+    var stateMessage = Model.State switch
+    {
+        LicenseState.Expired => "انتهت صلاحية ترخيص هذا الجهاز. أدخل مفتاح ترخيص جديد للمتابعة.",
+        LicenseState.NeedsOnlineRefresh => "يحتاج البرنامج للاتصال بالإنترنت لتجديد التفعيل. تأكد من الاتصال وأعد المحاولة.",
+        LicenseState.Invalid => "لم يتم العثور على تفعيل صالح على هذا الجهاز.",
+        _ => null
+    };
+}
+
+<div class="auth-page">
+    <div class="auth-card">
+        <div class="text-center mb-4">
+            <span class="sidebar-brand-icon d-inline-flex mb-2" style="font-size:1.4rem;width:56px;height:56px;">
+                <i class="bi bi-shield-lock"></i>
+            </span>
+            <h4 class="mb-1">تفعيل البرنامج</h4>
+            <p class="text-muted small mb-0">أدخل مفتاح الترخيص الذي حصلت عليه عند شراء البرنامج</p>
+        </div>
+
+        @if (stateMessage is not null)
+        {
+            <div class="alert alert-warning small">@stateMessage</div>
+        }
+        @if (Model.ErrorMessage is not null)
+        {
+            <div class="alert alert-danger small">@Model.ErrorMessage</div>
+        }
+
+        <form asp-controller="Activation" asp-action="Activate" method="post">
+            @Html.AntiForgeryToken()
+
+            <div class="mb-3">
+                <label class="form-label">مفتاح الترخيص</label>
+                <input name="LicenseKey" class="form-control text-center" style="letter-spacing:2px;font-weight:600;"
+                       placeholder="XXXXX-XXXXX-XXXXX-XXXXX" autofocus autocomplete="off" dir="ltr" />
+            </div>
+
+            <button type="submit" class="btn btn-primary w-100 mb-3">
+                <i class="bi bi-check-circle"></i> تفعيل
+            </button>
+
+            <div class="text-center small text-muted">
+                رقم الجهاز: <span dir="ltr" style="font-family:monospace;">@Model.HardwareId</span>
+                <br />
+                <span>قدّم هذا الرقم للبائع لو احتجت دعمًا فنيًا</span>
+            </div>
+        </form>
+    </div>
+</div>

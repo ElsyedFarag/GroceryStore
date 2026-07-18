@@ -2,6 +2,7 @@ using GroceryStore.Application.Interfaces;
 using GroceryStore.Infrastructure.Backup;
 using GroceryStore.Infrastructure.BackgroundJobs;
 using GroceryStore.Infrastructure.FileStorage;
+using GroceryStore.Infrastructure.Licensing;
 using GroceryStore.Infrastructure.Reporting;
 using GroceryStore.Infrastructure.Settings;
 using Microsoft.Extensions.DependencyInjection;
@@ -40,6 +41,12 @@ public static class DependencyInjection
 
         services.AddHostedService<NotificationGenerationJob>();
         services.AddHostedService<AutoBackupJob>();
+
+        // ---- Licensing / activation (see GroceryStore.LicenseServer) ----
+        services.AddOptions<LicenseOptions>().BindConfiguration("Licensing");
+        services.AddHttpClient(nameof(LicenseService), client => client.Timeout = TimeSpan.FromSeconds(10));
+        services.AddSingleton<ILicenseService, LicenseService>();
+        services.AddHostedService<LicenseRefreshJob>();
 
         return services;
     }
