@@ -1,6 +1,6 @@
 using GroceryStore.Application.DTOs;
 using GroceryStore.Application.Interfaces;
-using GroceryStore.Infrastructure.Settings;
+using GroceryStore.Application.Settings;
 using GroceryStore.Persistence.Identity;
 using GroceryStore.Web.Models;
 using Microsoft.AspNetCore.Authorization;
@@ -113,6 +113,149 @@ public class SettingsController : Controller
 
         var bytes = await System.IO.File.ReadAllBytesAsync(file.FullPath, ct);
         return File(bytes, "application/octet-stream", file.FileName);
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> UpdateLoyalty(
+        bool loyaltyEnabled, decimal loyaltyPointsPerCurrencyUnit, decimal loyaltyCurrencyPerPoint,
+        decimal loyaltyMinimumPointsToRedeem, int loyaltyPointsExpiryDays,
+        CancellationToken ct)
+    {
+        var current = await _settingsService.GetAsync(ct);
+
+        var settings = new StoreSettingsDto(
+            current.StoreName,
+            current.StoreAddress,
+            current.StorePhone,
+            current.StoreEmail,
+            current.TaxNumber,
+            current.LogoPath,
+            current.InvoiceFooterNote,
+            current.AutoBackupEnabled,
+            current.AutoBackupIntervalHours,
+            current.BackupRetentionCount,
+            current.EmailEnabled,
+            current.EmailSmtpHost,
+            current.EmailSmtpPort,
+            current.EmailSmtpUsername,
+            current.EmailSmtpPassword,
+            current.EmailEnableSsl,
+            current.EmailFromAddress,
+            current.EmailFromName,
+            current.EmailAdminRecipients,
+            current.ThermalPrinterEnabled,
+            current.ThermalPrinterName,
+            current.PrinterPageWidthMm,
+            current.PrinterLeftMarginMm,
+            current.PrinterRightMarginMm,
+            current.PrinterAutoPrint,
+            loyaltyEnabled,
+            Math.Max(loyaltyPointsPerCurrencyUnit, 0),
+            Math.Max(loyaltyCurrencyPerPoint, 0.1m),
+            Math.Max(loyaltyMinimumPointsToRedeem, 0),
+            Math.Max(loyaltyPointsExpiryDays, 0));
+
+        await _settingsService.UpdateAsync(settings, ct);
+        TempData["Success"] = "تم حفظ إعدادات برنامج الولاء.";
+        return RedirectToAction(nameof(Index));
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> UpdatePrinter(
+        bool thermalPrinterEnabled, string? thermalPrinterName,
+        int printerPageWidthMm, int printerLeftMarginMm, int printerRightMarginMm,
+        bool printerAutoPrint,
+        CancellationToken ct)
+    {
+        var current = await _settingsService.GetAsync(ct);
+
+        if (thermalPrinterEnabled && string.IsNullOrWhiteSpace(thermalPrinterName))
+        {
+            TempData["Error"] = "لتفعيل الطابعة الحرارية، يجب تحديد اسم الطابعة.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        var settings = new StoreSettingsDto(
+            current.StoreName,
+            current.StoreAddress,
+            current.StorePhone,
+            current.StoreEmail,
+            current.TaxNumber,
+            current.LogoPath,
+            current.InvoiceFooterNote,
+            current.AutoBackupEnabled,
+            current.AutoBackupIntervalHours,
+            current.BackupRetentionCount,
+            current.EmailEnabled,
+            current.EmailSmtpHost,
+            current.EmailSmtpPort,
+            current.EmailSmtpUsername,
+            current.EmailSmtpPassword,
+            current.EmailEnableSsl,
+            current.EmailFromAddress,
+            current.EmailFromName,
+            current.EmailAdminRecipients,
+            thermalPrinterEnabled,
+            thermalPrinterName ?? "",
+            Math.Clamp(printerPageWidthMm, 50, 120),
+            Math.Clamp(printerLeftMarginMm, 0, 10),
+            Math.Clamp(printerRightMarginMm, 0, 10),
+            printerAutoPrint);
+
+        await _settingsService.UpdateAsync(settings, ct);
+        TempData["Success"] = "تم حفظ إعدادات الطابعة الحرارية.";
+        return RedirectToAction(nameof(Index));
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> UpdateEmail(
+        bool emailEnabled, string? emailSmtpHost, int emailSmtpPort,
+        string? emailSmtpUsername, string? emailSmtpPassword, bool emailEnableSsl,
+        string? emailFromAddress, string? emailFromName, string? emailAdminRecipientsStr,
+        CancellationToken ct)
+    {
+        var current = await _settingsService.GetAsync(ct);
+
+        var adminRecipients = string.IsNullOrWhiteSpace(emailAdminRecipientsStr)
+            ? new List<string>()
+            : emailAdminRecipientsStr.Split(new[] { '\n', '\r' }, StringSplitOptions.RemoveEmptyEntries)
+                .Select(r => r.Trim())
+                .Where(r => !string.IsNullOrWhiteSpace(r))
+                .ToList();
+
+        if (emailEnabled && (string.IsNullOrWhiteSpace(emailSmtpHost) || adminRecipients.Count == 0))
+        {
+            TempData["Error"] = "لتفعيل البريد الإلكتروني، يجب ملء بيانات SMTP وإضافة متلقيين.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        var settings = new StoreSettingsDto(
+            current.StoreName,
+            current.StoreAddress,
+            current.StorePhone,
+            current.StoreEmail,
+            current.TaxNumber,
+            current.LogoPath,
+            current.InvoiceFooterNote,
+            current.AutoBackupEnabled,
+            current.AutoBackupIntervalHours,
+            current.BackupRetentionCount,
+            emailEnabled,
+            emailSmtpHost ?? "",
+            emailSmtpPort,
+            emailSmtpUsername,
+            emailSmtpPassword,
+            emailEnableSsl,
+            emailFromAddress ?? "",
+            emailFromName ?? "نظام إدارة البقالة",
+            adminRecipients);
+
+        await _settingsService.UpdateAsync(settings, ct);
+        TempData["Success"] = "تم حفظ إعدادات البريد الإلكتروني.";
+        return RedirectToAction(nameof(Index));
     }
 
     [HttpPost]

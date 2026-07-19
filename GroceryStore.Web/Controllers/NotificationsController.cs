@@ -14,6 +14,15 @@ public class NotificationsController : Controller
         _notificationService = notificationService;
     }
 
+    public async Task<IActionResult> Index(CancellationToken ct)
+    {
+        // Assumes INotificationService exposes GetAllAsync(CancellationToken) returning
+        // all notifications ordered by CreatedAt descending. Adjust the method name here
+        // if your interface calls it something else (e.g. GetAllNotificationsAsync).
+        var notifications = await _notificationService.GetAllAsync(ct);
+        return View(notifications);
+    }
+
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> MarkAsRead(int id, string? returnUrl, CancellationToken ct)
@@ -24,5 +33,19 @@ public class NotificationsController : Controller
             return Redirect(returnUrl);
 
         return RedirectToAction("Index", "Home");
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> MarkAllAsRead(string? returnUrl, CancellationToken ct)
+    {
+        // Assumes INotificationService exposes MarkAllAsReadAsync(CancellationToken).
+        // Adjust the method name here if your interface calls it something else.
+        await _notificationService.MarkAllAsReadAsync(ct);
+
+        if (!string.IsNullOrEmpty(returnUrl) && Url.IsLocalUrl(returnUrl))
+            return Redirect(returnUrl);
+
+        return RedirectToAction(nameof(Index));
     }
 }

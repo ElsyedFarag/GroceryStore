@@ -1,5 +1,6 @@
 using GroceryStore.Application.DTOs;
 using GroceryStore.Application.Interfaces;
+using GroceryStore.Application.Settings;
 using GroceryStore.Infrastructure.Settings;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Configuration;

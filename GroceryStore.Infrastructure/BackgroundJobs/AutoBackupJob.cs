@@ -1,4 +1,5 @@
 using GroceryStore.Application.Interfaces;
+using GroceryStore.Application.Settings;
 using GroceryStore.Infrastructure.Settings;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;

@@ -96,7 +96,10 @@ public class CategoryService : ICategoryService
 
     public async Task<IReadOnlyList<CategoryDto>> GetAllAsync(CancellationToken ct = default)
     {
-        var all = await _uow.Categories.GetAllAsync(ct);
+        var all = await _uow.Categories.Query()
+            .Include(p=>p.Products)
+            .ToListAsync(ct);
+
         return _mapper.Map<List<CategoryDto>>(all);
     }
 }

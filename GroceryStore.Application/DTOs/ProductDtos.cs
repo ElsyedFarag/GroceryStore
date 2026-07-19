@@ -51,4 +51,4 @@ public class UpdateProductDto
 }
 
 /// <summary>Lightweight shape used by the POS barcode/product search endpoint.</summary>
-public record ProductLookupDto(int Id, string Name, string Barcode, decimal SellingPrice, decimal CurrentStock, string UnitName);
+public record ProductLookupDto(int Id,string? ImagePath, string Name, string Barcode, decimal SellingPrice, decimal CurrentStock, string UnitName);

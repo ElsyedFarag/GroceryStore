@@ -8,135 +8,321 @@
 </div>
 
 <div class="row g-3">
-    <div class="col-lg-5">
+    <div class="col-lg-8">
         <div class="card">
-            <div class="card-header">البيانات العامة</div>
+            <div class="card-header">
+                <ul class="nav nav-tabs card-header-tabs" role="tablist">
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link active" id="general-tab" data-bs-toggle="tab" data-bs-target="#general" type="button" role="tab" aria-controls="general" aria-selected="true">
+                            <i class="bi bi-info-circle"></i> عام
+                        </button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link" id="email-tab" data-bs-toggle="tab" data-bs-target="#email" type="button" role="tab" aria-controls="email" aria-selected="false">
+                            <i class="bi bi-envelope"></i> البريد الإلكتروني
+                        </button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link" id="printer-tab" data-bs-toggle="tab" data-bs-target="#printer" type="button" role="tab" aria-controls="printer" aria-selected="false">
+                            <i class="bi bi-printer"></i> الطابعة
+                        </button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link" id="loyalty-tab" data-bs-toggle="tab" data-bs-target="#loyalty" type="button" role="tab" aria-controls="loyalty" aria-selected="false">
+                            <i class="bi bi-gift"></i> الولاء
+                        </button>
+                    </li>
+                </ul>
+            </div>
             <div class="card-body">
-                <form asp-action="UpdateGeneral" method="post" enctype="multipart/form-data">
-                    <div class="mb-3">
-                        <label class="form-label">اسم النظام / المحل</label>
-                        <input name="StoreName" value="@Model.Store.StoreName" class="form-control" required maxlength="150" />
-                        <div class="form-text">يظهر في الشريط الجانبي وعنوان الصفحة وتقارير PDF/Excel والفاتورة.</div>
-                    </div>
-                    <div class="mb-3">
-                        <label class="form-label">العنوان</label>
-                        <input name="StoreAddress" value="@Model.Store.StoreAddress" class="form-control" maxlength="300" />
-                    </div>
-                    <div class="row g-2">
-                        <div class="col-md-6 mb-3">
-                            <label class="form-label">رقم الهاتف</label>
-                            <input name="StorePhone" value="@Model.Store.StorePhone" class="form-control" maxlength="30" />
-                        </div>
-                        <div class="col-md-6 mb-3">
-                            <label class="form-label">البريد الإلكتروني</label>
-                            <input type="email" name="StoreEmail" value="@Model.Store.StoreEmail" class="form-control" maxlength="150" />
-                        </div>
-                    </div>
-                    <div class="mb-3">
-                        <label class="form-label">الرقم الضريبي / السجل التجاري</label>
-                        <input name="TaxNumber" value="@Model.Store.TaxNumber" class="form-control" maxlength="60" />
-                        <div class="form-text">يظهر أسفل بيانات المحل في الفاتورة إن وُجد.</div>
-                    </div>
-
-                    <div class="mb-3">
-                        <label class="form-label">شعار المحل</label>
-                        <div class="d-flex align-items-center gap-3">
-                            @if (!string.IsNullOrWhiteSpace(Model.Store.LogoPath))
-                            {
-                                <img src="@Model.Store.LogoPath" alt="الشعار الحالي" style="height:64px;width:64px;object-fit:contain;border:1px solid #dee2e6;border-radius:8px;padding:4px;" />
-                            }
-                            <div class="flex-grow-1">
-                                <input type="file" name="logoFile" accept=".jpg,.jpeg,.png,.gif,.webp" class="form-control" />
-                                @if (!string.IsNullOrWhiteSpace(Model.Store.LogoPath))
-                                {
-                                    <div class="form-check mt-2">
-                                        <input type="checkbox" name="removeLogo" value="true" class="form-check-input" id="removeLogoCheck" />
-                                        <label class="form-check-label small" for="removeLogoCheck">إزالة الشعار الحالي</label>
-                                    </div>
-                                }
+                <div class="tab-content">
+                    <!-- General Tab -->
+                    <div class="tab-pane fade show active" id="general" role="tabpanel" aria-labelledby="general-tab">
+                        <form asp-action="UpdateGeneral" method="post" enctype="multipart/form-data">
+                            <div class="mb-3">
+                                <label class="form-label">اسم النظام / المحل</label>
+                                <input name="StoreName" value="@Model.Store.StoreName" class="form-control" required maxlength="150" />
+                                <div class="form-text">يظهر في الشريط الجانبي وعنوان الصفحة والفواتير.</div>
                             </div>
-                        </div>
-                        <div class="form-text">يظهر في أعلى فاتورة المبيعات المطبوعة (PNG/JPG، يُفضّل مربّع الشكل).</div>
+                            <div class="mb-3">
+                                <label class="form-label">العنوان</label>
+                                <input name="StoreAddress" value="@Model.Store.StoreAddress" class="form-control" maxlength="300" />
+                            </div>
+                            <div class="row g-2">
+                                <div class="col-md-6 mb-3">
+                                    <label class="form-label">رقم الهاتف</label>
+                                    <input name="StorePhone" value="@Model.Store.StorePhone" class="form-control" maxlength="30" />
+                                </div>
+                                <div class="col-md-6 mb-3">
+                                    <label class="form-label">البريد الإلكتروني</label>
+                                    <input type="email" name="StoreEmail" value="@Model.Store.StoreEmail" class="form-control" maxlength="150" />
+                                </div>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">الرقم الضريبي / السجل التجاري</label>
+                                <input name="TaxNumber" value="@Model.Store.TaxNumber" class="form-control" maxlength="60" />
+                            </div>
+
+                            <div class="mb-3">
+                                <label class="form-label">شعار المحل</label>
+                                <div class="d-flex align-items-center gap-3">
+                                    @if (!string.IsNullOrWhiteSpace(Model.Store.LogoPath))
+                                    {
+                                        <img src="@Model.Store.LogoPath" alt="الشعار" style="height:64px;width:64px;object-fit:contain;border:1px solid #dee2e6;border-radius:8px;padding:4px;" />
+                                    }
+                                    <div class="flex-grow-1">
+                                        <input type="file" name="logoFile" accept=".jpg,.jpeg,.png,.gif,.webp" class="form-control" />
+                                        @if (!string.IsNullOrWhiteSpace(Model.Store.LogoPath))
+                                        {
+                                            <div class="mt-2"><label><input type="checkbox" name="removeLogo" value="true" /> حذف الشعار الحالي</label></div>
+                                        }
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="mb-3">
+                                <label class="form-label">ملاحظة تذييل الفاتورة</label>
+                                <textarea name="InvoiceFooterNote" class="form-control" rows="2" maxlength="500">@Model.Store.InvoiceFooterNote</textarea>
+                                <div class="form-text">مثال: "شكراً لتسوقكم معنا"</div>
+                            </div>
+
+                            <hr />
+
+                            <h6 class="mb-3">إعدادات النسخ الاحتياطية</h6>
+                            <div class="form-check mb-3">
+                                <input type="checkbox" name="autoBackupEnabled" value="true" @(Model.Store.AutoBackupEnabled ? "checked" : "") class="form-check-input" id="autoBackupEnabled" />
+                                <label class="form-check-label" for="autoBackupEnabled">
+                                    تفعيل النسخ الاحتياطية التلقائية
+                                </label>
+                            </div>
+
+                            <div class="row g-2 mb-3">
+                                <div class="col-md-6">
+                                    <label class="form-label">التكرار (الساعات)</label>
+                                    <input type="number" name="autoBackupIntervalHours" value="@Model.Store.AutoBackupIntervalHours" class="form-control" min="1" max="168" />
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label">عدد النسخ المحتفظ بها</label>
+                                    <input type="number" name="backupRetentionCount" value="@Model.Store.BackupRetentionCount" class="form-control" min="1" max="365" />
+                                </div>
+                            </div>
+
+                            <button type="submit" class="btn btn-primary"><i class="bi bi-check-circle"></i> حفظ الإعدادات العامة</button>
+                        </form>
                     </div>
 
-                    <div class="mb-3">
-                        <label class="form-label">رسالة ختام الفاتورة</label>
-                        <input name="InvoiceFooterNote" value="@Model.Store.InvoiceFooterNote" class="form-control" maxlength="200" placeholder="شكراً لتسوقكم معنا" />
+                    <!-- Email Tab -->
+                    <div class="tab-pane fade" id="email" role="tabpanel" aria-labelledby="email-tab">
+                        <form asp-action="UpdateEmail" method="post">
+                            <div class="alert alert-info">
+                                <i class="bi bi-info-circle"></i> عند تفعيل البريد الإلكتروني، سيتم إرسال رسائل تنبيه عند نفاد مخزون المنتجات للمسؤولين.
+                            </div>
+
+                            <div class="form-check mb-3">
+                                <input type="checkbox" name="emailEnabled" value="true" @(Model.Store.EmailEnabled ? "checked" : "") class="form-check-input" id="emailEnabled" onchange="toggleEmailFields()" />
+                                <label class="form-check-label" for="emailEnabled">
+                                    <strong>تفعيل تنبيهات البريد الإلكتروني</strong>
+                                </label>
+                            </div>
+
+                            <div id="emailFields" style="display:@(Model.Store.EmailEnabled ? "block" : "none");">
+                                <h6 class="mb-3">بيانات خادم SMTP</h6>
+
+                                <div class="row g-2 mb-3">
+                                    <div class="col-md-8">
+                                        <label class="form-label">خادم SMTP (المضيف)</label>
+                                        <input type="text" name="emailSmtpHost" value="@Model.Store.EmailSmtpHost" class="form-control" placeholder="smtp.gmail.com" />
+                                        <div class="form-text">مثال للـ Gmail: smtp.gmail.com</div>
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label class="form-label">المنفذ</label>
+                                        <input type="number" name="emailSmtpPort" value="@Model.Store.EmailSmtpPort" class="form-control" min="1" max="65535" />
+                                    </div>
+                                </div>
+
+                                <div class="form-check mb-3">
+                                    <input type="checkbox" name="emailEnableSsl" value="true" @(Model.Store.EmailEnableSsl ? "checked" : "") class="form-check-input" id="emailEnableSsl" />
+                                    <label class="form-check-label" for="emailEnableSsl">
+                                        استخدام SSL/TLS
+                                    </label>
+                                </div>
+
+                                <div class="row g-2 mb-3">
+                                    <div class="col-md-6">
+                                        <label class="form-label">اسم المستخدم</label>
+                                        <input type="text" name="emailSmtpUsername" value="@Model.Store.EmailSmtpUsername" class="form-control" />
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label class="form-label">كلمة المرور</label>
+                                        <input type="password" name="emailSmtpPassword" value="@Model.Store.EmailSmtpPassword" class="form-control" />
+                                        <div class="form-text">لا تُعرض قيمتها الحالية لأسباب أمنية</div>
+                                    </div>
+                                </div>
+
+                                <hr />
+
+                                <h6 class="mb-3">بيانات الإرسال</h6>
+
+                                <div class="row g-2 mb-3">
+                                    <div class="col-md-6">
+                                        <label class="form-label">عنوان البريد (From)</label>
+                                        <input type="email" name="emailFromAddress" value="@Model.Store.EmailFromAddress" class="form-control" />
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label class="form-label">اسم المرسل</label>
+                                        <input type="text" name="emailFromName" value="@Model.Store.EmailFromName" class="form-control" />
+                                    </div>
+                                </div>
+
+                                <div class="mb-3">
+                                    <label class="form-label">عناوين بريد المسؤولين (المتلقيين)</label>
+                                    <textarea name="emailAdminRecipientsStr" class="form-control" rows="3" placeholder="admin@example.com&#10;manager@example.com">@(string.Join("\n", Model.Store.EmailAdminRecipients ?? new()))</textarea>
+                                    <div class="form-text">واحد بريد إلكتروني في كل سطر</div>
+                                </div>
+
+                                <button type="submit" class="btn btn-primary"><i class="bi bi-check-circle"></i> حفظ إعدادات البريد</button>
+                            </div>
+                        </form>
                     </div>
 
-                    <hr />
-                    <h6 class="mb-3">النسخ الاحتياطي التلقائي</h6>
+                    <!-- Printer Tab -->
+                    <div class="tab-pane fade" id="printer" role="tabpanel" aria-labelledby="printer-tab">
+                        <form asp-action="UpdatePrinter" method="post">
+                            <div class="alert alert-warning">
+                                <i class="bi bi-exclamation-triangle"></i> <strong>ملاحظة:</strong> الطابعة الحرارية متوفرة على Windows فقط. استخدم اسم الطابعة الدقيق من إعدادات Windows.
+                            </div>
 
-                    <div class="form-check form-switch mb-3">
-                        <input type="checkbox" name="AutoBackupEnabled" value="true" class="form-check-input" id="autoBackupSwitch" @(Model.Store.AutoBackupEnabled ? "checked" : "") />
-                        <label class="form-check-label" for="autoBackupSwitch">تفعيل النسخ الاحتياطي التلقائي</label>
+                            <div class="form-check mb-3">
+                                <input type="checkbox" name="thermalPrinterEnabled" value="true" @(Model.Store.ThermalPrinterEnabled ? "checked" : "") class="form-check-input" id="thermalPrinterEnabled" onchange="togglePrinterFields()" />
+                                <label class="form-check-label" for="thermalPrinterEnabled">
+                                    <strong>تفعيل الطابعة الحرارية 80 مم</strong>
+                                </label>
+                            </div>
+
+                            <div id="printerFields" style="display:@(Model.Store.ThermalPrinterEnabled ? "block" : "none");">
+                                <div class="mb-3">
+                                    <label class="form-label">اسم الطابعة</label>
+                                    <input type="text" name="thermalPrinterName" value="@Model.Store.ThermalPrinterName" class="form-control" placeholder="Xprinter-80-001" />
+                                    <div class="form-text">مثال: "Xprinter-80-001" أو "Zebra ZD410". تحقق من الاسم الدقيق في إعدادات Windows → الأجهزة والطابعات</div>
+                                </div>
+
+                                <div class="row g-2 mb-3">
+                                    <div class="col-md-4">
+                                        <label class="form-label">عرض الصفحة (مم)</label>
+                                        <input type="number" name="printerPageWidthMm" value="@Model.Store.PrinterPageWidthMm" class="form-control" min="50" max="120" />
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label class="form-label">الهامش الأيسر (مم)</label>
+                                        <input type="number" name="printerLeftMarginMm" value="@Model.Store.PrinterLeftMarginMm" class="form-control" min="0" max="10" />
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label class="form-label">الهامش الأيمن (مم)</label>
+                                        <input type="number" name="printerRightMarginMm" value="@Model.Store.PrinterRightMarginMm" class="form-control" min="0" max="10" />
+                                    </div>
+                                </div>
+
+                                <div class="form-check mb-3">
+                                    <input type="checkbox" name="printerAutoPrint" value="true" @(Model.Store.PrinterAutoPrint ? "checked" : "") class="form-check-input" id="printerAutoPrint" />
+                                    <label class="form-check-label" for="printerAutoPrint">
+                                        طباعة تلقائية بعد إنهاء البيع (بدون معاينة)
+                                    </label>
+                                </div>
+
+                                <button type="submit" class="btn btn-primary"><i class="bi bi-check-circle"></i> حفظ إعدادات الطابعة</button>
+                            </div>
+                        </form>
                     </div>
 
-                    <div class="row g-2">
-                        <div class="col-6">
-                            <label class="form-label small">كل كم ساعة</label>
-                            <input type="number" name="AutoBackupIntervalHours" value="@Model.Store.AutoBackupIntervalHours" class="form-control" min="1" max="168" required />
-                        </div>
-                        <div class="col-6">
-                            <label class="form-label small">عدد النسخ المحتفظ بها</label>
-                            <input type="number" name="BackupRetentionCount" value="@Model.Store.BackupRetentionCount" class="form-control" min="1" max="365" required />
-                        </div>
-                    </div>
-                    <div class="form-text mb-3">يتم فحص الجدولة كل ساعة تقريبًا، وحذف النسخ الأقدم تلقائيًا بعد تجاوز العدد المحدد.</div>
+                    <!-- Loyalty Tab -->
+                    <div class="tab-pane fade" id="loyalty" role="tabpanel" aria-labelledby="loyalty-tab">
+                        <form asp-action="UpdateLoyalty" method="post">
+                            <div class="alert alert-info">
+                                <i class="bi bi-info-circle"></i> برنامج الولاء يسمح للعملاء بكسب نقاط على المشتريات واستبدالها بخصومات.
+                            </div>
 
-                    <button type="submit" class="btn btn-primary"><i class="bi bi-check-lg"></i> حفظ الإعدادات</button>
-                </form>
+                            <div class="form-check mb-3">
+                                <input type="checkbox" name="loyaltyEnabled" value="true" @(Model.Store.LoyaltyEnabled ? "checked" : "") class="form-check-input" id="loyaltyEnabled" onchange="toggleLoyaltyFields()" />
+                                <label class="form-check-label" for="loyaltyEnabled">
+                                    <strong>تفعيل برنامج الولاء</strong>
+                                </label>
+                            </div>
+
+                            <div id="loyaltyFields" style="display:@(Model.Store.LoyaltyEnabled ? "block" : "none");">
+                                <h6 class="mb-3">إعدادات كسب النقاط</h6>
+
+                                <div class="row g-2 mb-3">
+                                    <div class="col-md-6">
+                                        <label class="form-label">نقاط لكل وحدة عملة</label>
+                                        <input type="number" name="loyaltyPointsPerCurrencyUnit" value="@Model.Store.LoyaltyPointsPerCurrencyUnit" class="form-control" step="0.01" min="0" />
+                                        <div class="form-text">مثال: 0.1 = نقطة واحدة لكل 10 جنيهات</div>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label class="form-label">قيمة النقطة عند الاستبدال</label>
+                                        <input type="number" name="loyaltyCurrencyPerPoint" value="@Model.Store.LoyaltyCurrencyPerPoint" class="form-control" step="0.01" min="0.1" />
+                                        <div class="form-text">نقطة واحدة = كم جنيه خصم؟</div>
+                                    </div>
+                                </div>
+
+                                <div class="row g-2 mb-3">
+                                    <div class="col-md-6">
+                                        <label class="form-label">الحد الأدنى للنقاط للاستبدال</label>
+                                        <input type="number" name="loyaltyMinimumPointsToRedeem" value="@Model.Store.LoyaltyMinimumPointsToRedeem" class="form-control" step="0.1" min="0" />
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label class="form-label">صلاحية النقاط (أيام)</label>
+                                        <input type="number" name="loyaltyPointsExpiryDays" value="@Model.Store.LoyaltyPointsExpiryDays" class="form-control" min="0" />
+                                        <div class="form-text">0 = لا تنتهي الصلاحية</div>
+                                    </div>
+                                </div>
+
+                                <button type="submit" class="btn btn-primary"><i class="bi bi-check-circle"></i> حفظ إعدادات الولاء</button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
             </div>
         </div>
     </div>
 
-    <div class="col-lg-7">
-        <div class="card mb-3">
+    <!-- Right Sidebar: Backups -->
+    <div class="col-lg-4">
+        <div class="card">
             <div class="card-header d-flex justify-content-between align-items-center">
-                <span>النسخ الاحتياطية</span>
+                <span><i class="bi bi-cloud-check"></i> النسخ الاحتياطية</span>
                 <form asp-action="CreateBackup" method="post">
-                    <button type="submit" class="btn btn-sm btn-success"><i class="bi bi-cloud-arrow-up"></i> إنشاء نسخة احتياطية الآن</button>
+                    <button type="submit" class="btn btn-sm btn-success"><i class="bi bi-cloud-arrow-up"></i> إنشاء الآن</button>
                 </form>
             </div>
             <div class="card-body">
                 <p class="text-muted small mb-3">
-                    <i class="bi bi-folder2"></i> مسار حفظ النسخ: <code>@Model.BackupDirectory</code>
-                    (يجب أن يكون خادم SQL Server قادرًا على الكتابة في هذا المسار)
+                    <i class="bi bi-folder2"></i><br />
+                    <code>@Model.BackupDirectory</code>
                 </p>
 
                 @if (Model.Backups.Count == 0)
                 {
                     <div class="text-center text-muted py-4">
                         <i class="bi bi-inbox fs-3 d-block mb-2"></i>
-                        لا توجد نسخ احتياطية بعد
+                        لا توجد نسخ بعد
                     </div>
                 }
                 else
                 {
                     <table class="table table-sm align-middle">
-                        <thead><tr><th>اسم الملف</th><th>الحجم</th><th>تاريخ الإنشاء</th><th class="text-end">إجراءات</th></tr></thead>
+                        <thead><tr><th>الملف</th><th class="text-end">إجراءات</th></tr></thead>
                         <tbody>
                             @foreach (var b in Model.Backups)
                             {
                                 <tr>
-                                    <td><code class="small">@b.FileName</code></td>
-                                    <td>@((b.SizeBytes / 1024.0 / 1024.0).ToString("N1")) MB</td>
-                                    <td>@b.CreatedAtUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm")</td>
+                                    <td>
+                                        <small><code>@b.FileName</code><br />@((b.SizeBytes / 1024.0 / 1024.0).ToString("N1")) MB<br />@b.CreatedAtUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm")</small>
+                                    </td>
                                     <td class="text-end">
                                         <a asp-action="DownloadBackup" asp-route-fileName="@b.FileName" class="btn btn-sm btn-outline-primary" title="تنزيل"><i class="bi bi-download"></i></a>
-
-                                        <form asp-action="RestoreBackup" asp-route-fileName="@b.FileName" method="post" class="d-inline"
-                                              onsubmit="return confirmAction(event, {
-                                                  title: 'استعادة هذه النسخة الاحتياطية؟',
-                                                  text: 'سيتم استبدال جميع البيانات الحالية بمحتوى هذه النسخة. هذا إجراء لا يمكن التراجع عنه.',
-                                                  icon: 'warning',
-                                                  confirmText: 'نعم، استعادة',
-                                                  confirmColor: '#dc3545'
-                                              })">
+                                        <form asp-action="RestoreBackup" asp-route-fileName="@b.FileName" method="post" class="d-inline" onsubmit="return confirm('هل متأكد من استعادة هذه النسخة؟')">
                                             <button type="submit" class="btn btn-sm btn-outline-warning" title="استعادة"><i class="bi bi-arrow-counterclockwise"></i></button>
                                         </form>
-
-                                        <form asp-action="DeleteBackup" asp-route-fileName="@b.FileName" method="post" class="d-inline" onsubmit="return confirmDelete(event)">
+                                        <form asp-action="DeleteBackup" asp-route-fileName="@b.FileName" method="post" class="d-inline" onsubmit="return confirm('حذف هذه النسخة؟')">
                                             <button type="submit" class="btn btn-sm btn-outline-danger" title="حذف"><i class="bi bi-trash"></i></button>
                                         </form>
                                     </td>
@@ -149,3 +335,18 @@
         </div>
     </div>
 </div>
+
+<script>
+    function toggleEmailFields() {
+        const isEnabled = document.getElementById('emailEnabled').checked;
+        document.getElementById('emailFields').style.display = isEnabled ? 'block' : 'none';
+    }
+    function togglePrinterFields() {
+        const isEnabled = document.getElementById('thermalPrinterEnabled').checked;
+        document.getElementById('printerFields').style.display = isEnabled ? 'block' : 'none';
+    }
+    function toggleLoyaltyFields() {
+        const isEnabled = document.getElementById('loyaltyEnabled').checked;
+        document.getElementById('loyaltyFields').style.display = isEnabled ? 'block' : 'none';
+    }
+</script>

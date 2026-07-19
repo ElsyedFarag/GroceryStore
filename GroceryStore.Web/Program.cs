@@ -12,6 +12,22 @@ using Microsoft.EntityFrameworkCore;
 using Serilog;
 using System.Globalization;
 
+// Ensure the default thread culture is invariant (decimal separator '.', not ',') before
+// anything else runs - this protects background work, EF Core migrations/seeding, and any
+// code that executes before the RequestLocalization middleware kicks in on a per-request basis.
+//
+// Number formatting is based on en-US (so decimal parsing stays '.', not ',' — required for
+// EF Core's SQLite decimal collation), but the currency symbol is overridden to the Egyptian
+// Pound ("ج.م") instead of en-US's default "$". Without this override, any ToString("C") call
+// anywhere in the app would silently display dollar signs on an EGP-priced store.
+var egpNumberCulture = (CultureInfo)CultureInfo.GetCultureInfo("en-US").Clone();
+egpNumberCulture.NumberFormat.CurrencySymbol = "ج.م";
+egpNumberCulture.NumberFormat.CurrencyPositivePattern = 3; // "1,234.56 ج.م" (symbol after amount, with space)
+egpNumberCulture.NumberFormat.CurrencyNegativePattern = 8; // "-1,234.56 ج.م"
+
+CultureInfo.DefaultThreadCurrentCulture = egpNumberCulture;
+CultureInfo.DefaultThreadCurrentUICulture = new CultureInfo("ar");
+
 var builder = WebApplication.CreateBuilder(args);
 
 // ---- SQLite lives in one plain file. If installed under Program Files (read-only for normal
@@ -68,12 +84,21 @@ builder.Services.AddAuthorization(options =>
 });
 
 // ---- Arabic RTL localization support ----
-var supportedCultures = new[] { new CultureInfo("ar"), new CultureInfo("en") };
+// IMPORTANT: SupportedCultures controls number/date parsing & formatting (CultureInfo.CurrentCulture),
+// while SupportedUICultures controls translated strings/resources (CultureInfo.CurrentUICulture).
+// These must be kept separate: EF Core's SQLite provider registers a "decimal" collation that calls
+// decimal.Parse(string) without specifying CultureInfo.InvariantCulture. Arabic culture ("ar") uses
+// ',' as the decimal separator instead of '.', so parsing a stored value like "32.0" under Arabic
+// culture throws a FormatException. Keeping the (non-UI) Culture fixed at en-US avoids this while
+// still letting the UI display Arabic text and RTL layout via UICulture.
+var supportedCultures = new[] { egpNumberCulture };
+var supportedUICultures = new[] { new CultureInfo("ar"), new CultureInfo("en") };
+
 builder.Services.Configure<RequestLocalizationOptions>(options =>
 {
-    options.DefaultRequestCulture = new RequestCulture("ar");
+    options.DefaultRequestCulture = new RequestCulture(culture: egpNumberCulture, uiCulture: new CultureInfo("ar"));
     options.SupportedCultures = supportedCultures;
-    options.SupportedUICultures = supportedCultures;
+    options.SupportedUICultures = supportedUICultures;
 });
 
 var app = builder.Build();

@@ -16,17 +16,28 @@ public class NotificationService : INotificationService
 
     private readonly IUnitOfWork _uow;
     private readonly IMapper _mapper;
+    private readonly IEmailService _emailService;
 
-    public NotificationService(IUnitOfWork uow, IMapper mapper)
+    public NotificationService(IUnitOfWork uow, IMapper mapper, IEmailService emailService)
     {
         _uow = uow;
         _mapper = mapper;
+        _emailService = emailService;
     }
 
     public async Task<IReadOnlyList<NotificationDto>> GetUnreadAsync(CancellationToken ct = default)
     {
         var notifications = await _uow.Notifications.Query()
             .Where(n => !n.IsRead)
+            .OrderByDescending(n => n.CreatedAt)
+            .ToListAsync(ct);
+
+        return _mapper.Map<List<NotificationDto>>(notifications);
+    }
+
+    public async Task<IReadOnlyList<NotificationDto>> GetAllAsync(CancellationToken ct = default)
+    {
+        var notifications = await _uow.Notifications.Query()
             .OrderByDescending(n => n.CreatedAt)
             .ToListAsync(ct);
 
@@ -43,6 +54,23 @@ public class NotificationService : INotificationService
         await _uow.SaveChangesAsync(ct);
     }
 
+    public async Task MarkAllAsReadAsync(CancellationToken ct = default)
+    {
+        var unread = await _uow.Notifications.Query()
+            .Where(n => !n.IsRead)
+            .ToListAsync(ct);
+
+        if (unread.Count == 0) return;
+
+        foreach (var notification in unread)
+        {
+            notification.IsRead = true;
+            _uow.Notifications.Update(notification);
+        }
+
+        await _uow.SaveChangesAsync(ct);
+    }
+
     public async Task GenerateNotificationsAsync(CancellationToken ct = default)
     {
         var existingUnread = await _uow.Notifications.Query()
@@ -54,6 +82,7 @@ public class NotificationService : INotificationService
             existingUnread.Any(n => n.Type == type && n.ReferenceId == refId);
 
         var newNotifications = new List<Notification>();
+        var newLowStockProducts = new List<Product>();
 
         // Low stock products.
         var lowStockProducts = await _uow.Products.Query()
@@ -69,6 +98,7 @@ public class NotificationService : INotificationService
                 ReferenceType = nameof(Product),
                 ReferenceId = product.Id
             });
+            newLowStockProducts.Add(product);
         }
 
         // Outstanding customer debts.
@@ -130,5 +160,37 @@ public class NotificationService : INotificationService
             await _uow.Notifications.AddAsync(n, ct);
 
         await _uow.SaveChangesAsync(ct);
+
+        if (newLowStockProducts.Count > 0 && _emailService.IsEnabled)
+            await SendLowStockDigestEmailAsync(newLowStockProducts, ct);
+    }
+
+    private async Task SendLowStockDigestEmailAsync(IReadOnlyList<Product> products, CancellationToken ct)
+    {
+        var subject = products.Count == 1
+            ? $"تنبيه نفاد مخزون: {products[0].Name}"
+            : $"تنبيه نفاد مخزون: {products.Count} منتجات";
+
+        var rows = string.Join(string.Empty, products.Select(p =>
+            $"<tr><td style=\"padding:4px 10px;\">{p.Name}</td>" +
+            $"<td style=\"padding:4px 10px;\">{p.CurrentStock}</td>" +
+            $"<td style=\"padding:4px 10px;\">{p.MinimumStock}</td></tr>"));
+
+        var body =
+            "<p>المنتجات التالية وصلت إلى الحد الأدنى للمخزون أو أقل منه:</p>" +
+            "<table style=\"border-collapse:collapse;\" border=\"1\" cellspacing=\"0\">" +
+            "<tr><th style=\"padding:4px 10px;\">المنتج</th><th style=\"padding:4px 10px;\">المتوفر</th><th style=\"padding:4px 10px;\">الحد الأدنى</th></tr>" +
+            rows +
+            "</table>";
+
+        try
+        {
+            await _emailService.SendToAdminsAsync(subject, body, ct);
+        }
+        catch
+        {
+            // Never let an email delivery failure block notification generation; the in-app
+            // notification was already saved, so nothing is lost — just the extra email nudge.
+        }
     }
 }

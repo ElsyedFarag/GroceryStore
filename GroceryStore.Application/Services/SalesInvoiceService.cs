@@ -13,11 +13,13 @@ public class SalesInvoiceService : ISalesInvoiceService
 {
     private readonly IUnitOfWork _uow;
     private readonly IMapper _mapper;
+    private readonly ILoyaltyService _loyaltyService;
 
-    public SalesInvoiceService(IUnitOfWork uow, IMapper mapper)
+    public SalesInvoiceService(IUnitOfWork uow, IMapper mapper, ILoyaltyService loyaltyService)
     {
         _uow = uow;
         _mapper = mapper;
+        _loyaltyService = loyaltyService;
     }
 
     public async Task<Result<SalesInvoiceDto>> CheckoutAsync(CreateSalesInvoiceDto dto, CancellationToken ct = default)
@@ -107,6 +109,12 @@ public class SalesInvoiceService : ISalesInvoiceService
 
             await _uow.SalesInvoices.AddAsync(invoice, ct);
             await _uow.SaveChangesAsync(ct); // flush so invoice.Id is available for ledger references
+
+            // Award loyalty points if customer enrolled
+            if (invoice.CustomerId.HasValue)
+            {
+                await _loyaltyService.EarnPointsAsync(invoice.CustomerId.Value, invoice.TotalAmount, invoice.Id, ct);
+            }
 
             // Decrease stock + write an InventoryTransaction per line.
             foreach (var line in dto.Items)

@@ -47,8 +47,21 @@ public interface IReportService
     Task<FinancialSummaryDto> GetFinancialSummaryAsync(ReportDateRangeDto range, CancellationToken ct = default);
 }
 
+/// <summary>
+/// Sends admin alert emails (e.g. low-stock digests). Implemented in Infrastructure using SMTP;
+/// IsEnabled is false whenever no SMTP host/recipients are configured, so callers can skip the
+/// work of composing a message instead of having every call silently no-op.
+/// </summary>
+public interface IEmailService
+{
+    bool IsEnabled { get; }
+    Task SendToAdminsAsync(string subject, string body, CancellationToken ct = default);
+}
+
 public interface INotificationService
 {
+    Task<IReadOnlyList<NotificationDto>> GetAllAsync(CancellationToken ct = default);
+    Task MarkAllAsReadAsync(CancellationToken ct = default);
     Task<IReadOnlyList<NotificationDto>> GetUnreadAsync(CancellationToken ct = default);
     Task MarkAsReadAsync(int id, CancellationToken ct = default);
 

@@ -24,7 +24,7 @@ public class MappingProfile : Profile
                 p.ImagePath, p.IsActive, p.IsLowStock, p.IsExpired, p.IsNearExpiry));
 
         CreateMap<Product, ProductLookupDto>()
-            .ConstructUsing(p => new ProductLookupDto(p.Id, p.Name, p.Barcode, p.SellingPrice, p.CurrentStock, p.Unit.Name));
+            .ConstructUsing(p => new ProductLookupDto(p.Id, p.ImagePath, p.Name, p.Barcode, p.SellingPrice, p.CurrentStock, p.Unit.Name));
 
         CreateMap<Supplier, SupplierDto>()
             .ConstructUsing(s => new SupplierDto(s.Id, s.Name, s.Phone, s.Address, s.Email, s.CurrentBalance));
@@ -102,5 +102,8 @@ public class MappingProfile : Profile
                 s.Id, s.CashierId, string.Empty, s.CashBoxId, s.Status, s.OpenedAt, s.ClosedAt,
                 s.OpeningCash, s.ExpectedClosingCash, s.CountedClosingCash, s.Variance,
                 s.OpeningNotes, s.ClosingNotes));
+
+        CreateMap<LoyaltyAccount, LoyaltyAccountDto>();
+        CreateMap<LoyaltyTransaction, LoyaltyTransactionDto>();
     }
 }

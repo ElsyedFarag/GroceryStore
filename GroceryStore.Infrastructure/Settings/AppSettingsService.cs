@@ -34,6 +34,14 @@ public class AppSettingsService : IAppSettingsService
 
         var store = root["Store"]?.AsObject();
         var backup = root["Backup"]?.AsObject();
+        var email = root["Email"]?.AsObject();
+        var printer = root["Printer"]?.AsObject();
+        var loyalty = root["Loyalty"]?.AsObject();
+
+        var emailAdminRecipients = email?["AdminRecipients"]?.AsArray()
+            ?.Select(r => r?.GetValue<string>() ?? "")
+            .Where(r => !string.IsNullOrWhiteSpace(r))
+            .ToList() ?? new();
 
         return new StoreSettingsDto(
             StoreName: store?["Name"]?.GetValue<string>() ?? "نظام إدارة محل البقالة",
@@ -45,7 +53,27 @@ public class AppSettingsService : IAppSettingsService
             InvoiceFooterNote: store?["InvoiceFooterNote"]?.GetValue<string>(),
             AutoBackupEnabled: backup?["AutoBackupEnabled"]?.GetValue<bool>() ?? false,
             AutoBackupIntervalHours: backup?["AutoBackupIntervalHours"]?.GetValue<int>() ?? 24,
-            BackupRetentionCount: backup?["RetentionCount"]?.GetValue<int>() ?? 14);
+            BackupRetentionCount: backup?["RetentionCount"]?.GetValue<int>() ?? 14,
+            EmailEnabled: email?["Enabled"]?.GetValue<bool>() ?? false,
+            EmailSmtpHost: email?["SmtpHost"]?.GetValue<string>() ?? "",
+            EmailSmtpPort: email?["SmtpPort"]?.GetValue<int>() ?? 587,
+            EmailSmtpUsername: email?["SmtpUsername"]?.GetValue<string>(),
+            EmailSmtpPassword: email?["SmtpPassword"]?.GetValue<string>(),
+            EmailEnableSsl: email?["EnableSsl"]?.GetValue<bool>() ?? true,
+            EmailFromAddress: email?["FromAddress"]?.GetValue<string>() ?? "",
+            EmailFromName: email?["FromName"]?.GetValue<string>() ?? "نظام إدارة البقالة",
+            EmailAdminRecipients: emailAdminRecipients,
+            ThermalPrinterEnabled: printer?["ThermalPrinterEnabled"]?.GetValue<bool>() ?? false,
+            ThermalPrinterName: printer?["ThermalPrinterName"]?.GetValue<string>() ?? "",
+            PrinterPageWidthMm: printer?["PageWidthMm"]?.GetValue<int>() ?? 80,
+            PrinterLeftMarginMm: printer?["LeftMarginMm"]?.GetValue<int>() ?? 2,
+            PrinterRightMarginMm: printer?["RightMarginMm"]?.GetValue<int>() ?? 2,
+            PrinterAutoPrint: printer?["AutoPrintReceipt"]?.GetValue<bool>() ?? false,
+            LoyaltyEnabled: loyalty?["Enabled"]?.GetValue<bool>() ?? false,
+            LoyaltyPointsPerCurrencyUnit: loyalty?["PointsPerCurrencyUnit"]?.GetValue<decimal>() ?? 0.1m,
+            LoyaltyCurrencyPerPoint: loyalty?["CurrencyPerPoint"]?.GetValue<decimal>() ?? 1m,
+            LoyaltyMinimumPointsToRedeem: loyalty?["MinimumPointsToRedeem"]?.GetValue<decimal>() ?? 10m,
+            LoyaltyPointsExpiryDays: loyalty?["PointsExpiryDays"]?.GetValue<int>() ?? 0);
     }
 
     public async Task UpdateAsync(StoreSettingsDto settings, CancellationToken ct = default)
@@ -71,10 +99,43 @@ public class AppSettingsService : IAppSettingsService
             backup["RetentionCount"] = settings.BackupRetentionCount;
             root["Backup"] = backup;
 
+            var email = root["Email"]?.AsObject() ?? new JsonObject();
+            email["Enabled"] = settings.EmailEnabled;
+            email["SmtpHost"] = settings.EmailSmtpHost;
+            email["SmtpPort"] = settings.EmailSmtpPort;
+            email["SmtpUsername"] = settings.EmailSmtpUsername ?? "";
+            email["SmtpPassword"] = settings.EmailSmtpPassword ?? "";
+            email["EnableSsl"] = settings.EmailEnableSsl;
+            email["FromAddress"] = settings.EmailFromAddress;
+            email["FromName"] = settings.EmailFromName;
+            var recipients = new JsonArray();
+            if (settings.EmailAdminRecipients?.Count > 0)
+                foreach (var r in settings.EmailAdminRecipients)
+                    recipients.Add(r);
+            email["AdminRecipients"] = recipients;
+            root["Email"] = email;
+
+            var printer = root["Printer"]?.AsObject() ?? new JsonObject();
+            printer["ThermalPrinterEnabled"] = settings.ThermalPrinterEnabled;
+            printer["ThermalPrinterName"] = settings.ThermalPrinterName;
+            printer["PageWidthMm"] = settings.PrinterPageWidthMm;
+            printer["LeftMarginMm"] = settings.PrinterLeftMarginMm;
+            printer["RightMarginMm"] = settings.PrinterRightMarginMm;
+            printer["AutoPrintReceipt"] = settings.PrinterAutoPrint;
+            root["Printer"] = printer;
+
+            var loyalty = root["Loyalty"]?.AsObject() ?? new JsonObject();
+            loyalty["Enabled"] = settings.LoyaltyEnabled;
+            loyalty["PointsPerCurrencyUnit"] = settings.LoyaltyPointsPerCurrencyUnit;
+            loyalty["CurrencyPerPoint"] = settings.LoyaltyCurrencyPerPoint;
+            loyalty["MinimumPointsToRedeem"] = settings.LoyaltyMinimumPointsToRedeem;
+            loyalty["PointsExpiryDays"] = settings.LoyaltyPointsExpiryDays;
+            root["Loyalty"] = loyalty;
+
             var json = root.ToJsonString(new JsonSerializerOptions { WriteIndented = true });
             await File.WriteAllTextAsync(_appSettingsPath, json, ct);
 
-            _logger.LogInformation("Store settings updated (store name: {StoreName}).", settings.StoreName);
+            _logger.LogInformation("Store settings updated (store name: {StoreName}, thermal printer: {PrinterEnabled}, loyalty: {LoyaltyEnabled}).", settings.StoreName, settings.ThermalPrinterEnabled, settings.LoyaltyEnabled);
         }
         finally
         {

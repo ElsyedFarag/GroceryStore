@@ -3,11 +3,13 @@ using GroceryStore.Infrastructure.Backup;
 using GroceryStore.Infrastructure.BackgroundJobs;
 using GroceryStore.Infrastructure.FileStorage;
 using GroceryStore.Infrastructure.Licensing;
+using GroceryStore.Infrastructure.Notifications;
 using GroceryStore.Infrastructure.Reporting;
 using GroceryStore.Infrastructure.Settings;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using GroceryStore.Application.Settings;
 
 namespace GroceryStore.Infrastructure;
 
@@ -23,12 +25,16 @@ public static class DependencyInjection
         services.AddScoped<IDatabaseBackupService, SqliteBackupService>();
         services.AddScoped<IReportExportService, ReportExportService>();
         services.AddScoped<IAppSettingsService, AppSettingsService>();
+        services.AddScoped<IEmailService, SmtpEmailService>();
 
-        // "Store" / "Backup" sections of appsettings.json — edited live from the Settings screen
+        // "Store" / "Backup" / "Email" / "Printer" / "Loyalty" sections of appsettings.json — edited live from the Settings screen
         // (see AppSettingsService), picked up automatically here thanks to the host's default
         // reloadOnChange:true file watcher on appsettings.json.
         services.AddOptions<StoreOptions>().BindConfiguration("Store");
         services.AddOptions<BackupOptions>().BindConfiguration("Backup");
+        services.AddOptions<EmailOptions>().BindConfiguration("Email");
+        services.AddOptions<PrinterOptions>().BindConfiguration("Printer");
+        services.AddOptions<LoyaltyOptions>().BindConfiguration("Loyalty");
 
         // Optional: use a nicer Arabic typeface (e.g. Cairo, matching the web UI) for exported
         // PDFs instead of the "Tahoma" default. Drop the .ttf files under wwwroot/fonts and

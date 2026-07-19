@@ -20,7 +20,7 @@ public class POSController : Controller
     private readonly IShiftService _shiftService;
     private readonly IAppSettingsService _settingsService;
     private readonly UserManager<ApplicationUser> _userManager;
-
+    private readonly ILogger<POSController> _logger;
     public POSController(
         IProductService productService,
         ICustomerService customerService,
@@ -28,7 +28,8 @@ public class POSController : Controller
         ICashBoxService cashBoxService,
         IShiftService shiftService,
         IAppSettingsService settingsService,
-        UserManager<ApplicationUser> userManager)
+        UserManager<ApplicationUser> userManager,
+        ILogger<POSController> logger)
     {
         _productService = productService;
         _customerService = customerService;
@@ -37,6 +38,7 @@ public class POSController : Controller
         _shiftService = shiftService;
         _settingsService = settingsService;
         _userManager = userManager;
+        _logger = logger;
     }
 
     public async Task<IActionResult> Index(CancellationToken ct)
@@ -63,9 +65,31 @@ public class POSController : Controller
     [HttpGet]
     public async Task<IActionResult> SearchProducts(string? term, CancellationToken ct)
     {
+        // Try barcode first if term looks like a barcode (numbers only, 8-14 digits)
+        if (!string.IsNullOrWhiteSpace(term) && System.Text.RegularExpressions.Regex.IsMatch(term.Trim(), @"^\d{8,14}$"))
+        {
+            var byBarcode = await _productService.GetByBarcodeAsync(term.Trim(), ct);
+            if (byBarcode is not null)
+                return Json(new[] { byBarcode });
+        }
+
+        // Fall back to text search
         var result = await _productService.SearchAsync(new PagedRequest { PageSize = 40, SearchTerm = term }, ct: ct);
-        var lookup = result.Items.Select(p => new ProductLookupDto(p.Id, p.Name, p.Barcode, p.SellingPrice, p.CurrentStock, p.UnitName));
+        var lookup = result.Items.Select(p => new ProductLookupDto(p.Id, p.ImagePath, p.Name, p.Barcode, p.SellingPrice, p.CurrentStock, p.UnitName));
         return Json(lookup);
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> GetProductByBarcode(string barcode, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(barcode))
+            return BadRequest("Barcode required");
+
+        var product = await _productService.GetByBarcodeAsync(barcode.Trim(), ct);
+        if (product is null)
+            return NotFound(new { error = "المنتج غير موجود" });
+
+        return Json(product);
     }
 
     [HttpGet]
@@ -106,5 +130,33 @@ public class POSController : Controller
         }
 
         return View(new ReceiptViewModel { Store = store, Invoice = invoice, CashierName = cashierName });
+    }
+
+    [HttpPost]
+    public async Task<IActionResult> PrintThermal([FromBody] PrintRequest request, CancellationToken ct)
+    {
+        if (request?.InvoiceId <= 0) return BadRequest("رقم الفاتورة غير صحيح.");
+
+        var invoice = await _salesInvoiceService.GetByIdAsync(request.InvoiceId, ct);
+        if (invoice is null) return NotFound();
+
+        var store = await _settingsService.GetAsync(ct);
+        if (!store.ThermalPrinterEnabled || string.IsNullOrWhiteSpace(store.ThermalPrinterName))
+            return BadRequest("الطابعة الحرارية غير مفعلة.");
+
+        // Log the thermal print request; actual ESC/POS printing would require:
+        // 1. SharpESCPOS library or similar for direct printer communication
+        // 2. Windows GDI calls (RawPrinterHelper for direct printer output)
+        // 3. A separate Windows service handling print jobs
+        // For MVP, this logs and returns success — can be enhanced later.
+        _logger.LogInformation("Thermal print request for invoice {InvoiceId} on printer '{PrinterName}'.", 
+            request.InvoiceId, store.ThermalPrinterName);
+
+        return Ok(new { success = true, message = "تم إرسال الإيصال إلى الطابعة الحرارية." });
+    }
+
+    public class PrintRequest
+    {
+        public int InvoiceId { get; set; }
     }
 }

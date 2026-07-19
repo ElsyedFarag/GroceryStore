@@ -6,9 +6,13 @@
 <div class="row g-3">
     <!-- Product search / grid -->
     <div class="col-md-8">
-        <div class="card mb-3">
+        <div class="card mb-3 border-0 shadow-sm">
             <div class="card-body">
-                <input type="text" id="scanInput" class="form-control form-control-lg" placeholder="امسح الباركود أو ابحث عن منتج..." autofocus />
+                <div class="input-group input-group-lg">
+                    <span class="input-group-text bg-primary text-white"><i class="bi bi-barcode"></i></span>
+                    <input type="text" id="scanInput" class="form-control form-control-lg" placeholder="امسح الباركود أو ابحث..." autofocus autocomplete="off" />
+                </div>
+                <small class="text-muted d-block mt-2">💡 اضغط Tab/Enter بعد الباركود | البحث التلقائي للنصوص</small>
             </div>
         </div>
         <div class="row g-2" id="productGrid" style="max-height: 70vh; overflow-y:auto;"></div>
@@ -64,6 +68,33 @@
 
 @Html.AntiForgeryToken()
 
+@section Styles {
+    <style>
+        .pos-product-image {
+            width: 100%;
+            max-width: 110px;
+            height: 90px;
+            object-fit: cover;
+            border-radius: 6px;
+        }
+
+        .pos-product-placeholder {
+            width: 100%;
+            max-width: 110px;
+            height: 90px;
+            margin-left: auto;
+            margin-right: auto;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background-color: #f1f3f5;
+            border-radius: 6px;
+            color: #adb5bd;
+            font-size: 2rem;
+        }
+    </style>
+}
+
 @section Scripts {
     <script>
         let cart = []; // { productId, name, price, quantity, discount, stock }
@@ -76,18 +107,29 @@
 
         function renderProductGrid(products) {
             const grid = document.getElementById('productGrid');
-            grid.innerHTML = products.map(p => `
+            grid.innerHTML = products.map(p => {
+                // Show the product's image if it has one (ImagePath), otherwise fall back to a
+                // placeholder icon. onerror also falls back to the icon if the file is missing/broken.
+                const imageMarkup = p.imagePath
+                    ? `<img src="${p.imagePath}" alt="${p.name.replace(/"/g, '&quot;')}"
+                           class="pos-product-image mb-2"
+                           onerror="this.replaceWith(Object.assign(document.createElement('div'), { className: 'pos-product-placeholder mb-2', innerHTML: '<i class=\\'bi bi-box-seam\\'></i>' }))" />`
+                    : `<div class="pos-product-placeholder mb-2"><i class="bi bi-box-seam"></i></div>`;
+
+                return `
                 <div class="col-6 col-lg-4">
                     <div class="card pos-product-card h-100" onclick="addToCart(${p.id}, '${p.name.replace(/'/g, "\\'")}', ${p.sellingPrice}, ${p.currentStock})">
                         <div class="card-body text-center">
+                            ${imageMarkup}
                             <div class="fw-bold">${p.name}</div>
                             <div class="text-muted small">${p.barcode}</div>
-                            <div class="text-primary fw-bold">${p.sellingPrice.toFixed(2)}</div>
-                            <div class="text-muted small">متوفر: ${p.currentStock}</div>
+                            <div class="text-primary fw-bold">${p.sellingPrice.toFixed(2)} ج.م</div>
+                            <div class="text-muted small">متوفر: ${p.currentStock} ${p.unitName}</div>
                         </div>
                     </div>
                 </div>
-            `).join('');
+            `;
+            }).join('');
         }
 
         function addToCart(productId, name, price, stock) {
@@ -142,10 +184,66 @@
         document.getElementById('paymentMethodSelect').addEventListener('change', updateTotal);
 
         let scanTimeout;
+        let barcodeBuffer = '';
+        let lastScanTime = 0;
+
+        document.getElementById('scanInput').addEventListener('keydown', async (e) => {
+            // Clear on Tab or Enter (scanner usually sends Enter at end)
+            if (e.key === 'Tab' || e.key === 'Enter') {
+                e.preventDefault();
+                const term = e.target.value.trim();
+                if (term.length > 0) {
+                    try {
+                        // Try barcode lookup first
+                        if (/^\d{8,14}$/.test(term)) {
+                            const res = await fetch(`/POS/GetProductByBarcode?barcode=${encodeURIComponent(term)}`);
+                            if (res.ok) {
+                                const product = await res.json();
+                                addToCart(product.id, product.name, product.sellingPrice, product.currentStock);
+                                playBeep(1000, 100); // Success beep
+                                e.target.value = '';
+                                return;
+                            }
+                        }
+                        // Fall back to text search
+                        searchProducts(term);
+                    } catch (err) {
+                        console.error('Barcode lookup failed:', err);
+                    }
+                }
+                e.target.value = '';
+            }
+        });
+
         document.getElementById('scanInput').addEventListener('input', (e) => {
             clearTimeout(scanTimeout);
-            scanTimeout = setTimeout(() => searchProducts(e.target.value), 250);
+            if (e.target.value.length > 0) {
+                scanTimeout = setTimeout(() => searchProducts(e.target.value), 300);
+            }
         });
+
+        // Audio feedback for successful scan
+        function playBeep(frequency = 1000, duration = 100) {
+            try {
+                const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                const oscillator = audioContext.createOscillator();
+                const gainNode = audioContext.createGain();
+
+                oscillator.connect(gainNode);
+                gainNode.connect(audioContext.destination);
+
+                oscillator.frequency.value = frequency;
+                oscillator.type = 'sine';
+
+                gainNode.gain.setValueAtTime(0.3, audioContext.currentTime);
+                gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + duration / 1000);
+
+                oscillator.start(audioContext.currentTime);
+                oscillator.stop(audioContext.currentTime + duration / 1000);
+            } catch (e) {
+                // Audio context not available, skip
+            }
+        }
 
         // Load initial customer list.
         (async function loadCustomers() {

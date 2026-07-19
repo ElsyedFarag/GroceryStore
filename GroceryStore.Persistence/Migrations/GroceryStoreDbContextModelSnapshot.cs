@@ -393,6 +393,92 @@ namespace GroceryStore.Persistence.Migrations
                     b.ToTable("InventoryTransactions", (string)null);
                 });
 
+            modelBuilder.Entity("GroceryStore.Domain.Entities.LoyaltyAccount", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("CreatedBy")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("CustomerId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("EnrolledAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<decimal>("PointsBalance")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<DateTime?>("PointsExpiryDate")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CustomerId")
+                        .IsUnique();
+
+                    b.HasIndex("IsActive");
+
+                    b.ToTable("LoyaltyAccounts", (string)null);
+                });
+
+            modelBuilder.Entity("GroceryStore.Domain.Entities.LoyaltyTransaction", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("LoyaltyAccountId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT");
+
+                    b.Property<decimal>("PointsAmount")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<int?>("SalesInvoiceId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("TransactionType")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedAt");
+
+                    b.HasIndex("LoyaltyAccountId");
+
+                    b.HasIndex("SalesInvoiceId");
+
+                    b.HasIndex("TransactionType");
+
+                    b.ToTable("LoyaltyTransactions", (string)null);
+                });
+
             modelBuilder.Entity("GroceryStore.Domain.Entities.Notification", b =>
                 {
                     b.Property<int>("Id")
@@ -876,11 +962,11 @@ namespace GroceryStore.Persistence.Migrations
                         .HasMaxLength(450)
                         .HasColumnType("TEXT");
 
-                    b.Property<string>("ClosingNotes")
-                        .HasMaxLength(500)
+                    b.Property<DateTime?>("ClosedAt")
                         .HasColumnType("TEXT");
 
-                    b.Property<DateTime?>("ClosedAt")
+                    b.Property<string>("ClosingNotes")
+                        .HasMaxLength(500)
                         .HasColumnType("TEXT");
 
                     b.Property<decimal?>("CountedClosingCash")
@@ -898,14 +984,14 @@ namespace GroceryStore.Persistence.Migrations
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("INTEGER");
 
+                    b.Property<DateTime>("OpenedAt")
+                        .HasColumnType("TEXT");
+
                     b.Property<decimal>("OpeningCash")
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<string>("OpeningNotes")
                         .HasMaxLength(500)
-                        .HasColumnType("TEXT");
-
-                    b.Property<DateTime>("OpenedAt")
                         .HasColumnType("TEXT");
 
                     b.Property<string>("Status")
@@ -1314,6 +1400,35 @@ namespace GroceryStore.Persistence.Migrations
                     b.Navigation("Product");
                 });
 
+            modelBuilder.Entity("GroceryStore.Domain.Entities.LoyaltyAccount", b =>
+                {
+                    b.HasOne("GroceryStore.Domain.Entities.Customer", "Customer")
+                        .WithOne("LoyaltyAccount")
+                        .HasForeignKey("GroceryStore.Domain.Entities.LoyaltyAccount", "CustomerId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Customer");
+                });
+
+            modelBuilder.Entity("GroceryStore.Domain.Entities.LoyaltyTransaction", b =>
+                {
+                    b.HasOne("GroceryStore.Domain.Entities.LoyaltyAccount", "LoyaltyAccount")
+                        .WithMany("Transactions")
+                        .HasForeignKey("LoyaltyAccountId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("GroceryStore.Domain.Entities.SalesInvoice", "SalesInvoice")
+                        .WithMany()
+                        .HasForeignKey("SalesInvoiceId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("LoyaltyAccount");
+
+                    b.Navigation("SalesInvoice");
+                });
+
             modelBuilder.Entity("GroceryStore.Domain.Entities.Product", b =>
                 {
                     b.HasOne("GroceryStore.Domain.Entities.Category", "Category")
@@ -1551,6 +1666,8 @@ namespace GroceryStore.Persistence.Migrations
 
             modelBuilder.Entity("GroceryStore.Domain.Entities.Customer", b =>
                 {
+                    b.Navigation("LoyaltyAccount");
+
                     b.Navigation("Payments");
 
                     b.Navigation("SalesInvoices");
@@ -1559,6 +1676,11 @@ namespace GroceryStore.Persistence.Migrations
             modelBuilder.Entity("GroceryStore.Domain.Entities.InventoryCount", b =>
                 {
                     b.Navigation("Items");
+                });
+
+            modelBuilder.Entity("GroceryStore.Domain.Entities.LoyaltyAccount", b =>
+                {
+                    b.Navigation("Transactions");
                 });
 
             modelBuilder.Entity("GroceryStore.Domain.Entities.Product", b =>

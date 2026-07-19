@@ -8,6 +8,7 @@
     var hasEmail = !string.IsNullOrWhiteSpace(store.StoreEmail);
     var hasFooter = !string.IsNullOrWhiteSpace(store.InvoiceFooterNote);
     var hasLogo = !string.IsNullOrWhiteSpace(store.LogoPath);
+    var showThermalPrinter = store.ThermalPrinterEnabled && !string.IsNullOrWhiteSpace(store.ThermalPrinterName);
 }
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
@@ -40,11 +41,12 @@
 
         body {
             font-family: 'Cairo', 'Courier New', monospace;
-            width: 302px;
+            width: 80mm;
             margin: 0 auto;
-            padding: 14px 12px 20px;
+            padding: 2mm 2mm 5mm;
             color: #111;
             background: #fff;
+            font-size: 9pt;
         }
 
         .toolbar {
@@ -52,17 +54,26 @@
             justify-content: center;
             gap: 8px;
             margin-bottom: 12px;
+            flex-wrap: wrap;
         }
         .toolbar button {
             font-family: 'Cairo', sans-serif;
-            font-size: 13px;
-            padding: 6px 14px;
-            border-radius: 6px;
+            font-size: 12px;
+            padding: 6px 12px;
+            border-radius: 4px;
             border: 1px solid #ccc;
             background: #f5f5f5;
             cursor: pointer;
+            white-space: nowrap;
         }
         .toolbar button.primary { background: #198754; color: #fff; border-color: #198754; }
+        .toolbar button.danger { background: #dc3545; color: #fff; border-color: #dc3545; }
+
+        @@media print {
+            .toolbar { display: none; }
+            body { width: 80mm; padding: 0; margin: 0; }
+        }
+
 
         .logo-wrap { text-align: center; margin-bottom: 6px; }
         .logo-wrap img { max-height: 62px; max-width: 62px; object-fit: contain; }
@@ -288,8 +299,48 @@
     <div class="footer-sub">تمت الطباعة: @DateTime.Now.ToString("yyyy-MM-dd HH:mm")</div>
     <div class="barcode-text">*@inv.InvoiceNumber*</div>
 
+    <div class="toolbar">
+        @if (showThermalPrinter)
+        {
+            <button type="button" class="primary" onclick="printToDirect()"><i class="bi bi-printer"></i> طابعة حرارية</button>
+        }
+        <button type="button" class="primary" onclick="printToBrowser()"><i class="bi bi-printer"></i> معاينة</button>
+        <button type="button" class="danger" onclick="closeReceipt()"><i class="bi bi-x-circle"></i> إغلاق</button>
+    </div>
+
     <script>
-        window.onload = function () { window.print(); };
+        function printToBrowser() {
+            window.print();
+        }
+
+        function printToDirect() {
+            // Send to thermal printer via server endpoint
+            fetch('@Url.Action("PrintThermal", "POS")', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ invoiceId: @inv.Id })
+            })
+            .then(r => {
+                if (r.ok) alert('تم إرسال الإيصال إلى الطابعة الحرارية.');
+                else alert('فشل الإرسال إلى الطابعة.');
+            })
+            .catch(e => alert('خطأ: ' + e.message));
+        }
+
+        function closeReceipt() {
+            if (window.opener) window.close();
+            else window.history.back();
+        }
+
+        @if (showThermalPrinter && Model.Store.PrinterAutoPrint)
+        {
+            <text>
+            // Auto-print to thermal printer on page load
+            window.addEventListener('load', function() {
+                setTimeout(() => printToDirect(), 500);
+            });
+            </text>
+        }
     </script>
 </body>
 </html>

@@ -12,6 +12,7 @@ public interface IUnitOfWork : IDisposable
     IGenericRepository<PurchaseInvoice> PurchaseInvoices { get; }
     IGenericRepository<PurchaseReturn> PurchaseReturns { get; }
     IGenericRepository<SalesInvoice> SalesInvoices { get; }
+    IGenericRepository<SalesInvoiceItem> SalesInvoiceItems { get; }
     IGenericRepository<SalesReturn> SalesReturns { get; }
     IGenericRepository<InventoryTransaction> InventoryTransactions { get; }
     IGenericRepository<InventoryCount> InventoryCounts { get; }
@@ -22,6 +23,8 @@ public interface IUnitOfWork : IDisposable
     IGenericRepository<CustomerPayment> CustomerPayments { get; }
     IGenericRepository<Notification> Notifications { get; }
     IGenericRepository<Shift> Shifts { get; }
+    IGenericRepository<LoyaltyAccount> LoyaltyAccounts { get; }
+    IGenericRepository<LoyaltyTransaction> LoyaltyTransactions { get; }
 
     /// <summary>Persists all changes tracked in this unit of work in a single transaction.</summary>
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);

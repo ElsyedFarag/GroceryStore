@@ -29,6 +29,7 @@ public static class DependencyInjection
         services.AddScoped<IReportService, ReportService>();
         services.AddScoped<INotificationService, NotificationService>();
         services.AddScoped<IShiftService, ShiftService>();
+        services.AddScoped<ILoyaltyService, LoyaltyService>();
 
         return services;
     }

@@ -18,6 +18,7 @@ public class UnitOfWork : IUnitOfWork
     private IGenericRepository<PurchaseInvoice>? _purchaseInvoices;
     private IGenericRepository<PurchaseReturn>? _purchaseReturns;
     private IGenericRepository<SalesInvoice>? _salesInvoices;
+    private IGenericRepository<SalesInvoiceItem>? _salesInvoiceItems;
     private IGenericRepository<SalesReturn>? _salesReturns;
     private IGenericRepository<InventoryTransaction>? _inventoryTransactions;
     private IGenericRepository<InventoryCount>? _inventoryCounts;
@@ -28,6 +29,8 @@ public class UnitOfWork : IUnitOfWork
     private IGenericRepository<CustomerPayment>? _customerPayments;
     private IGenericRepository<Notification>? _notifications;
     private IGenericRepository<Shift>? _shifts;
+    private IGenericRepository<LoyaltyAccount>? _loyaltyAccounts;
+    private IGenericRepository<LoyaltyTransaction>? _loyaltyTransactions;
 
     public UnitOfWork(GroceryStoreDbContext context)
     {
@@ -42,6 +45,7 @@ public class UnitOfWork : IUnitOfWork
     public IGenericRepository<PurchaseInvoice> PurchaseInvoices => _purchaseInvoices ??= new GenericRepository<PurchaseInvoice>(_context);
     public IGenericRepository<PurchaseReturn> PurchaseReturns => _purchaseReturns ??= new GenericRepository<PurchaseReturn>(_context);
     public IGenericRepository<SalesInvoice> SalesInvoices => _salesInvoices ??= new GenericRepository<SalesInvoice>(_context);
+    public IGenericRepository<SalesInvoiceItem> SalesInvoiceItems => _salesInvoiceItems ??= new GenericRepository<SalesInvoiceItem>(_context);
     public IGenericRepository<SalesReturn> SalesReturns => _salesReturns ??= new GenericRepository<SalesReturn>(_context);
     public IGenericRepository<InventoryTransaction> InventoryTransactions => _inventoryTransactions ??= new GenericRepository<InventoryTransaction>(_context);
     public IGenericRepository<InventoryCount> InventoryCounts => _inventoryCounts ??= new GenericRepository<InventoryCount>(_context);
@@ -52,6 +56,8 @@ public class UnitOfWork : IUnitOfWork
     public IGenericRepository<CustomerPayment> CustomerPayments => _customerPayments ??= new GenericRepository<CustomerPayment>(_context);
     public IGenericRepository<Notification> Notifications => _notifications ??= new GenericRepository<Notification>(_context);
     public IGenericRepository<Shift> Shifts => _shifts ??= new GenericRepository<Shift>(_context);
+    public IGenericRepository<LoyaltyAccount> LoyaltyAccounts => _loyaltyAccounts ??= new GenericRepository<LoyaltyAccount>(_context);
+    public IGenericRepository<LoyaltyTransaction> LoyaltyTransactions => _loyaltyTransactions ??= new GenericRepository<LoyaltyTransaction>(_context);
 
     public Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
         => _context.SaveChangesAsync(cancellationToken);
