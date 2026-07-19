@@ -12,16 +12,16 @@
             <div asp-validation-summary="ModelOnly" class="text-danger small mb-2"></div>
 
             <div class="mb-3">
-                <label asp-for="Name" class="form-label"></label>
+                <label asp-for="Name" class="form-label">الاسم كامل</label>
                 <input asp-for="Name" class="form-control" required maxlength="200" />
                 <span asp-validation-for="Name" class="text-danger small"></span>
             </div>
             <div class="mb-3">
-                <label asp-for="Phone" class="form-label"></label>
+                <label asp-for="Phone" class="form-label">رقم الموبيل</label>
                 <input asp-for="Phone" class="form-control" maxlength="30" />
             </div>
             <div class="mb-3">
-                <label asp-for="Address" class="form-label"></label>
+                <label asp-for="Address" class="form-label">العنوان</label>
                 <input asp-for="Address" class="form-control" maxlength="300" />
             </div>
 

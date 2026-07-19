@@ -39,6 +39,9 @@ public class PurchaseReturnService : IPurchaseReturnService
         // Validate each returned line doesn't exceed what was purchased on that invoice.
         foreach (var line in dto.Items)
         {
+            if (line.Quantity <= 0)
+                return Result<PurchaseReturnDto>.Failure($"Return quantity for product {line.ProductId} must be greater than zero.");
+
             var purchasedQty = invoice.Items.Where(i => i.ProductId == line.ProductId).Sum(i => i.Quantity);
             if (line.Quantity > purchasedQty)
                 return Result<PurchaseReturnDto>.Failure($"Cannot return {line.Quantity} of product {line.ProductId}; only {purchasedQty} was purchased on this invoice.");

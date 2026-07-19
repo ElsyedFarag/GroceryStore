@@ -38,6 +38,7 @@
 </div>
 
 @section Scripts {
+    <partial name="_ValidationScriptsPartial" />
     <script>
         (function () {
             const qtyInput = document.getElementById('QuantityChange');
@@ -57,7 +58,4 @@
             });
         })();
     </script>
-}
-@section Scripts {
-    <partial name="_ValidationScriptsPartial" />
 }

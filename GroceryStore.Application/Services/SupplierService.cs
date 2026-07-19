@@ -129,6 +129,9 @@ public class SupplierService : ISupplierService
 
     public async Task<Result> RecordPaymentAsync(RecordSupplierPaymentDto dto, CancellationToken ct = default)
     {
+        if (dto.Amount <= 0)
+            return Result.Failure("Payment amount must be greater than zero.");
+
         var supplier = await _uow.Suppliers.GetByIdAsync(dto.SupplierId, ct);
         if (supplier is null)
             return Result.Failure("Supplier not found.");

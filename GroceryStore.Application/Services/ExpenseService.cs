@@ -22,6 +22,9 @@ public class ExpenseService : IExpenseService
 
     public async Task<Result<ExpenseDto>> CreateAsync(CreateExpenseDto dto, CancellationToken ct = default)
     {
+        if (dto.Amount <= 0)
+            return Result<ExpenseDto>.Failure("Expense amount must be greater than zero.");
+
         var cashBox = await _uow.CashBoxes.Query().FirstOrDefaultAsync(ct);
         if (cashBox is null)
             return Result<ExpenseDto>.Failure("No cash box is open. Open the cash box before recording expenses.");

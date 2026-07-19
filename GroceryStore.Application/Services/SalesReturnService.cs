@@ -38,6 +38,9 @@ public class SalesReturnService : ISalesReturnService
 
         foreach (var line in dto.Items)
         {
+            if (line.Quantity <= 0)
+                return Result<SalesReturnDto>.Failure($"Return quantity for product {line.ProductId} must be greater than zero.");
+
             var soldQty = invoice.Items.Where(i => i.ProductId == line.ProductId).Sum(i => i.Quantity);
             if (line.Quantity > soldQty)
                 return Result<SalesReturnDto>.Failure($"Cannot return {line.Quantity} of product {line.ProductId}; only {soldQty} was sold on this invoice.");

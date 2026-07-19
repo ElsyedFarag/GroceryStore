@@ -87,6 +87,12 @@ public class CustomersController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> RecordPayment(RecordCustomerPaymentDto dto, CancellationToken ct)
     {
+        if (dto.Amount <= 0)
+        {
+            TempData["Error"] = "قيمة الدفعة يجب أن تكون أكبر من صفر.";
+            return RedirectToAction(nameof(Statement), new { id = dto.CustomerId });
+        }
+
         var result = await _customerService.RecordPaymentAsync(dto, ct);
         TempData[result.Succeeded ? "Success" : "Error"] = result.Succeeded ? "تم تسجيل الدفعة بنجاح." : string.Join(" ", result.Errors);
         return RedirectToAction(nameof(Statement), new { id = dto.CustomerId });

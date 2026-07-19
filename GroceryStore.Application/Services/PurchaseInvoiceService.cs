@@ -35,7 +35,12 @@ public class PurchaseInvoiceService : IPurchaseInvoiceService
         if (productCount != productIds.Count)
             return Result<PurchaseInvoiceDto>.Failure("One or more products in the invoice could not be found.");
 
+        if (dto.Items.Any(i => i.Quantity <= 0 || i.UnitPrice < 0))
+            return Result<PurchaseInvoiceDto>.Failure("Each item must have a positive quantity and a non-negative unit price.");
+
         var total = dto.Items.Sum(i => i.Quantity * i.UnitPrice);
+        if (dto.PaidAmount < 0)
+            return Result<PurchaseInvoiceDto>.Failure("Paid amount cannot be negative.");
         if (dto.PaidAmount > total)
             return Result<PurchaseInvoiceDto>.Failure("Paid amount cannot exceed the invoice total.");
 

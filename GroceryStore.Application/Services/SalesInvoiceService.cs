@@ -62,6 +62,9 @@ public class SalesInvoiceService : ISalesInvoiceService
         {
             var product = products[line.ProductId];
 
+            if (line.Quantity <= 0)
+                return Result<SalesInvoiceDto>.Failure($"Quantity for '{product.Name}' must be greater than zero.");
+
             if (!product.IsActive)
                 return Result<SalesInvoiceDto>.Failure($"Product '{product.Name}' is not active and cannot be sold.");
 
@@ -75,6 +78,9 @@ public class SalesInvoiceService : ISalesInvoiceService
 
         if (total < 0)
             return Result<SalesInvoiceDto>.Failure("Total discount cannot exceed the subtotal.");
+
+        if (dto.PaidAmount < 0)
+            return Result<SalesInvoiceDto>.Failure("Paid amount cannot be negative.");
 
         if (dto.PaidAmount > total)
             return Result<SalesInvoiceDto>.Failure("Paid amount cannot exceed the invoice total.");

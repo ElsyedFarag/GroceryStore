@@ -57,6 +57,9 @@ public class CashBoxService : ICashBoxService
 
     public async Task<Result> RecordManualTransactionAsync(RecordManualCashTransactionDto dto, string? createdByUserId, CancellationToken ct = default)
     {
+        if (dto.Amount <= 0)
+            return Result.Failure("Transaction amount must be greater than zero.");
+
         var cashBox = await _uow.CashBoxes.GetByIdAsync(dto.CashBoxId, ct);
         if (cashBox is null)
             return Result.Failure("Cash box not found.");

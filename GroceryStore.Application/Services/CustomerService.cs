@@ -120,6 +120,9 @@ public class CustomerService : ICustomerService
 
     public async Task<Result> RecordPaymentAsync(RecordCustomerPaymentDto dto, CancellationToken ct = default)
     {
+        if (dto.Amount <= 0)
+            return Result.Failure("Payment amount must be greater than zero.");
+
         var customer = await _uow.Customers.GetByIdAsync(dto.CustomerId, ct);
         if (customer is null)
             return Result.Failure("Customer not found.");
