@@ -15,13 +15,15 @@ public class ProductsController : Controller
     private readonly IProductService _productService;
     private readonly ICategoryService _categoryService;
     private readonly IUnitService _unitService;
+    private readonly ISupplierService _supplierService;
     private readonly IFileStorageService _fileStorage;
 
-    public ProductsController(IProductService productService, ICategoryService categoryService, IUnitService unitService, IFileStorageService fileStorage)
+    public ProductsController(IProductService productService, ICategoryService categoryService, IUnitService unitService, ISupplierService supplierService, IFileStorageService fileStorage)
     {
         _productService = productService;
         _categoryService = categoryService;
         _unitService = unitService;
+        _supplierService = supplierService;
         _fileStorage = fileStorage;
     }
 
@@ -91,7 +93,9 @@ public class ProductsController : Controller
             MinimumStock = product.MinimumStock,
             ExpiryDate = product.ExpiryDate,
             ImagePath = product.ImagePath,
-            IsActive = product.IsActive
+            IsActive = product.IsActive,
+            IsSoldByWeight = product.IsSoldByWeight,
+            PreferredSupplierId = product.PreferredSupplierId
         });
     }
 
@@ -140,11 +144,21 @@ public class ProductsController : Controller
         return product is null ? NotFound() : Json(product);
     }
 
+    /// <summary>Generates a fresh, unused barcode (or 5-digit item code for weight-sold products) for the Create/Edit forms.</summary>
+    [HttpGet]
+    public async Task<IActionResult> GenerateBarcode(bool isSoldByWeight, CancellationToken ct)
+    {
+        var barcode = await _productService.GenerateBarcodeAsync(isSoldByWeight, ct);
+        return Json(new { barcode });
+    }
+
     private async Task PopulateDropdownsAsync(CancellationToken ct)
     {
         ViewBag.Categories = await GetCategorySelectListAsync(ct);
         ViewBag.Units = (await _unitService.GetAllAsync(ct))
             .Select(u => new SelectListItem($"{u.Name} ({u.Symbol})", u.Id.ToString()));
+        var suppliers = await _supplierService.SearchAsync(new PagedRequest { PageSize = 200 }, ct);
+        ViewBag.Suppliers = suppliers.Items.Select(s => new SelectListItem(s.Name, s.Id.ToString()));
     }
 
     private async Task<IEnumerable<SelectListItem>> GetCategorySelectListAsync(CancellationToken ct)

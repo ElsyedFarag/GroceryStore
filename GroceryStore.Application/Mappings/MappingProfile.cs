@@ -21,13 +21,25 @@ public class MappingProfile : Profile
                 p.UnitId, p.Unit.Name,
                 p.PurchasePrice, p.SellingPrice,
                 p.CurrentStock, p.MinimumStock, p.ExpiryDate,
-                p.ImagePath, p.IsActive, p.IsLowStock, p.IsExpired, p.IsNearExpiry));
+                p.ImagePath, p.IsActive, p.IsLowStock, p.IsExpired, p.IsNearExpiry,
+                p.IsSoldByWeight, p.PreferredSupplierId, p.PreferredSupplier != null ? p.PreferredSupplier.Name : null));
 
         CreateMap<Product, ProductLookupDto>()
-            .ConstructUsing(p => new ProductLookupDto(p.Id, p.ImagePath, p.Name, p.Barcode, p.SellingPrice, p.CurrentStock, p.Unit.Name));
+            .ConstructUsing(p => new ProductLookupDto(p.Id, p.ImagePath, p.Name, p.Barcode, p.SellingPrice, p.CurrentStock, p.Unit.Name, p.IsSoldByWeight));
 
         CreateMap<Supplier, SupplierDto>()
             .ConstructUsing(s => new SupplierDto(s.Id, s.Name, s.Phone, s.Address, s.Email, s.CurrentBalance));
+
+        CreateMap<ProductDiscount, ProductDiscountDto>()
+            .ConstructUsing(d => new ProductDiscountDto(
+                d.Id, d.ProductId, d.Product.Name, d.Type, d.Value, d.StartDate, d.EndDate,
+                d.IsActive, d.IsCurrentlyRunning, d.Notes,
+                d.Product.SellingPrice, d.Apply(d.Product.SellingPrice)));
+
+        CreateMap<AuditLog, AuditLogDto>()
+            .ConstructUsing(a => new AuditLogDto(
+                a.Id, a.Timestamp, a.EntityName, a.EntityId, a.EntityDisplayName, a.Action,
+                a.Changes, a.UserId, a.UserName, a.IpAddress));
 
         CreateMap<Customer, CustomerDto>()
             .ConstructUsing(c => new CustomerDto(c.Id, c.Name, c.Phone, c.Address, c.CurrentBalance));

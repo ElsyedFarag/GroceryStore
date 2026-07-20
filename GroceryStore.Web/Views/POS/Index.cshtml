@@ -98,6 +98,7 @@
 @section Scripts {
     <script>
         let cart = []; // { productId, name, price, quantity, discount, stock }
+        let productsById = {}; // last-seen product data (grid + barcode lookups), keyed by id
 
         async function searchProducts(term) {
             const res = await fetch(`/POS/SearchProducts?term=${encodeURIComponent(term || '')}`);
@@ -106,6 +107,8 @@
         }
 
         function renderProductGrid(products) {
+            products.forEach(p => productsById[p.id] = p);
+
             const grid = document.getElementById('productGrid');
             grid.innerHTML = products.map(p => {
                 // Show the product's image if it has one (ImagePath), otherwise fall back to a
@@ -116,15 +119,22 @@
                            onerror="this.replaceWith(Object.assign(document.createElement('div'), { className: 'pos-product-placeholder mb-2', innerHTML: '<i class=\\'bi bi-box-seam\\'></i>' }))" />`
                     : `<div class="pos-product-placeholder mb-2"><i class="bi bi-box-seam"></i></div>`;
 
+                const priceMarkup = p.hasActiveDiscount
+                    ? `<div><span class="text-decoration-line-through text-muted small">${p.sellingPrice.toFixed(2)}</span>
+                         <span class="text-danger fw-bold">${p.effectiveUnitPrice.toFixed(2)} ج.م</span></div>`
+                    : `<div class="text-primary fw-bold">${p.sellingPrice.toFixed(2)} ج.م</div>`;
+
+                const weightBadge = p.isSoldByWeight ? ' <span class="badge bg-info text-dark">بالوزن</span>' : '';
+
                 return `
                 <div class="col-6 col-lg-4">
-                    <div class="card pos-product-card h-100" onclick="addToCart(${p.id}, '${p.name.replace(/'/g, "\\'")}', ${p.sellingPrice}, ${p.currentStock})">
+                    <div class="card pos-product-card h-100" onclick="addToCart(${p.id})">
                         <div class="card-body text-center">
                             ${imageMarkup}
-                            <div class="fw-bold">${p.name}</div>
+                            <div class="fw-bold">${p.name}${weightBadge}</div>
                             <div class="text-muted small">${p.barcode}</div>
-                            <div class="text-primary fw-bold">${p.sellingPrice.toFixed(2)} ج.م</div>
-                            <div class="text-muted small">متوفر: ${p.currentStock} ${p.unitName}</div>
+                            ${priceMarkup}
+                            <div class="text-muted small">متوفر: ${p.currentStock}</div>
                         </div>
                     </div>
                 </div>
@@ -132,14 +142,35 @@
             }).join('');
         }
 
-        function addToCart(productId, name, price, stock) {
+        // presetQuantity is set for weight-embedded barcode scans (the weight decoded from the
+        // scale label) — in that case the scan always adds a fresh line rather than incrementing
+        // an existing one, since each weighed parcel is its own physical item.
+        function addToCart(productId, presetQuantity) {
+            const product = productsById[productId];
+            if (!product) return;
+
+            const price = product.effectiveUnitPrice ?? product.sellingPrice;
+
+            if (presetQuantity != null) {
+                if (presetQuantity > product.currentStock) { toast('الكمية تتجاوز المخزون المتاح', 'error'); return; }
+                cart.push({
+                    productId: product.id, name: product.name, price, quantity: presetQuantity,
+                    discount: 0, stock: product.currentStock, isSoldByWeight: true
+                });
+                renderCart();
+                return;
+            }
+
             const existing = cart.find(i => i.productId === productId);
             if (existing) {
-                if (existing.quantity + 1 > stock) { toast('الكمية المطلوبة تتجاوز المخزون المتاح', 'error'); return; }
+                if (existing.quantity + 1 > product.currentStock) { toast('الكمية المطلوبة تتجاوز المخزون المتاح', 'error'); return; }
                 existing.quantity++;
             } else {
-                if (stock <= 0) { toast('هذا المنتج غير متوفر في المخزون', 'error'); return; }
-                cart.push({ productId, name, price, quantity: 1, discount: 0, stock });
+                if (product.currentStock <= 0) { toast('هذا المنتج غير متوفر في المخزون', 'error'); return; }
+                cart.push({
+                    productId: product.id, name: product.name, price, quantity: 1,
+                    discount: 0, stock: product.currentStock, isSoldByWeight: !!product.isSoldByWeight
+                });
             }
             renderCart();
         }
@@ -148,7 +179,7 @@
             const body = document.getElementById('cartBody');
             body.innerHTML = cart.map((item, idx) => `
                 <tr>
-                    <td>${item.name}</td>
+                    <td>${item.name}${item.isSoldByWeight ? ' <span class="badge bg-info text-dark">كجم</span>' : ''}</td>
                     <td><input type="number" min="0.001" step="0.001" value="${item.quantity}" class="form-control form-control-sm" style="width:70px" onchange="updateQty(${idx}, this.value)" /></td>
                     <td>${(item.price * item.quantity - item.discount).toFixed(2)}</td>
                     <td><button class="btn btn-sm btn-outline-danger" onclick="removeItem(${idx})"><i class="bi bi-x"></i></button></td>
@@ -194,12 +225,13 @@
                 const term = e.target.value.trim();
                 if (term.length > 0) {
                     try {
-                        // Try barcode lookup first
-                        if (/^\d{8,14}$/.test(term)) {
+                        // Try barcode lookup first (plain barcodes, short weight-item codes, or full weight-embedded scale codes)
+                        if (/^\d{5,14}$/.test(term)) {
                             const res = await fetch(`/POS/GetProductByBarcode?barcode=${encodeURIComponent(term)}`);
                             if (res.ok) {
                                 const product = await res.json();
-                                addToCart(product.id, product.name, product.sellingPrice, product.currentStock);
+                                productsById[product.id] = product;
+                                addToCart(product.id, product.presetQuantity ?? null);
                                 playBeep(1000, 100); // Success beep
                                 e.target.value = '';
                                 return;

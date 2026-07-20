@@ -24,6 +24,9 @@ public class ProductService : IProductService
         if (dto.SellingPrice < dto.PurchasePrice)
             return Result<ProductDto>.Failure("Selling price cannot be less than purchase price.");
 
+        if (dto.IsSoldByWeight && (dto.Barcode.Length != WeightBarcodeHelper.ItemCodeLength || !dto.Barcode.All(char.IsDigit)))
+            return Result<ProductDto>.Failure($"Weight-sold products need a {WeightBarcodeHelper.ItemCodeLength}-digit item code as their barcode (use 'Generate').");
+
         var barcodeExists = await _uow.Products.ExistsAsync(p => p.Barcode == dto.Barcode, ct);
         if (barcodeExists)
             return Result<ProductDto>.Failure("A product with this barcode already exists.");
@@ -35,6 +38,13 @@ public class ProductService : IProductService
         var unitExists = await _uow.Units.ExistsAsync(u => u.Id == dto.UnitId, ct);
         if (!unitExists)
             return Result<ProductDto>.Failure("Selected unit does not exist.");
+
+        if (dto.PreferredSupplierId.HasValue)
+        {
+            var supplierExists = await _uow.Suppliers.ExistsAsync(s => s.Id == dto.PreferredSupplierId.Value, ct);
+            if (!supplierExists)
+                return Result<ProductDto>.Failure("Selected preferred supplier does not exist.");
+        }
 
         var product = new Product
         {
@@ -49,7 +59,9 @@ public class ProductService : IProductService
             ExpiryDate = dto.ExpiryDate,
             CurrentStock = 0,
             ImagePath = dto.ImagePath,
-            IsActive = true
+            IsActive = true,
+            IsSoldByWeight = dto.IsSoldByWeight,
+            PreferredSupplierId = dto.PreferredSupplierId
         };
 
         await _uow.Products.AddAsync(product, ct);
@@ -63,6 +75,9 @@ public class ProductService : IProductService
         if (dto.SellingPrice < dto.PurchasePrice)
             return Result<ProductDto>.Failure("Selling price cannot be less than purchase price.");
 
+        if (dto.IsSoldByWeight && (dto.Barcode.Length != WeightBarcodeHelper.ItemCodeLength || !dto.Barcode.All(char.IsDigit)))
+            return Result<ProductDto>.Failure($"Weight-sold products need a {WeightBarcodeHelper.ItemCodeLength}-digit item code as their barcode (use 'Generate').");
+
         var product = await _uow.Products.GetByIdAsync(dto.Id, ct);
         if (product is null)
             return Result<ProductDto>.Failure("Product not found.");
@@ -70,6 +85,13 @@ public class ProductService : IProductService
         var barcodeTaken = await _uow.Products.ExistsAsync(p => p.Barcode == dto.Barcode && p.Id != dto.Id, ct);
         if (barcodeTaken)
             return Result<ProductDto>.Failure("A product with this barcode already exists.");
+
+        if (dto.PreferredSupplierId.HasValue)
+        {
+            var supplierExists = await _uow.Suppliers.ExistsAsync(s => s.Id == dto.PreferredSupplierId.Value, ct);
+            if (!supplierExists)
+                return Result<ProductDto>.Failure("Selected preferred supplier does not exist.");
+        }
 
         product.Name = dto.Name;
         product.Barcode = dto.Barcode;
@@ -82,6 +104,8 @@ public class ProductService : IProductService
         product.ExpiryDate = dto.ExpiryDate;
         product.ImagePath = dto.ImagePath;
         product.IsActive = dto.IsActive;
+        product.IsSoldByWeight = dto.IsSoldByWeight;
+        product.PreferredSupplierId = dto.PreferredSupplierId;
 
         _uow.Products.Update(product);
         await _uow.SaveChangesAsync(ct);
@@ -118,6 +142,7 @@ public class ProductService : IProductService
         var product = await _uow.Products.Query()
             .Include(p => p.Category)
             .Include(p => p.Unit)
+            .Include(p => p.PreferredSupplier)
             .FirstOrDefaultAsync(p => p.Id == id, ct);
 
         return product is null ? null : _mapper.Map<ProductDto>(product);
@@ -125,16 +150,71 @@ public class ProductService : IProductService
 
     public async Task<ProductLookupDto?> GetByBarcodeAsync(string barcode, CancellationToken ct = default)
     {
+        barcode = barcode?.Trim() ?? string.Empty;
+
         var product = await _uow.Products.Query()
             .Include(p => p.Unit)
             .FirstOrDefaultAsync(p => p.Barcode == barcode && p.IsActive, ct);
 
-        return product is null ? null : _mapper.Map<ProductLookupDto>(product);
+        if (product is not null)
+            return await BuildLookupDtoAsync(product, null, ct);
+
+        // Not an exact match on the stored code — see if it's a scale/weight-embedded barcode instead.
+        if (WeightBarcodeHelper.TryParse(barcode, out var itemCode, out var weightKg))
+        {
+            var weightProduct = await _uow.Products.Query()
+                .Include(p => p.Unit)
+                .FirstOrDefaultAsync(p => p.Barcode == itemCode && p.IsSoldByWeight && p.IsActive, ct);
+
+            if (weightProduct is not null)
+                return await BuildLookupDtoAsync(weightProduct, weightKg, ct);
+        }
+
+        return null;
+    }
+
+    public async Task<IReadOnlyList<ProductLookupDto>> SearchLookupAsync(string? term, int take, CancellationToken ct = default)
+    {
+        term = term?.Trim();
+
+        // Barcode-shaped terms (plain or weight-embedded) resolve to a single, precise match.
+        if (!string.IsNullOrEmpty(term) && System.Text.RegularExpressions.Regex.IsMatch(term, @"^\d{5,14}$"))
+        {
+            var byBarcode = await GetByBarcodeAsync(term, ct);
+            if (byBarcode is not null)
+                return new[] { byBarcode };
+        }
+
+        var query = _uow.Products.Query().Include(p => p.Unit).Where(p => p.IsActive);
+
+        if (!string.IsNullOrWhiteSpace(term))
+            query = query.Where(p => p.Name.Contains(term) || p.Barcode.Contains(term));
+
+        var products = await query.OrderBy(p => p.Name).Take(take).ToListAsync(ct);
+
+        var results = new List<ProductLookupDto>(products.Count);
+        foreach (var product in products)
+            results.Add(await BuildLookupDtoAsync(product, null, ct));
+
+        return results;
+    }
+
+    public async Task<string> GenerateBarcodeAsync(bool isSoldByWeight, CancellationToken ct = default)
+    {
+        // Extremely unlikely to collide, but check anyway and retry rather than trust randomness blindly.
+        for (var attempt = 0; attempt < 20; attempt++)
+        {
+            var candidate = isSoldByWeight ? BarcodeGenerator.GenerateItemCode() : BarcodeGenerator.GenerateEan13();
+            var taken = await _uow.Products.ExistsAsync(p => p.Barcode == candidate, ct);
+            if (!taken) return candidate;
+        }
+
+        throw new InvalidOperationException("Could not generate a unique barcode after several attempts.");
     }
 
     public async Task<PagedResult<ProductDto>> SearchAsync(PagedRequest request, int? categoryId = null, bool nearExpiryOnly = false, CancellationToken ct = default)
     {
-        var query = _uow.Products.Query().Include(p => p.Category).Include(p => p.Unit).AsQueryable();
+        var query = _uow.Products.Query().Include(p => p.Category).Include(p => p.Unit).Include(p => p.PreferredSupplier).AsQueryable();
 
         if (categoryId.HasValue)
             query = query.Where(p => p.CategoryId == categoryId.Value);
@@ -169,8 +249,26 @@ public class ProductService : IProductService
         var product = await _uow.Products.Query()
             .Include(p => p.Category)
             .Include(p => p.Unit)
+            .Include(p => p.PreferredSupplier)
             .FirstAsync(p => p.Id == id, ct);
 
         return _mapper.Map<ProductDto>(product);
+    }
+
+    /// <summary>Builds a POS lookup DTO for a product, pricing in any currently-running scheduled discount.</summary>
+    private async Task<ProductLookupDto> BuildLookupDtoAsync(Product product, decimal? presetQuantity, CancellationToken ct)
+    {
+        var today = DateTime.Today;
+        var discount = await _uow.ProductDiscounts.Query()
+            .Where(d => d.ProductId == product.Id && d.IsActive && d.StartDate.Date <= today && d.EndDate.Date >= today)
+            .OrderByDescending(d => d.Value) // best-effort tie-break when more than one offer overlaps
+            .FirstOrDefaultAsync(ct);
+
+        var effectivePrice = discount?.Apply(product.SellingPrice);
+
+        return new ProductLookupDto(
+            product.Id, product.ImagePath, product.Name, product.Barcode,
+            product.SellingPrice, product.CurrentStock, product.Unit.Name,
+            product.IsSoldByWeight, presetQuantity, effectivePrice, discount is not null);
     }
 }

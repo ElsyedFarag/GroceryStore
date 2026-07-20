@@ -86,15 +86,20 @@ public class NotificationService : INotificationService
 
         // Low stock products.
         var lowStockProducts = await _uow.Products.Query()
+            .Include(p => p.PreferredSupplier)
             .Where(p => p.IsActive && p.CurrentStock <= p.MinimumStock)
             .ToListAsync(ct);
 
         foreach (var product in lowStockProducts.Where(p => !AlreadyFlagged(NotificationType.LowStock, p.Id)))
         {
+            var reorderHint = product.PreferredSupplier is not null
+                ? $" Reorder from {product.PreferredSupplier.Name}."
+                : string.Empty;
+
             newNotifications.Add(new Notification
             {
                 Type = NotificationType.LowStock,
-                Message = $"'{product.Name}' is low on stock ({product.CurrentStock} remaining, minimum {product.MinimumStock}).",
+                Message = $"'{product.Name}' is low on stock ({product.CurrentStock} remaining, minimum {product.MinimumStock}).{reorderHint}",
                 ReferenceType = nameof(Product),
                 ReferenceId = product.Id
             });
@@ -174,12 +179,13 @@ public class NotificationService : INotificationService
         var rows = string.Join(string.Empty, products.Select(p =>
             $"<tr><td style=\"padding:4px 10px;\">{p.Name}</td>" +
             $"<td style=\"padding:4px 10px;\">{p.CurrentStock}</td>" +
-            $"<td style=\"padding:4px 10px;\">{p.MinimumStock}</td></tr>"));
+            $"<td style=\"padding:4px 10px;\">{p.MinimumStock}</td>" +
+            $"<td style=\"padding:4px 10px;\">{p.PreferredSupplier?.Name ?? "-"}</td></tr>"));
 
         var body =
             "<p>المنتجات التالية وصلت إلى الحد الأدنى للمخزون أو أقل منه:</p>" +
             "<table style=\"border-collapse:collapse;\" border=\"1\" cellspacing=\"0\">" +
-            "<tr><th style=\"padding:4px 10px;\">المنتج</th><th style=\"padding:4px 10px;\">المتوفر</th><th style=\"padding:4px 10px;\">الحد الأدنى</th></tr>" +
+            "<tr><th style=\"padding:4px 10px;\">المنتج</th><th style=\"padding:4px 10px;\">المتوفر</th><th style=\"padding:4px 10px;\">الحد الأدنى</th><th style=\"padding:4px 10px;\">المورد المقترح</th></tr>" +
             rows +
             "</table>";
 

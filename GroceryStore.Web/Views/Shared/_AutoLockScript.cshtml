@@ -1,0 +1,99 @@
+<div id="auto-lock-overlay" class="auto-lock-overlay d-none">
+    <div class="auto-lock-box">
+        <div class="auto-lock-icon"><i class="bi bi-lock-fill"></i></div>
+        <h4 class="mb-1">الشاشة مقفولة</h4>
+        <p class="text-muted mb-3">أدخل كلمة المرور للمتابعة، @User.Identity!.Name</p>
+        <form id="auto-lock-form" autocomplete="off">
+            @Html.AntiForgeryToken()
+            <input type="password" id="auto-lock-password" class="form-control form-control-lg text-center mb-2" placeholder="كلمة المرور" autocomplete="current-password" />
+            <div id="auto-lock-error" class="text-danger small mb-2 d-none">كلمة المرور غير صحيحة.</div>
+            <button type="submit" class="btn btn-primary w-100"><i class="bi bi-unlock-fill"></i> فتح</button>
+        </form>
+        <form asp-controller="Account" asp-action="Logout" method="post" class="mt-2">
+            <button type="submit" class="btn btn-link btn-sm text-muted">تسجيل الخروج من حساب آخر</button>
+        </form>
+    </div>
+</div>
+
+<style>
+    .auto-lock-overlay {
+        position: fixed; inset: 0; z-index: 2000;
+        background: rgba(20, 20, 25, 0.96);
+        display: flex; align-items: center; justify-content: center;
+    }
+    .auto-lock-box {
+        background: #fff; border-radius: 12px; padding: 2rem;
+        width: 320px; text-align: center; box-shadow: 0 10px 40px rgba(0,0,0,.3);
+    }
+    .auto-lock-icon { font-size: 2.5rem; color: var(--bs-primary, #0d6efd); margin-bottom: .5rem; }
+</style>
+
+<script>
+    // Locks the screen after a period of no mouse/keyboard/touch activity — important because the
+    // POS terminal usually sits exposed on the shop floor. Re-entering the current user's password
+    // dismisses the overlay without signing out, so an in-progress sale/shift isn't lost.
+    (function () {
+        const IDLE_LIMIT_MS = 3 * 60 * 1000; // 3 minutes
+        const overlay = document.getElementById('auto-lock-overlay');
+        const form = document.getElementById('auto-lock-form');
+        const passwordInput = document.getElementById('auto-lock-password');
+        const errorEl = document.getElementById('auto-lock-error');
+
+        if (!overlay || !form) return;
+
+        let idleTimer = null;
+        let locked = false;
+
+        function lock() {
+            if (locked) return;
+            locked = true;
+            overlay.classList.remove('d-none');
+            document.body.style.overflow = 'hidden';
+            setTimeout(() => passwordInput?.focus(), 50);
+        }
+
+        function unlock() {
+            locked = false;
+            overlay.classList.add('d-none');
+            document.body.style.overflow = '';
+            passwordInput.value = '';
+            errorEl.classList.add('d-none');
+            resetTimer();
+        }
+
+        function resetTimer() {
+            if (locked) return;
+            clearTimeout(idleTimer);
+            idleTimer = setTimeout(lock, IDLE_LIMIT_MS);
+        }
+
+        ['mousemove', 'mousedown', 'keydown', 'touchstart', 'scroll'].forEach(evt =>
+            document.addEventListener(evt, resetTimer, { passive: true }));
+
+        resetTimer();
+
+        form.addEventListener('submit', async function (e) {
+            e.preventDefault();
+            const token = form.querySelector('input[name="__RequestVerificationToken"]')?.value;
+            const body = new URLSearchParams({ password: passwordInput.value });
+
+            try {
+                const res = await fetch('/Account/Unlock', {
+                    method: 'POST',
+                    headers: { 'RequestVerificationToken': token || '' },
+                    body
+                });
+                const data = await res.json();
+                if (data.success) {
+                    unlock();
+                } else {
+                    errorEl.classList.remove('d-none');
+                    passwordInput.value = '';
+                    passwordInput.focus();
+                }
+            } catch {
+                errorEl.classList.remove('d-none');
+            }
+        });
+    })();
+</script>

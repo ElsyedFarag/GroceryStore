@@ -66,6 +66,25 @@ public class AccountController : Controller
     [HttpGet]
     public IActionResult AccessDenied() => View();
 
+    /// <summary>
+    /// Re-verifies the current user's password to dismiss the idle auto-lock overlay
+    /// (see _AutoLockScript.cshtml). Deliberately does NOT sign the user out or touch the
+    /// session — it only confirms "this is still you" so an unattended POS can be locked
+    /// without losing the in-progress sale/shift.
+    /// </summary>
+    [HttpPost]
+    [Authorize]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Unlock([FromForm] string password)
+    {
+        var user = await _userManager.GetUserAsync(User);
+        if (user is null || !user.IsActive)
+            return Json(new { success = false });
+
+        var passwordValid = await _userManager.CheckPasswordAsync(user, password ?? string.Empty);
+        return Json(new { success = passwordValid });
+    }
+
     // ---- Admin-only: create Cashier/StoreKeeper/Admin accounts ----
 
     [Authorize(Policy = Permissions.UsersManagement)]

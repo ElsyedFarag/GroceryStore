@@ -50,6 +50,12 @@ public class ProductConfiguration : IEntityTypeConfiguration<Product>
             .HasForeignKey(p => p.UnitId)
             .OnDelete(DeleteBehavior.Restrict);
 
+        // Optional: which supplier to reorder from once this product hits its reorder point.
+        builder.HasOne(p => p.PreferredSupplier)
+            .WithMany(s => s.PreferredForProducts)
+            .HasForeignKey(p => p.PreferredSupplierId)
+            .OnDelete(DeleteBehavior.SetNull);
+
         builder.HasQueryFilter(p => !p.IsDeleted);
 
         builder.Ignore(p => p.IsLowStock); // computed property, not mapped

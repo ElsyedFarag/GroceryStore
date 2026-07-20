@@ -64,3 +64,18 @@ public enum ShiftStatus
     Open = 1,
     Closed = 2
 }
+
+/// <summary>How a scheduled ProductDiscount's Value is interpreted.</summary>
+public enum DiscountType
+{
+    Percentage = 1,
+    FixedAmount = 2
+}
+
+/// <summary>The kind of change an AuditLog entry records.</summary>
+public enum AuditAction
+{
+    Created = 1,
+    Updated = 2,
+    Deleted = 3
+}

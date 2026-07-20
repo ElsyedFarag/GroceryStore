@@ -35,6 +35,9 @@
         <div class="app-shell" id="app-shell">
             <!-- Sidebar -->
             <nav class="sidebar" id="sidebar">
+                <button class="sidebar-collapse-btn d-none d-lg-flex" id="sidebar-collapse-toggle" type="button" title="طي القائمة">
+                    <i class="bi bi-chevron-double-right" id="sidebar-collapse-icon"></i>
+                </button>
                 <div class="sidebar-brand">
                     <span class="sidebar-brand-icon"><i class="bi bi-shop"></i></span>
                     <span class="sidebar-brand-text">@storeName</span>
@@ -58,6 +61,7 @@
                             @if ((await AuthorizationService.AuthorizeAsync(User, Permissions.ProductsManagement)).Succeeded)
                             {
                                 <li class="nav-item"><a class="@NavClass("Products")" asp-controller="Products" asp-action="Index"><i class="bi bi-box-seam"></i><span>المنتجات</span></a></li>
+                                <li class="nav-item"><a class="@NavClass("ProductDiscounts")" asp-controller="ProductDiscounts" asp-action="Index"><i class="bi bi-percent"></i><span>العروض والخصومات</span></a></li>
                             }
                         </ul>
                     }
@@ -115,6 +119,7 @@
                             @if ((await AuthorizationService.AuthorizeAsync(User, Permissions.UsersManagement)).Succeeded)
                             {
                                 <li class="nav-item"><a class="@NavClass("Users")" asp-controller="Users" asp-action="Index"><i class="bi bi-person-gear"></i><span>المستخدمون</span></a></li>
+                                <li class="nav-item"><a class="@NavClass("AuditLogs")" asp-controller="AuditLogs" asp-action="Index"><i class="bi bi-shield-check"></i><span>سجل التدقيق</span></a></li>
                             }
                             @if ((await AuthorizationService.AuthorizeAsync(User, Permissions.SettingsManagement)).Succeeded)
                             {
@@ -144,7 +149,7 @@
                         @await Component.InvokeAsync("Notifications")
                         <div class="dropdown">
                             <button class="btn btn-user dropdown-toggle" type="button" data-bs-toggle="dropdown">
-                                <span class="user-avatar">@(User.Identity!.Name!.Substring(0,1).ToUpper())</span>
+                                <span class="user-avatar">@(User.Identity!.Name!.Substring(0, 1).ToUpper())</span>
                                 <span class="d-none d-md-inline">@User.Identity!.Name</span>
                             </button>
                             <ul class="dropdown-menu dropdown-menu-end">
@@ -178,6 +183,8 @@
                 </main>
             </div>
         </div>
+
+        <partial name="_AutoLockScript" />
     }
     else
     {

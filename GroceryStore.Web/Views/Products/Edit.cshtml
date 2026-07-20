@@ -3,6 +3,7 @@
     ViewData["Title"] = "تعديل منتج";
     var categories = (IEnumerable<Microsoft.AspNetCore.Mvc.Rendering.SelectListItem>)ViewBag.Categories;
     var units = (IEnumerable<Microsoft.AspNetCore.Mvc.Rendering.SelectListItem>)ViewBag.Units;
+    var suppliers = (IEnumerable<Microsoft.AspNetCore.Mvc.Rendering.SelectListItem>)ViewBag.Suppliers;
 }
 
 <h3 class="mb-4"><i class="bi bi-pencil"></i> تعديل المنتج</h3>
@@ -27,8 +28,12 @@
                 </div>
                 <div class="col-md-6">
                     <label asp-for="Barcode" class="form-label">الباركود</label>
-                    <input asp-for="Barcode" class="form-control" required maxlength="64" />
+                    <div class="input-group">
+                        <input asp-for="Barcode" id="Barcode" class="form-control" required maxlength="64" />
+                        <button type="button" id="generate-barcode-btn" class="btn btn-outline-secondary"><i class="bi bi-upc-scan"></i> توليد</button>
+                    </div>
                     <span asp-validation-for="Barcode" class="text-danger small"></span>
+                    <div id="barcode-hint" class="form-text"></div>
                 </div>
 
                 <div class="col-md-6">
@@ -40,6 +45,19 @@
                     <label asp-for="UnitId" class="form-label">الوحدة</label>
                     <select asp-for="UnitId" class="form-select" asp-items="units" required></select>
                     <span asp-validation-for="UnitId" class="text-danger small"></span>
+                </div>
+
+                <div class="col-md-6">
+                    <label asp-for="PreferredSupplierId" class="form-label">المورد المفضل (لتنبيه إعادة الطلب)</label>
+                    <select asp-for="PreferredSupplierId" class="form-select" asp-items="suppliers">
+                        <option value="">-- بدون --</option>
+                    </select>
+                </div>
+                <div class="col-md-6 d-flex align-items-center">
+                    <div class="form-check mt-4">
+                        <input asp-for="IsSoldByWeight" id="IsSoldByWeight" class="form-check-input" />
+                        <label asp-for="IsSoldByWeight" class="form-check-label">يُباع بالوزن (كيلو/جرام) بدل بالقطعة</label>
+                    </div>
                 </div>
 
                 <div class="col-md-4">
@@ -54,7 +72,7 @@
                     <span id="price-warning" class="text-danger small d-none">سعر البيع لا يجب أن يقل عن سعر الشراء</span>
                 </div>
                 <div class="col-md-4">
-                    <label asp-for="MinimumStock" class="form-label">الحد الأدنى للمخزون</label>
+                    <label asp-for="MinimumStock" class="form-label">الحد الأدنى للمخزون (نقطة إعادة الطلب)</label>
                     <input asp-for="MinimumStock" class="form-control" type="number" step="0.001" min="0" required />
                 </div>
                 <div class="col-md-4">
@@ -83,6 +101,7 @@
             <div class="mt-4">
                 <button type="submit" id="submit-btn" class="btn btn-primary"><i class="bi bi-check-lg"></i> حفظ التغييرات</button>
                 <a asp-action="Index" class="btn btn-outline-secondary">إلغاء</a>
+                <a asp-controller="ProductDiscounts" asp-action="Index" asp-route-productId="@Model.Id" class="btn btn-outline-success"><i class="bi bi-percent"></i> العروض والخصومات</a>
             </div>
         </form>
     </div>
@@ -90,4 +109,5 @@
 
 @section Scripts {
     <partial name="_ProductPriceValidationScript" />
+    <partial name="_ProductWeightBarcodeScript" />
 }

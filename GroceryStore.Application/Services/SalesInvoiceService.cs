@@ -73,7 +73,24 @@ public class SalesInvoiceService : ISalesInvoiceService
         }
 
         var subTotal = dto.Items.Sum(i => products[i.ProductId].SellingPrice * i.Quantity);
-        var itemDiscounts = dto.Items.Sum(i => i.Discount);
+
+        // Scheduled offers (ProductDiscount) apply automatically — no manual re-entry at the register.
+        var today = DateTime.Today;
+        var activeDiscounts = (await _uow.ProductDiscounts.Query()
+                .Where(d => productIds.Contains(d.ProductId) && d.IsActive && d.StartDate.Date <= today && d.EndDate.Date >= today)
+                .ToListAsync(ct))
+            .GroupBy(d => d.ProductId)
+            .ToDictionary(g => g.Key, g => g.OrderByDescending(d => d.Value).First());
+
+        decimal ScheduledDiscountFor(int productId, decimal quantity)
+        {
+            if (!activeDiscounts.TryGetValue(productId, out var discount)) return 0m;
+            var unitPrice = products[productId].SellingPrice;
+            return (unitPrice - discount.Apply(unitPrice)) * quantity;
+        }
+
+        var scheduledDiscountsTotal = dto.Items.Sum(i => ScheduledDiscountFor(i.ProductId, i.Quantity));
+        var itemDiscounts = dto.Items.Sum(i => i.Discount) + scheduledDiscountsTotal;
         var total = subTotal - itemDiscounts - dto.Discount;
 
         if (total < 0)
@@ -109,7 +126,7 @@ public class SalesInvoiceService : ISalesInvoiceService
                     ProductId = i.ProductId,
                     Quantity = i.Quantity,
                     Price = products[i.ProductId].SellingPrice,
-                    Discount = i.Discount
+                    Discount = i.Discount + ScheduledDiscountFor(i.ProductId, i.Quantity)
                 }).ToList()
             };
 

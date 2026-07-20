@@ -14,4 +14,7 @@ public class Supplier : BaseAuditableEntity
 
     public ICollection<PurchaseInvoice> PurchaseInvoices { get; set; } = new List<PurchaseInvoice>();
     public ICollection<SupplierPayment> Payments { get; set; } = new List<SupplierPayment>();
+
+    /// <summary>Products whose reorder point (MinimumStock) alert should point back to this supplier.</summary>
+    public ICollection<Product> PreferredForProducts { get; set; } = new List<Product>();
 }

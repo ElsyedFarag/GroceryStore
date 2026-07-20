@@ -15,6 +15,9 @@ public static class DependencyInjection
         var connectionString = configuration.GetConnectionString("DefaultConnection")
             ?? throw new InvalidOperationException("Connection string 'DefaultConnection' not found.");
 
+        // Lets GroceryStoreDbContext see the current user/IP when it writes AuditLog rows.
+        services.AddHttpContextAccessor();
+
         services.AddDbContext<GroceryStoreDbContext>(options =>
             options.UseSqlite(connectionString, sqlite =>
                 sqlite.MigrationsAssembly(typeof(GroceryStoreDbContext).Assembly.FullName)));

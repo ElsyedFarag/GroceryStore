@@ -1,0 +1,117 @@
+@model PagedResult<AuditLogDto>
+@using System.Text.Json
+@{
+    ViewData["Title"] = "سجل التدقيق";
+    var entityNames = (IReadOnlyList<string>)ViewBag.EntityNames;
+    var filter = (AuditLogFilterDto)ViewBag.Filter;
+
+    var actionLabels = new Dictionary<AuditAction, string>
+    {
+        [AuditAction.Created] = "إضافة",
+        [AuditAction.Updated] = "تعديل",
+        [AuditAction.Deleted] = "حذف"
+    };
+    var actionBadges = new Dictionary<AuditAction, string>
+    {
+        [AuditAction.Created] = "bg-success",
+        [AuditAction.Updated] = "bg-primary",
+        [AuditAction.Deleted] = "bg-danger"
+    };
+}
+
+<div class="page-header">
+    <h3 class="mb-0"><i class="bi bi-shield-check"></i> سجل التدقيق</h3>
+</div>
+
+<div class="card mb-3">
+    <div class="card-body">
+        <form method="get" class="row g-2 align-items-end">
+            <div class="col-md-3">
+                <label class="form-label">النوع</label>
+                <select name="entityName" class="form-select">
+                    <option value="">الكل</option>
+                    @foreach (var name in entityNames)
+                    {
+                        <option value="@name" selected="@(name == filter.EntityName)">@name</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label">من تاريخ</label>
+                <input type="date" name="fromDate" class="form-control" value="@(filter.FromDate?.ToString("yyyy-MM-dd"))" />
+            </div>
+            <div class="col-md-3">
+                <label class="form-label">إلى تاريخ</label>
+                <input type="date" name="toDate" class="form-control" value="@(filter.ToDate?.ToString("yyyy-MM-dd"))" />
+            </div>
+            <div class="col-md-3">
+                <button type="submit" class="btn btn-primary"><i class="bi bi-funnel"></i> تصفية</button>
+                <a asp-action="Index" class="btn btn-outline-secondary">إعادة تعيين</a>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-body p-0">
+        <table class="table table-hover align-middle mb-0">
+            <thead>
+                <tr>
+                    <th>التاريخ والوقت</th>
+                    <th>المستخدم</th>
+                    <th>العنصر</th>
+                    <th>الإجراء</th>
+                    <th>التفاصيل</th>
+                    <th>IP</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var log in Model.Items)
+                {
+                    <tr>
+                        <td class="text-nowrap">@log.Timestamp.ToLocalTime().ToString("yyyy-MM-dd HH:mm")</td>
+                        <td>@(log.UserName ?? "-")</td>
+                        <td>@log.EntityName @(log.EntityDisplayName is not null ? $"— {log.EntityDisplayName}" : $"#{log.EntityId}")</td>
+                        <td><span class="badge @actionBadges[log.Action]">@actionLabels[log.Action]</span></td>
+                        <td class="small">
+                            @if (!string.IsNullOrEmpty(log.Changes))
+                            {
+                                var changes = JsonSerializer.Deserialize<List<JsonElement>>(log.Changes) ?? new();
+                                <ul class="mb-0 ps-3">
+                                    @foreach (var c in changes)
+                                    {
+                                        <li>
+                                            <strong>@c.GetProperty("Property").GetString()</strong>:
+                                            @c.GetProperty("OldValue")  &rarr; @c.GetProperty("NewValue")
+                                        </li>
+                                    }
+                                </ul>
+                            }
+                        </td>
+                        <td class="text-muted">@(log.IpAddress ?? "-")</td>
+                    </tr>
+                }
+                @if (!Model.Items.Any())
+                {
+                    <tr><td colspan="6" class="text-center text-muted py-4">لا توجد سجلات مطابقة.</td></tr>
+                }
+            </tbody>
+        </table>
+    </div>
+    @if (Model.TotalPages > 1)
+    {
+        <div class="card-footer d-flex justify-content-between align-items-center small text-muted">
+            <span>صفحة @Model.PageNumber من @Model.TotalPages (@Model.TotalCount سجل)</span>
+            <div>
+                @if (Model.HasPreviousPage)
+                {
+                    <a class="btn btn-sm btn-outline-secondary" asp-action="Index" asp-route-page="@(Model.PageNumber - 1)" asp-route-entityName="@filter.EntityName" asp-route-fromDate="@filter.FromDate?.ToString("yyyy-MM-dd")" asp-route-toDate="@filter.ToDate?.ToString("yyyy-MM-dd")">السابق</a>
+                }
+                @if (Model.HasNextPage)
+                {
+                    <a class="btn btn-sm btn-outline-secondary" asp-action="Index" asp-route-page="@(Model.PageNumber + 1)" asp-route-entityName="@filter.EntityName" asp-route-fromDate="@filter.FromDate?.ToString("yyyy-MM-dd")" asp-route-toDate="@filter.ToDate?.ToString("yyyy-MM-dd")">التالي</a>
+                }
+            </div>
+        </div>
+    }
+</div>

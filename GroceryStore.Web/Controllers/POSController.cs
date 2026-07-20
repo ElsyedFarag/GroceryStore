@@ -65,18 +65,8 @@ public class POSController : Controller
     [HttpGet]
     public async Task<IActionResult> SearchProducts(string? term, CancellationToken ct)
     {
-        // Try barcode first if term looks like a barcode (numbers only, 8-14 digits)
-        if (!string.IsNullOrWhiteSpace(term) && System.Text.RegularExpressions.Regex.IsMatch(term.Trim(), @"^\d{8,14}$"))
-        {
-            var byBarcode = await _productService.GetByBarcodeAsync(term.Trim(), ct);
-            if (byBarcode is not null)
-                return Json(new[] { byBarcode });
-        }
-
-        // Fall back to text search
-        var result = await _productService.SearchAsync(new PagedRequest { PageSize = 40, SearchTerm = term }, ct: ct);
-        var lookup = result.Items.Select(p => new ProductLookupDto(p.Id, p.ImagePath, p.Name, p.Barcode, p.SellingPrice, p.CurrentStock, p.UnitName));
-        return Json(lookup);
+        var results = await _productService.SearchLookupAsync(term, 40, ct);
+        return Json(results);
     }
 
     [HttpGet]

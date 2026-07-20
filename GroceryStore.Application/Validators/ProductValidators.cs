@@ -20,6 +20,13 @@ public class CreateProductDtoValidator : AbstractValidator<CreateProductDto>
         RuleFor(x => x.SellingPrice)
             .GreaterThanOrEqualTo(x => x.PurchasePrice)
             .WithMessage("Selling price cannot be less than purchase price.");
+
+        // Weight-sold products store a short internal item code (not a full manufacturer barcode);
+        // the register bakes the actual weight into a full EAN-13 at sale time (see WeightBarcodeHelper).
+        RuleFor(x => x.Barcode)
+            .Matches(@"^\d{5}$")
+            .When(x => x.IsSoldByWeight)
+            .WithMessage("Weight-sold products need a 5-digit item code as their barcode.");
     }
 }
 
@@ -40,5 +47,10 @@ public class UpdateProductDtoValidator : AbstractValidator<UpdateProductDto>
         RuleFor(x => x.SellingPrice)
             .GreaterThanOrEqualTo(x => x.PurchasePrice)
             .WithMessage("Selling price cannot be less than purchase price.");
+
+        RuleFor(x => x.Barcode)
+            .Matches(@"^\d{5}$")
+            .When(x => x.IsSoldByWeight)
+            .WithMessage("Weight-sold products need a 5-digit item code as their barcode.");
     }
 }

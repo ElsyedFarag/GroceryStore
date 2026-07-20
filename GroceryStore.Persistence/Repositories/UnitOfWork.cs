@@ -31,6 +31,8 @@ public class UnitOfWork : IUnitOfWork
     private IGenericRepository<Shift>? _shifts;
     private IGenericRepository<LoyaltyAccount>? _loyaltyAccounts;
     private IGenericRepository<LoyaltyTransaction>? _loyaltyTransactions;
+    private IGenericRepository<ProductDiscount>? _productDiscounts;
+    private IGenericRepository<AuditLog>? _auditLogs;
 
     public UnitOfWork(GroceryStoreDbContext context)
     {
@@ -58,6 +60,8 @@ public class UnitOfWork : IUnitOfWork
     public IGenericRepository<Shift> Shifts => _shifts ??= new GenericRepository<Shift>(_context);
     public IGenericRepository<LoyaltyAccount> LoyaltyAccounts => _loyaltyAccounts ??= new GenericRepository<LoyaltyAccount>(_context);
     public IGenericRepository<LoyaltyTransaction> LoyaltyTransactions => _loyaltyTransactions ??= new GenericRepository<LoyaltyTransaction>(_context);
+    public IGenericRepository<ProductDiscount> ProductDiscounts => _productDiscounts ??= new GenericRepository<ProductDiscount>(_context);
+    public IGenericRepository<AuditLog> AuditLogs => _auditLogs ??= new GenericRepository<AuditLog>(_context);
 
     public Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
         => _context.SaveChangesAsync(cancellationToken);

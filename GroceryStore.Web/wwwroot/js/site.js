@@ -158,3 +158,36 @@ document.addEventListener('DOMContentLoaded', function () {
     // Close the off-canvas sidebar automatically after navigating on mobile.
     sidebar?.querySelectorAll('a.nav-link').forEach(link => link.addEventListener('click', closeSidebar));
 });
+
+// Desktop sidebar collapse (icon-only mode). State is remembered across visits.
+document.addEventListener('DOMContentLoaded', function () {
+    const appShell = document.getElementById('app-shell');
+    const sidebar = document.getElementById('sidebar');
+    const collapseBtn = document.getElementById('sidebar-collapse-toggle');
+    const collapseIcon = document.getElementById('sidebar-collapse-icon');
+    const STORAGE_KEY = 'gs.sidebarCollapsed';
+
+    function setCollapsed(collapsed) {
+        appShell?.classList.toggle('sidebar-collapsed', collapsed);
+        sidebar?.classList.toggle('collapsed', collapsed);
+        if (collapseIcon) {
+            collapseIcon.classList.toggle('bi-chevron-double-right', !collapsed);
+            collapseIcon.classList.toggle('bi-chevron-double-left', collapsed);
+        }
+        collapseBtn?.setAttribute('title', collapsed ? 'فتح القائمة' : 'طي القائمة');
+    }
+
+    setCollapsed(localStorage.getItem(STORAGE_KEY) === '1');
+
+    collapseBtn?.addEventListener('click', function () {
+        const collapsed = !sidebar?.classList.contains('collapsed');
+        setCollapsed(collapsed);
+        localStorage.setItem(STORAGE_KEY, collapsed ? '1' : '0');
+    });
+
+    // Native tooltips for each link's label, most useful once the sidebar is collapsed to icons.
+    sidebar?.querySelectorAll('.nav-link').forEach(function (link) {
+        const label = link.querySelector('span')?.textContent.trim();
+        if (label) link.setAttribute('title', label);
+    });
+});

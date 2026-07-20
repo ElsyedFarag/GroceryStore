@@ -1,6 +1,10 @@
+using System.Security.Claims;
+using System.Text.Json;
 using GroceryStore.Domain.Common;
 using GroceryStore.Domain.Entities;
+using GroceryStore.Domain.Enums;
 using GroceryStore.Persistence.Identity;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 
@@ -8,8 +12,14 @@ namespace GroceryStore.Persistence;
 
 public class GroceryStoreDbContext : IdentityDbContext<ApplicationUser>
 {
-    public GroceryStoreDbContext(DbContextOptions<GroceryStoreDbContext> options) : base(options)
+    // Optional: null outside a web request (e.g. design-time migrations, background jobs), in
+    // which case audit entries are still written but with UserId/UserName/IpAddress left blank.
+    private readonly IHttpContextAccessor? _httpContextAccessor;
+
+    public GroceryStoreDbContext(DbContextOptions<GroceryStoreDbContext> options, IHttpContextAccessor? httpContextAccessor = null)
+        : base(options)
     {
+        _httpContextAccessor = httpContextAccessor;
     }
 
     public DbSet<Category> Categories => Set<Category>();
@@ -45,6 +55,9 @@ public class GroceryStoreDbContext : IdentityDbContext<ApplicationUser>
     public DbSet<LoyaltyAccount> LoyaltyAccounts => Set<LoyaltyAccount>();
     public DbSet<LoyaltyTransaction> LoyaltyTransactions => Set<LoyaltyTransaction>();
 
+    public DbSet<ProductDiscount> ProductDiscounts => Set<ProductDiscount>();
+    public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
+
     protected override void OnModelCreating(ModelBuilder builder)
     {
         // Must run first: sets up AspNetUsers/Roles/Claims tables.
@@ -56,14 +69,109 @@ public class GroceryStoreDbContext : IdentityDbContext<ApplicationUser>
 
     public override int SaveChanges()
     {
+        var pendingLogs = BuildAuditLogs();
         ApplyAuditInfo();
+        if (pendingLogs.Count > 0) AuditLogs.AddRange(pendingLogs);
         return base.SaveChanges();
     }
 
     public override async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
     {
+        var pendingLogs = BuildAuditLogs();
         ApplyAuditInfo();
+        if (pendingLogs.Count > 0) AuditLogs.AddRange(pendingLogs);
         return await base.SaveChangesAsync(cancellationToken);
+    }
+
+    // Housekeeping columns that every BaseAuditableEntity has; changes to these alone aren't
+    // meaningful business changes and shouldn't be logged (they'd fire on every single edit).
+    private static readonly HashSet<string> AuditIgnoredProperties = new(StringComparer.Ordinal)
+    {
+        nameof(BaseAuditableEntity.CreatedAt), nameof(BaseAuditableEntity.CreatedBy),
+        nameof(BaseAuditableEntity.UpdatedAt), nameof(BaseAuditableEntity.UpdatedBy),
+        nameof(BaseAuditableEntity.IsDeleted)
+    };
+
+    /// <summary>
+    /// Snapshots pending changes into AuditLog rows. Must run BEFORE ApplyAuditInfo, which
+    /// rewrites Deleted entries into Modified+IsDeleted=true (that would otherwise make every
+    /// delete look like a plain update by the time we get here).
+    /// </summary>
+    private List<AuditLog> BuildAuditLogs()
+    {
+        var httpContext = _httpContextAccessor?.HttpContext;
+        var userId = httpContext?.User?.FindFirstValue(ClaimTypes.NameIdentifier);
+        var userName = httpContext?.User?.Identity?.IsAuthenticated == true
+            ? (httpContext.User.FindFirstValue(ClaimTypes.Name) ?? httpContext.User.Identity?.Name)
+            : null;
+        var ipAddress = httpContext?.Connection?.RemoteIpAddress?.ToString();
+
+        var logs = new List<AuditLog>();
+
+        foreach (var entry in ChangeTracker.Entries<BaseAuditableEntity>())
+        {
+            AuditAction action;
+            List<object>? changes = null;
+
+            switch (entry.State)
+            {
+                case Microsoft.EntityFrameworkCore.EntityState.Added:
+                    action = AuditAction.Created;
+                    break;
+
+                case Microsoft.EntityFrameworkCore.EntityState.Deleted:
+                    action = AuditAction.Deleted;
+                    break;
+
+                case Microsoft.EntityFrameworkCore.EntityState.Modified:
+                    action = AuditAction.Updated;
+                    changes = new List<object>();
+                    foreach (var property in entry.Properties)
+                    {
+                        if (!property.IsModified) continue;
+                        if (AuditIgnoredProperties.Contains(property.Metadata.Name)) continue;
+
+                        var oldValue = property.OriginalValue;
+                        var newValue = property.CurrentValue;
+                        if (Equals(oldValue, newValue)) continue;
+
+                        changes.Add(new { Property = property.Metadata.Name, OldValue = oldValue, NewValue = newValue });
+                    }
+                    if (changes.Count == 0) continue; // nothing meaningful changed (e.g. only UpdatedAt touched)
+                    break;
+
+                default:
+                    continue;
+            }
+
+            logs.Add(new AuditLog
+            {
+                Timestamp = DateTime.UtcNow,
+                EntityName = entry.Entity.GetType().Name,
+                EntityId = entry.Entity.Id,
+                EntityDisplayName = GetDisplayName(entry.Entity),
+                Action = action,
+                Changes = changes is null ? null : JsonSerializer.Serialize(changes),
+                UserId = userId,
+                UserName = userName,
+                IpAddress = ipAddress
+            });
+        }
+
+        return logs;
+    }
+
+    /// <summary>Best-effort human-readable label for an entity, tried in order of likelihood across entity types.</summary>
+    private static string? GetDisplayName(object entity)
+    {
+        var type = entity.GetType();
+        foreach (var propName in new[] { "Name", "InvoiceNumber", "ReturnNumber", "FullName", "Title" })
+        {
+            var prop = type.GetProperty(propName);
+            if (prop?.GetValue(entity) is string { Length: > 0 } value)
+                return value;
+        }
+        return null;
     }
 
     /// <summary>

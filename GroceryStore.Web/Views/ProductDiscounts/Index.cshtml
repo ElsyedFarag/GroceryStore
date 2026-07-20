@@ -1,0 +1,90 @@
+@model IReadOnlyList<ProductDiscountDto>
+@{
+    ViewData["Title"] = "العروض والخصومات";
+    int? productId = ViewBag.ProductId;
+    string? productName = ViewBag.ProductName;
+}
+
+<div class="page-header">
+    <h3 class="mb-0">
+        <i class="bi bi-percent"></i> العروض والخصومات المجدولة
+        @if (productName is not null)
+        {
+            <small class="text-muted">— @productName</small>
+        }
+    </h3>
+    <div>
+        @if (productId.HasValue)
+        {
+            <a asp-controller="Products" asp-action="Edit" asp-route-id="@productId" class="btn btn-outline-secondary"><i class="bi bi-arrow-right"></i> رجوع للمنتج</a>
+        }
+        <a asp-action="Create" asp-route-productId="@productId" class="btn btn-primary"><i class="bi bi-plus-lg"></i> إضافة عرض</a>
+    </div>
+</div>
+
+@if (TempData["Success"] is string success)
+{
+    <div class="alert alert-success">@success</div>
+}
+@if (TempData["Error"] is string error)
+{
+    <div class="alert alert-danger">@error</div>
+}
+
+<div class="card">
+    <div class="card-body p-0">
+        <table class="table table-hover align-middle mb-0">
+            <thead>
+                <tr>
+                    <th>المنتج</th>
+                    <th>نوع الخصم</th>
+                    <th>القيمة</th>
+                    <th>السعر الأصلي</th>
+                    <th>السعر بعد الخصم</th>
+                    <th>من</th>
+                    <th>إلى</th>
+                    <th>الحالة</th>
+                    <th class="text-end">إجراءات</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var d in Model)
+                {
+                    <tr>
+                        <td>@d.ProductName</td>
+                        <td>@(d.Type == GroceryStore.Domain.Enums.DiscountType.Percentage ? "نسبة %" : "مبلغ ثابت")</td>
+                        <td>@(d.Type == GroceryStore.Domain.Enums.DiscountType.Percentage ? $"{d.Value}%" : d.Value.ToString("C"))</td>
+                        <td>@d.OriginalPrice.ToString("C")</td>
+                        <td>@d.DiscountedPrice.ToString("C")</td>
+                        <td>@d.StartDate.ToString("yyyy-MM-dd")</td>
+                        <td>@d.EndDate.ToString("yyyy-MM-dd")</td>
+                        <td>
+                            @if (!d.IsActive)
+                            {
+                                <span class="badge bg-secondary">معطل</span>
+                            }
+                            else if (d.IsCurrentlyRunning)
+                            {
+                                <span class="badge bg-success">فعال الآن</span>
+                            }
+                            else
+                            {
+                                <span class="badge bg-warning text-dark">مجدول</span>
+                            }
+                        </td>
+                        <td class="text-end">
+                            <a asp-action="Edit" asp-route-id="@d.Id" class="btn btn-sm btn-outline-primary"><i class="bi bi-pencil"></i></a>
+                            <form asp-action="Delete" asp-route-id="@d.Id" asp-route-productId="@productId" method="post" class="d-inline" onsubmit="return confirmDelete(event)">
+                                <button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i></button>
+                            </form>
+                        </td>
+                    </tr>
+                }
+                @if (!Model.Any())
+                {
+                    <tr><td colspan="9" class="text-center text-muted py-4">لا توجد عروض مسجلة.</td></tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

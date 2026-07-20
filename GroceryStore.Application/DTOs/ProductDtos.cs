@@ -18,7 +18,10 @@ public record ProductDto(
     bool IsActive,
     bool IsLowStock,
     bool IsExpired,
-    bool IsNearExpiry);
+    bool IsNearExpiry,
+    bool IsSoldByWeight,
+    int? PreferredSupplierId,
+    string? PreferredSupplierName);
 
 public class CreateProductDto
 {
@@ -32,6 +35,8 @@ public class CreateProductDto
     public decimal MinimumStock { get; set; }
     public DateTime? ExpiryDate { get; set; }
     public string? ImagePath { get; set; }
+    public bool IsSoldByWeight { get; set; }
+    public int? PreferredSupplierId { get; set; }
 }
 
 public class UpdateProductDto
@@ -48,7 +53,22 @@ public class UpdateProductDto
     public DateTime? ExpiryDate { get; set; }
     public string? ImagePath { get; set; }
     public bool IsActive { get; set; }
+    public bool IsSoldByWeight { get; set; }
+    public int? PreferredSupplierId { get; set; }
 }
 
 /// <summary>Lightweight shape used by the POS barcode/product search endpoint.</summary>
-public record ProductLookupDto(int Id,string? ImagePath, string Name, string Barcode, decimal SellingPrice, decimal CurrentStock, string UnitName);
+public record ProductLookupDto(
+    int Id,
+    string? ImagePath,
+    string Name,
+    string Barcode,
+    decimal SellingPrice,
+    decimal CurrentStock,
+    string UnitName,
+    bool IsSoldByWeight = false,
+    /// <summary>For weight-embedded barcode scans: the weight (kg) decoded from the barcode, to pre-fill the cart line quantity.</summary>
+    decimal? PresetQuantity = null,
+    /// <summary>SellingPrice after any currently-running scheduled discount is applied. Null when no discount is active.</summary>
+    decimal? EffectiveUnitPrice = null,
+    bool HasActiveDiscount = false);

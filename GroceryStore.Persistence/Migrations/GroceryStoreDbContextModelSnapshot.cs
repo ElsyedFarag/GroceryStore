@@ -17,6 +17,58 @@ namespace GroceryStore.Persistence.Migrations
 #pragma warning disable 612, 618
             modelBuilder.HasAnnotation("ProductVersion", "10.0.10");
 
+            modelBuilder.Entity("GroceryStore.Domain.Entities.AuditLog", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Changes")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("EntityDisplayName")
+                        .HasMaxLength(300)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("EntityId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("EntityName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("IpAddress")
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("Timestamp")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("UserId")
+                        .HasMaxLength(450)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("UserName")
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Timestamp");
+
+                    b.HasIndex("UserId");
+
+                    b.HasIndex("EntityName", "EntityId");
+
+                    b.ToTable("AuditLogs", (string)null);
+                });
+
             modelBuilder.Entity("GroceryStore.Domain.Entities.CashBox", b =>
                 {
                     b.Property<int>("Id")
@@ -557,6 +609,9 @@ namespace GroceryStore.Persistence.Migrations
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("INTEGER");
 
+                    b.Property<bool>("IsSoldByWeight")
+                        .HasColumnType("INTEGER");
+
                     b.Property<decimal>("MinimumStock")
                         .HasColumnType("decimal(18,3)");
 
@@ -564,6 +619,9 @@ namespace GroceryStore.Persistence.Migrations
                         .IsRequired()
                         .HasMaxLength(200)
                         .HasColumnType("TEXT");
+
+                    b.Property<int?>("PreferredSupplierId")
+                        .HasColumnType("INTEGER");
 
                     b.Property<decimal>("PurchasePrice")
                         .HasColumnType("decimal(18,2)");
@@ -592,9 +650,63 @@ namespace GroceryStore.Persistence.Migrations
 
                     b.HasIndex("Name");
 
+                    b.HasIndex("PreferredSupplierId");
+
                     b.HasIndex("UnitId");
 
                     b.ToTable("Products", (string)null);
+                });
+
+            modelBuilder.Entity("GroceryStore.Domain.Entities.ProductDiscount", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("CreatedBy")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("EndDate")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("ProductId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("StartDate")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasColumnType("TEXT");
+
+                    b.Property<decimal>("Value")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProductId", "StartDate", "EndDate");
+
+                    b.ToTable("ProductDiscounts", (string)null);
                 });
 
             modelBuilder.Entity("GroceryStore.Domain.Entities.PurchaseInvoice", b =>
@@ -1437,6 +1549,11 @@ namespace GroceryStore.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("GroceryStore.Domain.Entities.Supplier", "PreferredSupplier")
+                        .WithMany("PreferredForProducts")
+                        .HasForeignKey("PreferredSupplierId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("GroceryStore.Domain.Entities.UnitOfMeasure", "Unit")
                         .WithMany("Products")
                         .HasForeignKey("UnitId")
@@ -1445,7 +1562,20 @@ namespace GroceryStore.Persistence.Migrations
 
                     b.Navigation("Category");
 
+                    b.Navigation("PreferredSupplier");
+
                     b.Navigation("Unit");
+                });
+
+            modelBuilder.Entity("GroceryStore.Domain.Entities.ProductDiscount", b =>
+                {
+                    b.HasOne("GroceryStore.Domain.Entities.Product", "Product")
+                        .WithMany("Discounts")
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Product");
                 });
 
             modelBuilder.Entity("GroceryStore.Domain.Entities.PurchaseInvoice", b =>
@@ -1685,6 +1815,8 @@ namespace GroceryStore.Persistence.Migrations
 
             modelBuilder.Entity("GroceryStore.Domain.Entities.Product", b =>
                 {
+                    b.Navigation("Discounts");
+
                     b.Navigation("InventoryTransactions");
 
                     b.Navigation("PurchaseInvoiceItems");
@@ -1726,6 +1858,8 @@ namespace GroceryStore.Persistence.Migrations
             modelBuilder.Entity("GroceryStore.Domain.Entities.Supplier", b =>
                 {
                     b.Navigation("Payments");
+
+                    b.Navigation("PreferredForProducts");
 
                     b.Navigation("PurchaseInvoices");
                 });

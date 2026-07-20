@@ -29,4 +29,10 @@ public interface IProductService
     Task<ProductDto?> GetByIdAsync(int id, CancellationToken ct = default);
     Task<ProductLookupDto?> GetByBarcodeAsync(string barcode, CancellationToken ct = default);
     Task<PagedResult<ProductDto>> SearchAsync(PagedRequest request, int? categoryId = null, bool nearExpiryOnly = false, CancellationToken ct = default);
+
+    /// <summary>POS-facing search: tries an exact/weight-embedded barcode match first, then falls back to a name/barcode text search. Includes live discount pricing.</summary>
+    Task<IReadOnlyList<ProductLookupDto>> SearchLookupAsync(string? term, int take, CancellationToken ct = default);
+
+    /// <summary>Generates a unique, unused barcode for a product that doesn't have one from the manufacturer. Pass isSoldByWeight=true for a short 5-digit item code instead of a full EAN-13.</summary>
+    Task<string> GenerateBarcodeAsync(bool isSoldByWeight, CancellationToken ct = default);
 }

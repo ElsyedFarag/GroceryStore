@@ -1,0 +1,40 @@
+<script>
+    // Sell-by-weight support: when checked, the barcode field becomes a short 5-digit item
+    // code (the scale/POS bakes the actual weight into a full EAN-13 at sale time), and
+    // "Generate" asks the server for a value guaranteed unique among products.
+    (function () {
+        const weightCheckbox = document.getElementById('IsSoldByWeight');
+        const barcodeInput = document.getElementById('Barcode');
+        const generateBtn = document.getElementById('generate-barcode-btn');
+        const barcodeHint = document.getElementById('barcode-hint');
+
+        function refreshHint() {
+            if (!barcodeHint) return;
+            barcodeHint.textContent = weightCheckbox?.checked
+                ? 'منتج يُباع بالوزن: أدخل كود صنف من 5 أرقام (سيتم دمج الوزن في الباركود عند البيع).'
+                : 'الباركود الكامل للمنتج (من المصنع، أو اضغط "توليد" لإنشاء واحد).';
+        }
+
+        weightCheckbox?.addEventListener('change', refreshHint);
+        refreshHint();
+
+        generateBtn?.addEventListener('click', async function () {
+            generateBtn.disabled = true;
+            try {
+                const isWeight = weightCheckbox?.checked ? 'true' : 'false';
+                const res = await fetch(`/Products/GenerateBarcode?isSoldByWeight=${isWeight}`);
+                if (!res.ok) throw new Error('failed');
+                const data = await res.json();
+                if (barcodeInput) barcodeInput.value = data.barcode;
+            } catch {
+                if (window.Swal) {
+                    Swal.fire({ icon: 'error', title: 'تعذر توليد الباركود', text: 'حاول مرة أخرى.' });
+                } else {
+                    alert('تعذر توليد الباركود. حاول مرة أخرى.');
+                }
+            } finally {
+                generateBtn.disabled = false;
+            }
+        });
+    })();
+</script>
