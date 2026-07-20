@@ -20,7 +20,7 @@ public class CreatePurchaseInvoiceDtoValidator : AbstractValidator<CreatePurchas
         RuleFor(x => x.InvoiceNumber).NotEmpty().MaximumLength(50);
         RuleFor(x => x.SupplierId).GreaterThan(0);
         RuleFor(x => x.PaidAmount).GreaterThanOrEqualTo(0);
-        RuleFor(x => x.Items).NotEmpty().WithMessage("A purchase invoice must have at least one item.");
+        RuleFor(x => x.Items).NotEmpty().WithMessage("يجب أن تحتوي فاتورة الشراء على صنف واحد على الأقل.");
         RuleForEach(x => x.Items).SetValidator(new PurchaseInvoiceItemInputDtoValidator());
     }
 }
@@ -31,7 +31,7 @@ public class CreatePurchaseReturnDtoValidator : AbstractValidator<CreatePurchase
     {
         RuleFor(x => x.ReturnNumber).NotEmpty().MaximumLength(50);
         RuleFor(x => x.PurchaseInvoiceId).GreaterThan(0);
-        RuleFor(x => x.Items).NotEmpty().WithMessage("A return must have at least one item.");
+        RuleFor(x => x.Items).NotEmpty().WithMessage("يجب أن يحتوي المرتجع على صنف واحد على الأقل.");
         RuleForEach(x => x.Items).SetValidator(new PurchaseInvoiceItemInputDtoValidator());
     }
 }

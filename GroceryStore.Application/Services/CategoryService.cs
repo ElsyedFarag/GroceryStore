@@ -23,7 +23,7 @@ public class CategoryService : ICategoryService
     {
         var nameExists = await _uow.Categories.ExistsAsync(c => c.Name == dto.Name, ct);
         if (nameExists)
-            return Result<CategoryDto>.Failure("A category with this name already exists.");
+            return Result<CategoryDto>.Failure("يوجد صنف بنفس هذا الاسم بالفعل.");
 
         var category = new Category { Name = dto.Name, Description = dto.Description };
         await _uow.Categories.AddAsync(category, ct);
@@ -36,11 +36,11 @@ public class CategoryService : ICategoryService
     {
         var category = await _uow.Categories.GetByIdAsync(dto.Id, ct);
         if (category is null)
-            return Result<CategoryDto>.Failure("Category not found.");
+            return Result<CategoryDto>.Failure("الصنف غير موجود.");
 
         var nameTaken = await _uow.Categories.ExistsAsync(c => c.Name == dto.Name && c.Id != dto.Id, ct);
         if (nameTaken)
-            return Result<CategoryDto>.Failure("A category with this name already exists.");
+            return Result<CategoryDto>.Failure("يوجد صنف بنفس هذا الاسم بالفعل.");
 
         category.Name = dto.Name;
         category.Description = dto.Description;
@@ -54,11 +54,11 @@ public class CategoryService : ICategoryService
     {
         var category = await _uow.Categories.GetByIdAsync(id, ct);
         if (category is null)
-            return Result.Failure("Category not found.");
+            return Result.Failure("الصنف غير موجود.");
 
         var hasProducts = await _uow.Products.ExistsAsync(p => p.CategoryId == id, ct);
         if (hasProducts)
-            return Result.Failure("This category cannot be deleted because it has products assigned to it.");
+            return Result.Failure("لا يمكن حذف هذا الصنف لأنه مرتبط بمنتجات.");
 
         _uow.Categories.Remove(category); // soft-deleted by the DbContext's SaveChanges override
         await _uow.SaveChangesAsync(ct);

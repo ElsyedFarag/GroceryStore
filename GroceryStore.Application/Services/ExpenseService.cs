@@ -23,14 +23,14 @@ public class ExpenseService : IExpenseService
     public async Task<Result<ExpenseDto>> CreateAsync(CreateExpenseDto dto, CancellationToken ct = default)
     {
         if (dto.Amount <= 0)
-            return Result<ExpenseDto>.Failure("Expense amount must be greater than zero.");
+            return Result<ExpenseDto>.Failure("يجب أن تكون قيمة المصروف أكبر من صفر.");
 
         var cashBox = await _uow.CashBoxes.Query().FirstOrDefaultAsync(ct);
         if (cashBox is null)
-            return Result<ExpenseDto>.Failure("No cash box is open. Open the cash box before recording expenses.");
+            return Result<ExpenseDto>.Failure("لا يوجد درج مفتوح. افتح الدرج قبل تسجيل المصروفات.");
 
         if (dto.Amount > cashBox.CurrentBalance)
-            return Result<ExpenseDto>.Failure("Insufficient cash on hand for this expense.");
+            return Result<ExpenseDto>.Failure("النقدية المتاحة في الدرج غير كافية لهذا المصروف.");
 
         var expense = new Expense
         {
@@ -65,7 +65,7 @@ public class ExpenseService : IExpenseService
     {
         var expense = await _uow.Expenses.GetByIdAsync(id, ct);
         if (expense is null)
-            return Result.Failure("Expense not found.");
+            return Result.Failure("المصروف غير موجود.");
 
         // Note: intentionally does NOT reverse the cash transaction automatically;
         // deleting a historical financial record silently would break the audit trail.

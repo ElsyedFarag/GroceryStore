@@ -41,7 +41,7 @@ public class SupplierService : ISupplierService
     {
         var supplier = await _uow.Suppliers.GetByIdAsync(dto.Id, ct);
         if (supplier is null)
-            return Result<SupplierDto>.Failure("Supplier not found.");
+            return Result<SupplierDto>.Failure("المورد غير موجود.");
 
         supplier.Name = dto.Name;
         supplier.Phone = dto.Phone;
@@ -58,11 +58,11 @@ public class SupplierService : ISupplierService
     {
         var supplier = await _uow.Suppliers.GetByIdAsync(id, ct);
         if (supplier is null)
-            return Result.Failure("Supplier not found.");
+            return Result.Failure("المورد غير موجود.");
 
         var hasInvoices = await _uow.PurchaseInvoices.ExistsAsync(p => p.SupplierId == id, ct);
         if (hasInvoices)
-            return Result.Failure("This supplier cannot be deleted because it has purchase invoices.");
+            return Result.Failure("لا يمكن حذف هذا المورد لأن لديه فواتير شراء.");
 
         _uow.Suppliers.Remove(supplier);
         await _uow.SaveChangesAsync(ct);
@@ -130,18 +130,18 @@ public class SupplierService : ISupplierService
     public async Task<Result> RecordPaymentAsync(RecordSupplierPaymentDto dto, CancellationToken ct = default)
     {
         if (dto.Amount <= 0)
-            return Result.Failure("Payment amount must be greater than zero.");
+            return Result.Failure("يجب أن تكون قيمة الدفعة أكبر من صفر.");
 
         var supplier = await _uow.Suppliers.GetByIdAsync(dto.SupplierId, ct);
         if (supplier is null)
-            return Result.Failure("Supplier not found.");
+            return Result.Failure("المورد غير موجود.");
 
         if (dto.Amount > supplier.CurrentBalance)
-            return Result.Failure($"Payment amount ({dto.Amount:C}) exceeds the outstanding balance ({supplier.CurrentBalance:C}).");
+            return Result.Failure($"قيمة الدفعة ({dto.Amount:C}) تتجاوز الرصيد المستحق ({supplier.CurrentBalance:C}).");
 
         var cashBox = await _uow.CashBoxes.Query().FirstOrDefaultAsync(ct);
         if (cashBox is null)
-            return Result.Failure("No cash box is open. Open the cash box before recording payments.");
+            return Result.Failure("لا يوجد درج مفتوح. افتح الدرج قبل تسجيل الدفعات.");
 
         await _uow.BeginTransactionAsync(ct);
         try

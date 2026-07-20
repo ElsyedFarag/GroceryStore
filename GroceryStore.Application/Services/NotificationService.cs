@@ -93,13 +93,13 @@ public class NotificationService : INotificationService
         foreach (var product in lowStockProducts.Where(p => !AlreadyFlagged(NotificationType.LowStock, p.Id)))
         {
             var reorderHint = product.PreferredSupplier is not null
-                ? $" Reorder from {product.PreferredSupplier.Name}."
+                ? $" أعد الطلب من المورد: {product.PreferredSupplier.Name}."
                 : string.Empty;
 
             newNotifications.Add(new Notification
             {
                 Type = NotificationType.LowStock,
-                Message = $"'{product.Name}' is low on stock ({product.CurrentStock} remaining, minimum {product.MinimumStock}).{reorderHint}",
+                Message = $"'{product.Name}' على وشك النفاد ({product.CurrentStock} متبقي، الحد الأدنى {product.MinimumStock}).{reorderHint}",
                 ReferenceType = nameof(Product),
                 ReferenceId = product.Id
             });
@@ -116,7 +116,7 @@ public class NotificationService : INotificationService
             newNotifications.Add(new Notification
             {
                 Type = NotificationType.CustomerDebt,
-                Message = $"Customer '{customer.Name}' owes {customer.CurrentBalance:C}.",
+                Message = $"العميل '{customer.Name}' عليه رصيد مستحق {customer.CurrentBalance:C}.",
                 ReferenceType = nameof(Customer),
                 ReferenceId = customer.Id
             });
@@ -132,7 +132,7 @@ public class NotificationService : INotificationService
             newNotifications.Add(new Notification
             {
                 Type = NotificationType.SupplierBalance,
-                Message = $"You owe supplier '{supplier.Name}' {supplier.CurrentBalance:C}.",
+                Message = $"عليك رصيد مستحق للمورد '{supplier.Name}' بقيمة {supplier.CurrentBalance:C}.",
                 ReferenceType = nameof(Supplier),
                 ReferenceId = supplier.Id
             });

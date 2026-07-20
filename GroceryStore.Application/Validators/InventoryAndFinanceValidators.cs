@@ -8,7 +8,7 @@ public class StockAdjustmentDtoValidator : AbstractValidator<StockAdjustmentDto>
     public StockAdjustmentDtoValidator()
     {
         RuleFor(x => x.ProductId).GreaterThan(0);
-        RuleFor(x => x.QuantityChange).NotEqual(0).WithMessage("Quantity change cannot be zero.");
+        RuleFor(x => x.QuantityChange).NotEqual(0).WithMessage("التغيير في الكمية لا يمكن أن يكون صفراً.");
         RuleFor(x => x.Reason).NotEmpty().MaximumLength(500);
     }
 }

@@ -73,7 +73,7 @@ public class POSController : Controller
     public async Task<IActionResult> GetProductByBarcode(string barcode, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(barcode))
-            return BadRequest("Barcode required");
+            return BadRequest("الباركود مطلوب");
 
         var product = await _productService.GetByBarcodeAsync(barcode.Trim(), ct);
         if (product is null)

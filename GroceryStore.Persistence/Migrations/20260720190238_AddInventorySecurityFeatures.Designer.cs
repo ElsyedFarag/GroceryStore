@@ -11,7 +11,7 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 namespace GroceryStore.Persistence.Migrations
 {
     [DbContext(typeof(GroceryStoreDbContext))]
-    [Migration("20260720132539_AddInventorySecurityFeatures")]
+    [Migration("20260720190238_AddInventorySecurityFeatures")]
     partial class AddInventorySecurityFeatures
     {
         /// <inheritdoc />

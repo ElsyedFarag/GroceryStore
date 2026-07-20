@@ -22,28 +22,28 @@ public class ProductService : IProductService
     public async Task<Result<ProductDto>> CreateAsync(CreateProductDto dto, CancellationToken ct = default)
     {
         if (dto.SellingPrice < dto.PurchasePrice)
-            return Result<ProductDto>.Failure("Selling price cannot be less than purchase price.");
+            return Result<ProductDto>.Failure("سعر البيع لا يمكن أن يقل عن سعر الشراء.");
 
         if (dto.IsSoldByWeight && (dto.Barcode.Length != WeightBarcodeHelper.ItemCodeLength || !dto.Barcode.All(char.IsDigit)))
-            return Result<ProductDto>.Failure($"Weight-sold products need a {WeightBarcodeHelper.ItemCodeLength}-digit item code as their barcode (use 'Generate').");
+            return Result<ProductDto>.Failure($"المنتجات التي تُباع بالوزن تحتاج كود صنف مكوّن من {WeightBarcodeHelper.ItemCodeLength} أرقام كباركود (استخدم زر 'توليد').");
 
         var barcodeExists = await _uow.Products.ExistsAsync(p => p.Barcode == dto.Barcode, ct);
         if (barcodeExists)
-            return Result<ProductDto>.Failure("A product with this barcode already exists.");
+            return Result<ProductDto>.Failure("يوجد منتج بنفس هذا الباركود بالفعل.");
 
         var categoryExists = await _uow.Categories.ExistsAsync(c => c.Id == dto.CategoryId, ct);
         if (!categoryExists)
-            return Result<ProductDto>.Failure("Selected category does not exist.");
+            return Result<ProductDto>.Failure("الصنف المختار غير موجود.");
 
         var unitExists = await _uow.Units.ExistsAsync(u => u.Id == dto.UnitId, ct);
         if (!unitExists)
-            return Result<ProductDto>.Failure("Selected unit does not exist.");
+            return Result<ProductDto>.Failure("الوحدة المختارة غير موجودة.");
 
         if (dto.PreferredSupplierId.HasValue)
         {
             var supplierExists = await _uow.Suppliers.ExistsAsync(s => s.Id == dto.PreferredSupplierId.Value, ct);
             if (!supplierExists)
-                return Result<ProductDto>.Failure("Selected preferred supplier does not exist.");
+                return Result<ProductDto>.Failure("المورد المفضل المختار غير موجود.");
         }
 
         var product = new Product
@@ -73,24 +73,24 @@ public class ProductService : IProductService
     public async Task<Result<ProductDto>> UpdateAsync(UpdateProductDto dto, CancellationToken ct = default)
     {
         if (dto.SellingPrice < dto.PurchasePrice)
-            return Result<ProductDto>.Failure("Selling price cannot be less than purchase price.");
+            return Result<ProductDto>.Failure("سعر البيع لا يمكن أن يقل عن سعر الشراء.");
 
         if (dto.IsSoldByWeight && (dto.Barcode.Length != WeightBarcodeHelper.ItemCodeLength || !dto.Barcode.All(char.IsDigit)))
-            return Result<ProductDto>.Failure($"Weight-sold products need a {WeightBarcodeHelper.ItemCodeLength}-digit item code as their barcode (use 'Generate').");
+            return Result<ProductDto>.Failure($"المنتجات التي تُباع بالوزن تحتاج كود صنف مكوّن من {WeightBarcodeHelper.ItemCodeLength} أرقام كباركود (استخدم زر 'توليد').");
 
         var product = await _uow.Products.GetByIdAsync(dto.Id, ct);
         if (product is null)
-            return Result<ProductDto>.Failure("Product not found.");
+            return Result<ProductDto>.Failure("المنتج غير موجود.");
 
         var barcodeTaken = await _uow.Products.ExistsAsync(p => p.Barcode == dto.Barcode && p.Id != dto.Id, ct);
         if (barcodeTaken)
-            return Result<ProductDto>.Failure("A product with this barcode already exists.");
+            return Result<ProductDto>.Failure("يوجد منتج بنفس هذا الباركود بالفعل.");
 
         if (dto.PreferredSupplierId.HasValue)
         {
             var supplierExists = await _uow.Suppliers.ExistsAsync(s => s.Id == dto.PreferredSupplierId.Value, ct);
             if (!supplierExists)
-                return Result<ProductDto>.Failure("Selected preferred supplier does not exist.");
+                return Result<ProductDto>.Failure("المورد المفضل المختار غير موجود.");
         }
 
         product.Name = dto.Name;
@@ -117,7 +117,7 @@ public class ProductService : IProductService
     {
         var product = await _uow.Products.GetByIdAsync(id, ct);
         if (product is null)
-            return Result.Failure("Product not found.");
+            return Result.Failure("المنتج غير موجود.");
 
         // Rule: prevent deletion if product has transactions (purchase/sale items or ledger entries).
         var hasPurchaseItems = await _uow.Products.Query()
@@ -130,7 +130,7 @@ public class ProductService : IProductService
             .AnyAsync(ct);
 
         if (hasPurchaseItems || hasSalesItems)
-            return Result.Failure("This product cannot be deleted because it has purchase or sales transactions. Consider deactivating it instead.");
+            return Result.Failure("لا يمكن حذف هذا المنتج لأن له حركات شراء أو بيع. يمكنك إيقاف تفعيله بدلاً من ذلك.");
 
         _uow.Products.Remove(product);
         await _uow.SaveChangesAsync(ct);
@@ -209,7 +209,7 @@ public class ProductService : IProductService
             if (!taken) return candidate;
         }
 
-        throw new InvalidOperationException("Could not generate a unique barcode after several attempts.");
+        throw new InvalidOperationException("تعذر توليد باركود فريد بعد عدة محاولات.");
     }
 
     public async Task<PagedResult<ProductDto>> SearchAsync(PagedRequest request, int? categoryId = null, bool nearExpiryOnly = false, CancellationToken ct = default)

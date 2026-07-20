@@ -31,15 +31,15 @@ public class ShiftService : IShiftService
     public async Task<Result<ShiftDto>> OpenAsync(string cashierId, OpenShiftDto dto, CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(cashierId))
-            return Result<ShiftDto>.Failure("Cashier is not identified; please sign in again.");
+            return Result<ShiftDto>.Failure("لم يتم التعرف على الكاشير؛ برجاء تسجيل الدخول مرة أخرى.");
 
         var alreadyOpen = await _uow.Shifts.ExistsAsync(s => s.CashierId == cashierId && s.Status == ShiftStatus.Open, ct);
         if (alreadyOpen)
-            return Result<ShiftDto>.Failure("You already have an open shift. Close it before starting a new one.");
+            return Result<ShiftDto>.Failure("لديك بالفعل وردية مفتوحة. أغلقها قبل بدء وردية جديدة.");
 
         var cashBox = await _uow.CashBoxes.Query().FirstOrDefaultAsync(ct);
         if (cashBox is null)
-            return Result<ShiftDto>.Failure("No cash box is open. Ask an admin to open the main cash box first.");
+            return Result<ShiftDto>.Failure("لا يوجد درج مفتوح. اطلب من المدير فتح الدرج الرئيسي أولاً.");
 
         var shift = new Shift
         {
@@ -61,13 +61,13 @@ public class ShiftService : IShiftService
     {
         var shift = await _uow.Shifts.GetByIdAsync(dto.ShiftId, ct);
         if (shift is null)
-            return Result<ShiftReportDto>.Failure("Shift not found.");
+            return Result<ShiftReportDto>.Failure("الوردية غير موجودة.");
 
         if (shift.Status == ShiftStatus.Closed)
-            return Result<ShiftReportDto>.Failure("This shift is already closed.");
+            return Result<ShiftReportDto>.Failure("هذه الوردية مغلقة بالفعل.");
 
         if (shift.CashierId != cashierId)
-            return Result<ShiftReportDto>.Failure("You can only close your own shift.");
+            return Result<ShiftReportDto>.Failure("لا يمكنك إغلاق إلا الوردية الخاصة بك.");
 
         var (salesCount, salesTotal, cashCollected) = await GetSalesSummaryAsync(shift.Id, ct);
         var (returnsCount, returnsTotal) = await GetReturnsSummaryAsync(shift.Id, ct);

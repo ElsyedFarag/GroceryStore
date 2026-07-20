@@ -11,9 +11,9 @@ public class CreateProductDiscountDtoValidator : AbstractValidator<CreateProduct
         RuleFor(x => x.ProductId).GreaterThan(0);
         RuleFor(x => x.Value).GreaterThan(0);
         RuleFor(x => x.Value).LessThanOrEqualTo(100).When(x => x.Type == DiscountType.Percentage)
-            .WithMessage("Percentage discount must be between 0 and 100.");
+            .WithMessage("الخصم بالنسبة المئوية يجب أن يكون بين 0 و100.");
         RuleFor(x => x.EndDate).GreaterThanOrEqualTo(x => x.StartDate)
-            .WithMessage("End date must be on or after the start date.");
+            .WithMessage("تاريخ الانتهاء يجب أن يكون في نفس تاريخ البداية أو بعده.");
         RuleFor(x => x.Notes).MaximumLength(500);
     }
 }
@@ -26,9 +26,9 @@ public class UpdateProductDiscountDtoValidator : AbstractValidator<UpdateProduct
         RuleFor(x => x.ProductId).GreaterThan(0);
         RuleFor(x => x.Value).GreaterThan(0);
         RuleFor(x => x.Value).LessThanOrEqualTo(100).When(x => x.Type == DiscountType.Percentage)
-            .WithMessage("Percentage discount must be between 0 and 100.");
+            .WithMessage("الخصم بالنسبة المئوية يجب أن يكون بين 0 و100.");
         RuleFor(x => x.EndDate).GreaterThanOrEqualTo(x => x.StartDate)
-            .WithMessage("End date must be on or after the start date.");
+            .WithMessage("تاريخ الانتهاء يجب أن يكون في نفس تاريخ البداية أو بعده.");
         RuleFor(x => x.Notes).MaximumLength(500);
     }
 }

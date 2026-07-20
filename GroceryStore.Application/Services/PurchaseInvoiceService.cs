@@ -24,25 +24,25 @@ public class PurchaseInvoiceService : IPurchaseInvoiceService
     {
         var numberTaken = await _uow.PurchaseInvoices.ExistsAsync(p => p.InvoiceNumber == dto.InvoiceNumber, ct);
         if (numberTaken)
-            return Result<PurchaseInvoiceDto>.Failure("An invoice with this number already exists.");
+            return Result<PurchaseInvoiceDto>.Failure("توجد فاتورة بنفس هذا الرقم بالفعل.");
 
         var supplier = await _uow.Suppliers.GetByIdAsync(dto.SupplierId, ct);
         if (supplier is null)
-            return Result<PurchaseInvoiceDto>.Failure("Supplier not found.");
+            return Result<PurchaseInvoiceDto>.Failure("المورد غير موجود.");
 
         var productIds = dto.Items.Select(i => i.ProductId).Distinct().ToList();
         var productCount = await _uow.Products.Query().CountAsync(p => productIds.Contains(p.Id), ct);
         if (productCount != productIds.Count)
-            return Result<PurchaseInvoiceDto>.Failure("One or more products in the invoice could not be found.");
+            return Result<PurchaseInvoiceDto>.Failure("واحد أو أكثر من المنتجات في الفاتورة غير موجود.");
 
         if (dto.Items.Any(i => i.Quantity <= 0 || i.UnitPrice < 0))
-            return Result<PurchaseInvoiceDto>.Failure("Each item must have a positive quantity and a non-negative unit price.");
+            return Result<PurchaseInvoiceDto>.Failure("يجب أن يكون لكل صنف كمية موجبة وسعر وحدة غير سالب.");
 
         var total = dto.Items.Sum(i => i.Quantity * i.UnitPrice);
         if (dto.PaidAmount < 0)
-            return Result<PurchaseInvoiceDto>.Failure("Paid amount cannot be negative.");
+            return Result<PurchaseInvoiceDto>.Failure("المبلغ المدفوع لا يمكن أن يكون سالباً.");
         if (dto.PaidAmount > total)
-            return Result<PurchaseInvoiceDto>.Failure("Paid amount cannot exceed the invoice total.");
+            return Result<PurchaseInvoiceDto>.Failure("المبلغ المدفوع لا يمكن أن يتجاوز إجمالي الفاتورة.");
 
         var invoice = new PurchaseInvoice
         {
@@ -75,14 +75,14 @@ public class PurchaseInvoiceService : IPurchaseInvoiceService
             .FirstOrDefaultAsync(p => p.Id == invoiceId, ct);
 
         if (invoice is null)
-            return Result<PurchaseInvoiceDto>.Failure("Purchase invoice not found.");
+            return Result<PurchaseInvoiceDto>.Failure("فاتورة الشراء غير موجودة.");
 
         if (invoice.Status != InvoiceStatus.Draft)
-            return Result<PurchaseInvoiceDto>.Failure($"Only draft invoices can be approved. This invoice is '{invoice.Status}'.");
+            return Result<PurchaseInvoiceDto>.Failure($"يمكن اعتماد الفواتير في حالة المسودة فقط. حالة هذه الفاتورة: '{invoice.Status}'.");
 
         var supplier = await _uow.Suppliers.GetByIdAsync(invoice.SupplierId, ct);
         if (supplier is null)
-            return Result<PurchaseInvoiceDto>.Failure("Supplier not found.");
+            return Result<PurchaseInvoiceDto>.Failure("المورد غير موجود.");
 
         await _uow.BeginTransactionAsync(ct);
         try
@@ -91,7 +91,7 @@ public class PurchaseInvoiceService : IPurchaseInvoiceService
             foreach (var item in invoice.Items)
             {
                 var product = await _uow.Products.GetByIdAsync(item.ProductId, ct)
-                    ?? throw new InvalidOperationException($"Product {item.ProductId} not found during approval.");
+                    ?? throw new InvalidOperationException($"المنتج {item.ProductId} غير موجود أثناء الاعتماد.");
 
                 product.CurrentStock += item.Quantity;
                 _uow.Products.Update(product);
@@ -117,7 +117,7 @@ public class PurchaseInvoiceService : IPurchaseInvoiceService
             {
                 var cashBox = await _uow.CashBoxes.Query().FirstOrDefaultAsync(ct);
                 if (cashBox is null)
-                    throw new InvalidOperationException("No cash box is open; cannot record the paid amount.");
+                    throw new InvalidOperationException("لا يوجد درج مفتوح؛ لا يمكن تسجيل المبلغ المدفوع.");
 
                 cashBox.CurrentBalance -= invoice.PaidAmount;
                 _uow.CashBoxes.Update(cashBox);
@@ -152,10 +152,10 @@ public class PurchaseInvoiceService : IPurchaseInvoiceService
     {
         var invoice = await _uow.PurchaseInvoices.GetByIdAsync(invoiceId, ct);
         if (invoice is null)
-            return Result.Failure("Purchase invoice not found.");
+            return Result.Failure("فاتورة الشراء غير موجودة.");
 
         if (invoice.Status == InvoiceStatus.Approved)
-            return Result.Failure("Approved invoices cannot be cancelled directly. Create a Purchase Return instead.");
+            return Result.Failure("لا يمكن إلغاء الفواتير المعتمدة مباشرة. أنشئ مرتجع شراء بدلاً من ذلك.");
 
         invoice.Status = InvoiceStatus.Cancelled;
         _uow.PurchaseInvoices.Update(invoice);

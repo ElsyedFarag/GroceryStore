@@ -30,7 +30,7 @@ public class CashBoxService : ICashBoxService
     {
         var existing = await _uow.CashBoxes.Query().FirstOrDefaultAsync(ct);
         if (existing is not null)
-            return Result<CashBoxDto>.Failure("A cash box is already open. Close it before opening a new session.");
+            return Result<CashBoxDto>.Failure("الدرج مفتوح بالفعل. أغلقه قبل بدء جلسة جديدة.");
 
         var cashBox = new CashBox
         {
@@ -58,14 +58,14 @@ public class CashBoxService : ICashBoxService
     public async Task<Result> RecordManualTransactionAsync(RecordManualCashTransactionDto dto, string? createdByUserId, CancellationToken ct = default)
     {
         if (dto.Amount <= 0)
-            return Result.Failure("Transaction amount must be greater than zero.");
+            return Result.Failure("يجب أن تكون قيمة الحركة أكبر من صفر.");
 
         var cashBox = await _uow.CashBoxes.GetByIdAsync(dto.CashBoxId, ct);
         if (cashBox is null)
-            return Result.Failure("Cash box not found.");
+            return Result.Failure("الدرج غير موجود.");
 
         if (dto.Type == CashTransactionType.Expense && dto.Amount > cashBox.CurrentBalance)
-            return Result.Failure("Insufficient cash on hand for this expense.");
+            return Result.Failure("النقدية المتاحة في الدرج غير كافية لهذا المصروف.");
 
         cashBox.CurrentBalance += dto.Type == CashTransactionType.Income ? dto.Amount : -dto.Amount;
         _uow.CashBoxes.Update(cashBox);
@@ -111,7 +111,7 @@ public class CashBoxService : ICashBoxService
     {
         var cashBox = await _uow.CashBoxes.GetByIdAsync(dto.CashBoxId, ct);
         if (cashBox is null)
-            return Result<DailyClosingResultDto>.Failure("Cash box not found.");
+            return Result<DailyClosingResultDto>.Failure("الدرج غير موجود.");
 
         var sinceOpen = cashBox.LastClosedAt ?? DateTime.MinValue;
         var transactions = await _uow.CashTransactions.Query()

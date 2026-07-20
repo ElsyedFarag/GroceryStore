@@ -69,11 +69,11 @@ public class InventoryService : IInventoryService
     {
         var product = await _uow.Products.GetByIdAsync(dto.ProductId, ct);
         if (product is null)
-            return Result.Failure("Product not found.");
+            return Result.Failure("المنتج غير موجود.");
 
         var newStock = product.CurrentStock + dto.QuantityChange;
         if (newStock < 0)
-            return Result.Failure($"This adjustment would result in negative stock ({newStock}). Current stock is {product.CurrentStock}.");
+            return Result.Failure($"هذا التعديل سيؤدي إلى رصيد مخزون سالب ({newStock}). المخزون الحالي هو {product.CurrentStock}.");
 
         product.CurrentStock = newStock;
         _uow.Products.Update(product);
@@ -96,7 +96,7 @@ public class InventoryService : IInventoryService
     {
         var numberTaken = await _uow.InventoryCounts.ExistsAsync(c => c.CountNumber == dto.CountNumber, ct);
         if (numberTaken)
-            return Result<InventoryCountDto>.Failure("A count with this number already exists.");
+            return Result<InventoryCountDto>.Failure("يوجد جرد بنفس هذا الرقم بالفعل.");
 
         var productsQuery = _uow.Products.Query().Where(p => p.IsActive);
         if (dto.ProductIds is { Count: > 0 })
@@ -131,16 +131,16 @@ public class InventoryService : IInventoryService
             .FirstOrDefaultAsync(c => c.Id == dto.InventoryCountId, ct);
 
         if (count is null)
-            return Result<InventoryCountDto>.Failure("Inventory count not found.");
+            return Result<InventoryCountDto>.Failure("جلسة الجرد غير موجودة.");
 
         if (count.IsReconciled)
-            return Result<InventoryCountDto>.Failure("This count has already been reconciled and cannot be edited.");
+            return Result<InventoryCountDto>.Failure("تمت مطابقة هذا الجرد بالفعل ولا يمكن تعديله.");
 
         foreach (var input in dto.CountedQuantities)
         {
             var item = count.Items.FirstOrDefault(i => i.ProductId == input.ProductId);
             if (item is null)
-                return Result<InventoryCountDto>.Failure($"Product {input.ProductId} is not part of this count session.");
+                return Result<InventoryCountDto>.Failure($"المنتج {input.ProductId} ليس ضمن جلسة الجرد هذه.");
 
             item.CountedQuantity = input.CountedQuantity;
         }
@@ -158,10 +158,10 @@ public class InventoryService : IInventoryService
             .FirstOrDefaultAsync(c => c.Id == inventoryCountId, ct);
 
         if (count is null)
-            return Result<InventoryCountDto>.Failure("Inventory count not found.");
+            return Result<InventoryCountDto>.Failure("جلسة الجرد غير موجودة.");
 
         if (count.IsReconciled)
-            return Result<InventoryCountDto>.Failure("This count has already been reconciled.");
+            return Result<InventoryCountDto>.Failure("تمت مطابقة هذا الجرد بالفعل.");
 
         await _uow.BeginTransactionAsync(ct);
         try
@@ -169,7 +169,7 @@ public class InventoryService : IInventoryService
             foreach (var item in count.Items.Where(i => i.Difference != 0))
             {
                 var product = await _uow.Products.GetByIdAsync(item.ProductId, ct)
-                    ?? throw new InvalidOperationException($"Product {item.ProductId} not found during reconciliation.");
+                    ?? throw new InvalidOperationException($"المنتج {item.ProductId} غير موجود أثناء المطابقة.");
 
                 product.CurrentStock = item.CountedQuantity;
                 _uow.Products.Update(product);

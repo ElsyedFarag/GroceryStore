@@ -26,18 +26,18 @@ public class SalesInvoiceService : ISalesInvoiceService
     {
         var numberTaken = await _uow.SalesInvoices.ExistsAsync(s => s.InvoiceNumber == dto.InvoiceNumber, ct);
         if (numberTaken)
-            return Result<SalesInvoiceDto>.Failure("An invoice with this number already exists.");
+            return Result<SalesInvoiceDto>.Failure("توجد فاتورة بنفس هذا الرقم بالفعل.");
 
         if (dto.CustomerId.HasValue)
         {
             var customerExists = await _uow.Customers.ExistsAsync(c => c.Id == dto.CustomerId.Value, ct);
             if (!customerExists)
-                return Result<SalesInvoiceDto>.Failure("Customer not found.");
+                return Result<SalesInvoiceDto>.Failure("العميل غير موجود.");
         }
 
         var cashBox = await _uow.CashBoxes.Query().FirstOrDefaultAsync(ct);
         if (cashBox is null)
-            return Result<SalesInvoiceDto>.Failure("No cash box is open. Open the cash box before processing sales.");
+            return Result<SalesInvoiceDto>.Failure("لا يوجد درج مفتوح. افتح الدرج قبل إتمام عمليات البيع.");
 
         Shift? shift = null;
         if (!string.IsNullOrWhiteSpace(dto.CashierId))
@@ -45,7 +45,7 @@ public class SalesInvoiceService : ISalesInvoiceService
             shift = await _uow.Shifts.Query()
                 .FirstOrDefaultAsync(s => s.CashierId == dto.CashierId && s.Status == ShiftStatus.Open, ct);
             if (shift is null)
-                return Result<SalesInvoiceDto>.Failure("You must open a shift before processing sales.");
+                return Result<SalesInvoiceDto>.Failure("يجب فتح وردية قبل إتمام عمليات البيع.");
         }
 
         // Load all products up front, both to price the sale server-side (never trust client-sent prices)
@@ -56,20 +56,20 @@ public class SalesInvoiceService : ISalesInvoiceService
             .ToDictionaryAsync(p => p.Id, ct);
 
         if (products.Count != productIds.Count)
-            return Result<SalesInvoiceDto>.Failure("One or more products in the cart could not be found.");
+            return Result<SalesInvoiceDto>.Failure("واحد أو أكثر من المنتجات في السلة غير موجود.");
 
         foreach (var line in dto.Items)
         {
             var product = products[line.ProductId];
 
             if (line.Quantity <= 0)
-                return Result<SalesInvoiceDto>.Failure($"Quantity for '{product.Name}' must be greater than zero.");
+                return Result<SalesInvoiceDto>.Failure($"يجب أن تكون كمية '{product.Name}' أكبر من صفر.");
 
             if (!product.IsActive)
-                return Result<SalesInvoiceDto>.Failure($"Product '{product.Name}' is not active and cannot be sold.");
+                return Result<SalesInvoiceDto>.Failure($"المنتج '{product.Name}' غير مُفعّل ولا يمكن بيعه.");
 
             if (product.CurrentStock < line.Quantity)
-                return Result<SalesInvoiceDto>.Failure($"Insufficient stock for '{product.Name}'. Available: {product.CurrentStock}, requested: {line.Quantity}.");
+                return Result<SalesInvoiceDto>.Failure($"الكمية غير كافية للمنتج '{product.Name}'. المتوفر: {product.CurrentStock}، المطلوب: {line.Quantity}.");
         }
 
         var subTotal = dto.Items.Sum(i => products[i.ProductId].SellingPrice * i.Quantity);
@@ -94,16 +94,16 @@ public class SalesInvoiceService : ISalesInvoiceService
         var total = subTotal - itemDiscounts - dto.Discount;
 
         if (total < 0)
-            return Result<SalesInvoiceDto>.Failure("Total discount cannot exceed the subtotal.");
+            return Result<SalesInvoiceDto>.Failure("إجمالي الخصم لا يمكن أن يتجاوز المجموع الفرعي.");
 
         if (dto.PaidAmount < 0)
-            return Result<SalesInvoiceDto>.Failure("Paid amount cannot be negative.");
+            return Result<SalesInvoiceDto>.Failure("المبلغ المدفوع لا يمكن أن يكون سالباً.");
 
         if (dto.PaidAmount > total)
-            return Result<SalesInvoiceDto>.Failure("Paid amount cannot exceed the invoice total.");
+            return Result<SalesInvoiceDto>.Failure("المبلغ المدفوع لا يمكن أن يتجاوز إجمالي الفاتورة.");
 
         if (!dto.CustomerId.HasValue && dto.PaidAmount < total)
-            return Result<SalesInvoiceDto>.Failure("A walk-in sale (no customer selected) must be paid in full; select a customer to allow credit or partial payment.");
+            return Result<SalesInvoiceDto>.Failure("البيع النقدي (بدون عميل) يجب سداده بالكامل؛ اختر عميلاً للسماح بالدفع الآجل أو الجزئي.");
 
         await _uow.BeginTransactionAsync(ct);
         try

@@ -7,7 +7,7 @@ public static class Ean13Helper
     public static int ComputeCheckDigit(string first12Digits)
     {
         if (first12Digits.Length != 12 || !first12Digits.All(char.IsDigit))
-            throw new ArgumentException("Expected exactly 12 digits.", nameof(first12Digits));
+            throw new ArgumentException("متوقع 12 رقماً بالضبط.", nameof(first12Digits));
 
         var sum = 0;
         for (var i = 0; i < 12; i++)

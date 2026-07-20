@@ -23,7 +23,7 @@ public class ProductDiscountService : IProductDiscountService
     {
         var productExists = await _uow.Products.ExistsAsync(p => p.Id == dto.ProductId, ct);
         if (!productExists)
-            return Result<ProductDiscountDto>.Failure("Product not found.");
+            return Result<ProductDiscountDto>.Failure("المنتج غير موجود.");
 
         var discount = new ProductDiscount
         {
@@ -46,11 +46,11 @@ public class ProductDiscountService : IProductDiscountService
     {
         var discount = await _uow.ProductDiscounts.GetByIdAsync(dto.Id, ct);
         if (discount is null)
-            return Result<ProductDiscountDto>.Failure("Discount not found.");
+            return Result<ProductDiscountDto>.Failure("العرض غير موجود.");
 
         var productExists = await _uow.Products.ExistsAsync(p => p.Id == dto.ProductId, ct);
         if (!productExists)
-            return Result<ProductDiscountDto>.Failure("Product not found.");
+            return Result<ProductDiscountDto>.Failure("المنتج غير موجود.");
 
         discount.ProductId = dto.ProductId;
         discount.Type = dto.Type;
@@ -70,7 +70,7 @@ public class ProductDiscountService : IProductDiscountService
     {
         var discount = await _uow.ProductDiscounts.GetByIdAsync(id, ct);
         if (discount is null)
-            return Result.Failure("Discount not found.");
+            return Result.Failure("العرض غير موجود.");
 
         _uow.ProductDiscounts.Remove(discount);
         await _uow.SaveChangesAsync(ct);

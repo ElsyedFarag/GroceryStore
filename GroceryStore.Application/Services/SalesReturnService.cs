@@ -24,26 +24,26 @@ public class SalesReturnService : ISalesReturnService
     {
         var numberTaken = await _uow.SalesReturns.ExistsAsync(r => r.ReturnNumber == dto.ReturnNumber, ct);
         if (numberTaken)
-            return Result<SalesReturnDto>.Failure("A return with this number already exists.");
+            return Result<SalesReturnDto>.Failure("يوجد مرتجع بنفس هذا الرقم بالفعل.");
 
         var invoice = await _uow.SalesInvoices.Query()
             .Include(s => s.Items)
             .FirstOrDefaultAsync(s => s.Id == dto.SalesInvoiceId, ct);
 
         if (invoice is null)
-            return Result<SalesReturnDto>.Failure("Sales invoice not found.");
+            return Result<SalesReturnDto>.Failure("فاتورة البيع غير موجودة.");
 
         if (invoice.Status != InvoiceStatus.Approved)
-            return Result<SalesReturnDto>.Failure("Only items from a completed sale can be returned.");
+            return Result<SalesReturnDto>.Failure("يمكن إرجاع أصناف من فاتورة بيع مكتملة فقط.");
 
         foreach (var line in dto.Items)
         {
             if (line.Quantity <= 0)
-                return Result<SalesReturnDto>.Failure($"Return quantity for product {line.ProductId} must be greater than zero.");
+                return Result<SalesReturnDto>.Failure($"كمية إرجاع المنتج {line.ProductId} يجب أن تكون أكبر من صفر.");
 
             var soldQty = invoice.Items.Where(i => i.ProductId == line.ProductId).Sum(i => i.Quantity);
             if (line.Quantity > soldQty)
-                return Result<SalesReturnDto>.Failure($"Cannot return {line.Quantity} of product {line.ProductId}; only {soldQty} was sold on this invoice.");
+                return Result<SalesReturnDto>.Failure($"لا يمكن إرجاع {line.Quantity} من المنتج {line.ProductId}؛ تم بيع {soldQty} فقط في هذه الفاتورة.");
         }
 
         // Refund at the price actually charged on the original invoice, not the current selling price.
@@ -52,7 +52,7 @@ public class SalesReturnService : ISalesReturnService
 
         var cashBox = await _uow.CashBoxes.Query().FirstOrDefaultAsync(ct);
         if (cashBox is null)
-            return Result<SalesReturnDto>.Failure("No cash box is open. Open the cash box before processing returns.");
+            return Result<SalesReturnDto>.Failure("لا يوجد درج مفتوح. افتح الدرج قبل تنفيذ المرتجعات.");
 
         await _uow.BeginTransactionAsync(ct);
         try
@@ -82,7 +82,7 @@ public class SalesReturnService : ISalesReturnService
             foreach (var line in dto.Items)
             {
                 var product = await _uow.Products.GetByIdAsync(line.ProductId, ct)
-                    ?? throw new InvalidOperationException($"Product {line.ProductId} not found during return.");
+                    ?? throw new InvalidOperationException($"المنتج {line.ProductId} غير موجود أثناء تنفيذ المرتجع.");
 
                 product.CurrentStock += line.Quantity; // restore inventory
                 _uow.Products.Update(product);
@@ -105,7 +105,7 @@ public class SalesReturnService : ISalesReturnService
             if (invoice.CustomerId.HasValue)
             {
                 var customer = await _uow.Customers.GetByIdAsync(invoice.CustomerId.Value, ct)
-                    ?? throw new InvalidOperationException("Customer not found during return.");
+                    ?? throw new InvalidOperationException("العميل غير موجود أثناء تنفيذ المرتجع.");
 
                 var reduceDebt = Math.Min(total, customer.CurrentBalance);
                 customer.CurrentBalance -= reduceDebt;

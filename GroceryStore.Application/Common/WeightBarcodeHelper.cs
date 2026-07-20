@@ -35,12 +35,12 @@ public static class WeightBarcodeHelper
     {
         itemCode = (itemCode ?? string.Empty).Trim().PadLeft(ItemCodeLength, '0');
         if (itemCode.Length != ItemCodeLength || !itemCode.All(char.IsDigit))
-            throw new ArgumentException($"Item code must be {ItemCodeLength} digits.", nameof(itemCode));
+            throw new ArgumentException($"كود الصنف يجب أن يتكون من {ItemCodeLength} أرقام.", nameof(itemCode));
 
         var grams = (int)Math.Round(weightKg * 1000m, MidpointRounding.AwayFromZero);
         var weightStr = grams.ToString().PadLeft(WeightDigits, '0');
         if (weightStr.Length != WeightDigits)
-            throw new ArgumentOutOfRangeException(nameof(weightKg), "Weight is too large to encode.");
+            throw new ArgumentOutOfRangeException(nameof(weightKg), "الوزن كبير جداً بحيث لا يمكن ترميزه.");
 
         var first12 = Prefix + itemCode + weightStr;
         return first12 + Ean13Helper.ComputeCheckDigit(first12);

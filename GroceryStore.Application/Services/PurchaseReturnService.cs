@@ -24,27 +24,27 @@ public class PurchaseReturnService : IPurchaseReturnService
     {
         var numberTaken = await _uow.PurchaseReturns.ExistsAsync(r => r.ReturnNumber == dto.ReturnNumber, ct);
         if (numberTaken)
-            return Result<PurchaseReturnDto>.Failure("A return with this number already exists.");
+            return Result<PurchaseReturnDto>.Failure("يوجد مرتجع بنفس هذا الرقم بالفعل.");
 
         var invoice = await _uow.PurchaseInvoices.Query()
             .Include(p => p.Items)
             .FirstOrDefaultAsync(p => p.Id == dto.PurchaseInvoiceId, ct);
 
         if (invoice is null)
-            return Result<PurchaseReturnDto>.Failure("Purchase invoice not found.");
+            return Result<PurchaseReturnDto>.Failure("فاتورة الشراء غير موجودة.");
 
         if (invoice.Status != InvoiceStatus.Approved)
-            return Result<PurchaseReturnDto>.Failure("Only items from an approved invoice can be returned.");
+            return Result<PurchaseReturnDto>.Failure("يمكن إرجاع أصناف من فاتورة معتمدة فقط.");
 
         // Validate each returned line doesn't exceed what was purchased on that invoice.
         foreach (var line in dto.Items)
         {
             if (line.Quantity <= 0)
-                return Result<PurchaseReturnDto>.Failure($"Return quantity for product {line.ProductId} must be greater than zero.");
+                return Result<PurchaseReturnDto>.Failure($"كمية إرجاع المنتج {line.ProductId} يجب أن تكون أكبر من صفر.");
 
             var purchasedQty = invoice.Items.Where(i => i.ProductId == line.ProductId).Sum(i => i.Quantity);
             if (line.Quantity > purchasedQty)
-                return Result<PurchaseReturnDto>.Failure($"Cannot return {line.Quantity} of product {line.ProductId}; only {purchasedQty} was purchased on this invoice.");
+                return Result<PurchaseReturnDto>.Failure($"لا يمكن إرجاع {line.Quantity} من المنتج {line.ProductId}؛ تم شراء {purchasedQty} فقط في هذه الفاتورة.");
         }
 
         var total = dto.Items.Sum(i => i.Quantity * i.UnitPrice);
@@ -73,7 +73,7 @@ public class PurchaseReturnService : IPurchaseReturnService
             foreach (var line in dto.Items)
             {
                 var product = await _uow.Products.GetByIdAsync(line.ProductId, ct)
-                    ?? throw new InvalidOperationException($"Product {line.ProductId} not found during return.");
+                    ?? throw new InvalidOperationException($"المنتج {line.ProductId} غير موجود أثناء تنفيذ المرتجع.");
 
                 product.CurrentStock -= line.Quantity;
                 _uow.Products.Update(product);
@@ -91,7 +91,7 @@ public class PurchaseReturnService : IPurchaseReturnService
             }
 
             var supplier = await _uow.Suppliers.GetByIdAsync(invoice.SupplierId, ct)
-                ?? throw new InvalidOperationException("Supplier not found during return.");
+                ?? throw new InvalidOperationException("المورد غير موجود أثناء تنفيذ المرتجع.");
             supplier.CurrentBalance -= total;
             _uow.Suppliers.Update(supplier);
 

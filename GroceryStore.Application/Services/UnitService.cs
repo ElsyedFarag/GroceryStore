@@ -22,7 +22,7 @@ public class UnitService : IUnitService
     {
         var exists = await _uow.Units.ExistsAsync(u => u.Name == dto.Name, ct);
         if (exists)
-            return Result<UnitDto>.Failure("A unit with this name already exists.");
+            return Result<UnitDto>.Failure("توجد وحدة بنفس هذا الاسم بالفعل.");
 
         var unit = new UnitOfMeasure { Name = dto.Name, Symbol = dto.Symbol };
         await _uow.Units.AddAsync(unit, ct);
@@ -35,11 +35,11 @@ public class UnitService : IUnitService
     {
         var unit = await _uow.Units.GetByIdAsync(dto.Id, ct);
         if (unit is null)
-            return Result<UnitDto>.Failure("Unit not found.");
+            return Result<UnitDto>.Failure("الوحدة غير موجودة.");
 
         var nameTaken = await _uow.Units.ExistsAsync(u => u.Name == dto.Name && u.Id != dto.Id, ct);
         if (nameTaken)
-            return Result<UnitDto>.Failure("A unit with this name already exists.");
+            return Result<UnitDto>.Failure("توجد وحدة بنفس هذا الاسم بالفعل.");
 
         unit.Name = dto.Name;
         unit.Symbol = dto.Symbol;
@@ -53,11 +53,11 @@ public class UnitService : IUnitService
     {
         var unit = await _uow.Units.GetByIdAsync(id, ct);
         if (unit is null)
-            return Result.Failure("Unit not found.");
+            return Result.Failure("الوحدة غير موجودة.");
 
         var inUse = await _uow.Products.ExistsAsync(p => p.UnitId == id, ct);
         if (inUse)
-            return Result.Failure("This unit cannot be deleted because it is used by one or more products.");
+            return Result.Failure("لا يمكن حذف هذه الوحدة لأنها مستخدمة في منتج واحد أو أكثر.");
 
         _uow.Units.Remove(unit);
         await _uow.SaveChangesAsync(ct);

@@ -31,7 +31,8 @@ public static class DependencyInjection
             options.User.RequireUniqueEmail = false; // cashiers may not have email addresses
         })
             .AddEntityFrameworkStores<GroceryStoreDbContext>()
-            .AddDefaultTokenProviders();
+            .AddDefaultTokenProviders()
+            .AddErrorDescriber<ArabicIdentityErrorDescriber>();
 
         services.AddScoped<IUnitOfWork, UnitOfWork>();
 
