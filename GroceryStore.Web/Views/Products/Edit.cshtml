@@ -15,10 +15,10 @@
             <input type="hidden" asp-for="ImagePath" />
             <div asp-validation-summary="ModelOnly" class="text-danger small mb-2"></div>
 
-            @if (!string.IsNullOrEmpty(Model.ImagePath))
-            {
-                <img src="@Model.ImagePath" style="width:80px;height:80px;object-fit:cover;border-radius:6px;" class="mb-3" />
-            }
+            <img id="image-preview"
+                 src="@(!string.IsNullOrEmpty(Model.ImagePath) ? Model.ImagePath : "#")"
+                 style="width:80px;height:80px;object-fit:cover;border-radius:6px;"
+                 class="mb-3 @(string.IsNullOrEmpty(Model.ImagePath) ? "d-none" : "")" />
 
             <div class="row g-3">
                 <div class="col-md-6">
@@ -89,7 +89,7 @@
 
                 <div class="col-12">
                     <label class="form-label">تغيير صورة المنتج</label>
-                    <input type="file" name="imageFile" class="form-control" accept=".jpg,.jpeg,.png,.gif,.webp" />
+                    <input type="file" name="imageFile" id="imageFile" class="form-control" accept=".jpg,.jpeg,.png,.gif,.webp" onchange="previewProductImage(this)" />
                 </div>
 
                 <div class="col-12 form-check">
@@ -110,4 +110,22 @@
 @section Scripts {
     <partial name="_ProductPriceValidationScript" />
     <partial name="_ProductWeightBarcodeScript" />
+
+    <script>
+        function previewProductImage(input) {
+            var preview = document.getElementById('image-preview');
+
+            if (input.files && input.files[0]) {
+                var file = input.files[0];
+                var reader = new FileReader();
+
+                reader.onload = function (e) {
+                    preview.src = e.target.result;
+                    preview.classList.remove('d-none');
+                };
+
+                reader.readAsDataURL(file);
+            }
+        }
+    </script>
 }
