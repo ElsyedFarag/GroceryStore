@@ -51,6 +51,44 @@ public class PrinterOptions
     public int LeftMarginMm { get; set; } = 2;
     public int RightMarginMm { get; set; } = 2;
     public bool AutoPrintReceipt { get; set; } = false; // if true, print immediately after checkout
+    /// <summary>"Windows" (spool to an installed/shared Windows printer by name) or "Network" (raw TCP to the printer's own IP).</summary>
+    public string ConnectionType { get; set; } = "Windows";
+    public string? IpAddress { get; set; }
+    public int Port { get; set; } = 9100;
+    public bool CutPaper { get; set; } = true;
+    public bool OpenCashDrawer { get; set; } = false;
+}
+
+/// <summary>
+/// Bound from the "WhatsApp" section of appsettings.json. Configures sending sales invoices to
+/// customers over Meta's official WhatsApp Cloud API (Graph API). Disabled by default — set
+/// Enabled to true and fill in PhoneNumberId + AccessToken (from a Meta Business app) to turn it on.
+/// </summary>
+public class WhatsAppOptions
+{
+    public bool Enabled { get; set; } = false;
+
+    /// <summary>The "Phone number ID" of the WhatsApp Business sender number (from Meta's App Dashboard → WhatsApp → API Setup).</summary>
+    public string PhoneNumberId { get; set; } = string.Empty;
+
+    /// <summary>A permanent or long-lived access token for the WhatsApp Business app (Graph API "Bearer" token).</summary>
+    public string AccessToken { get; set; } = string.Empty;
+
+    /// <summary>Optional — the WhatsApp Business Account ID, kept for reference/diagnostics; not required to send messages.</summary>
+    public string? BusinessAccountId { get; set; }
+
+    /// <summary>Graph API version to call, e.g. "v20.0".</summary>
+    public string ApiVersion { get; set; } = "v20.0";
+
+    /// <summary>
+    /// Country calling code (no '+', e.g. "20" for Egypt) used to convert customer numbers stored
+    /// in local format ("01012345678") into the full international format WhatsApp requires.
+    /// Numbers already stored in international format are sent as-is.
+    /// </summary>
+    public string? DefaultCountryCode { get; set; }
+
+    /// <summary>If true, the invoice is sent automatically to the customer's WhatsApp right after checkout (in addition to being available for manual re-send).</summary>
+    public bool SendOnCheckout { get; set; } = false;
 }
 
 /// <summary>

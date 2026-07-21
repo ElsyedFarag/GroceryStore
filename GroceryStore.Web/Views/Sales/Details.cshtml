@@ -3,10 +3,29 @@
     ViewData["Title"] = "تفاصيل الفاتورة";
 }
 
+@if (TempData["Success"] != null)
+{
+    <div class="alert alert-success alert-dismissible fade show"><i class="bi bi-check-circle"></i> @TempData["Success"] <button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>
+}
+@if (TempData["Error"] != null)
+{
+    <div class="alert alert-danger alert-dismissible fade show"><i class="bi bi-exclamation-triangle"></i> @TempData["Error"] <button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>
+}
+
 <div class="d-flex justify-content-between align-items-center mb-4">
     <h3><i class="bi bi-receipt"></i> فاتورة: @Model.InvoiceNumber</h3>
     <div>
         <a asp-controller="POS" asp-action="Receipt" asp-route-id="@Model.Id" class="btn btn-outline-secondary" target="_blank"><i class="bi bi-printer"></i> طباعة</a>
+        <a asp-action="DownloadPdf" asp-route-id="@Model.Id" class="btn btn-outline-secondary"><i class="bi bi-file-earmark-pdf"></i> تحميل PDF</a>
+        <form asp-action="SendWhatsApp" asp-route-id="@Model.Id" method="post" class="d-inline">
+            <button type="submit" class="btn btn-outline-success" disabled="@(string.IsNullOrWhiteSpace(Model.CustomerPhone))">
+                <i class="bi bi-whatsapp"></i> إرسال عبر واتساب
+            </button>
+        </form>
+        @if (string.IsNullOrWhiteSpace(Model.CustomerPhone))
+        {
+            <span class="text-muted small d-block mt-1">لا يوجد رقم هاتف مسجّل لهذا العميل</span>
+        }
         <a asp-controller="SalesReturns" asp-action="Create" asp-route-salesInvoiceId="@Model.Id" class="btn btn-outline-warning"><i class="bi bi-arrow-return-left"></i> إنشاء مرتجع</a>
     </div>
 </div>

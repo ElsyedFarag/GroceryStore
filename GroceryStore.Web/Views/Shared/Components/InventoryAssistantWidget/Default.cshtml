@@ -1,0 +1,38 @@
+@using GroceryStore.Application.DTOs
+@model AssistantDashboardDto
+@{
+    var dashboard = Model;
+}
+
+<div class="card mb-3 border-0 shadow-sm" style="background: linear-gradient(135deg, #f4f7ff, #ffffff);">
+    <div class="card-body d-flex flex-wrap align-items-center gap-3">
+        <div class="d-flex align-items-center gap-2">
+            <span class="fs-3 text-primary"><i class="bi bi-robot"></i></span>
+            <div>
+                <div class="fw-semibold">المساعد الذكي للمخزون</div>
+                <div class="small text-muted">تحليل تلقائي بدون اتصال بالإنترنت</div>
+            </div>
+        </div>
+
+        <div class="vr d-none d-md-block"></div>
+
+        <div class="d-flex flex-wrap gap-2">
+            <span class="badge bg-danger-subtle text-danger px-3 py-2">
+                <i class="bi bi-arrow-repeat"></i> @dashboard.ReorderSuggestionsCount مقترح إعادة طلب
+            </span>
+            <span class="badge bg-warning-subtle text-warning px-3 py-2">
+                <i class="bi bi-graph-down-arrow"></i> @dashboard.AnomalyCount حالة غير معتادة
+            </span>
+            @if (dashboard.NearExpiryCount + dashboard.ExpiredCount > 0)
+            {
+                <span class="badge bg-info-subtle text-info px-3 py-2">
+                    <i class="bi bi-hourglass-split"></i> @(dashboard.NearExpiryCount + dashboard.ExpiredCount) قريب/منتهي الصلاحية
+                </span>
+            }
+        </div>
+
+        <a asp-controller="InventoryAssistant" asp-action="Index" class="btn btn-sm btn-primary ms-md-auto">
+            <i class="bi bi-chat-dots"></i> افتح المساعد
+        </a>
+    </div>
+</div>

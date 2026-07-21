@@ -1,0 +1,189 @@
+@using GroceryStore.Application.DTOs
+@model AssistantDashboardDto
+@{
+    ViewData["Title"] = "المساعد الذكي للمخزون";
+    var reorderSuggestions = (IReadOnlyList<ReorderSuggestionDto>)ViewBag.ReorderSuggestions;
+    var anomalies = (IReadOnlyList<InventoryAnomalyDto>)ViewBag.Anomalies;
+}
+
+<div class="page-header">
+    <h3 class="mb-0"><i class="bi bi-robot"></i> المساعد الذكي للمخزون</h3>
+    <a asp-controller="Inventory" asp-action="Index" class="btn btn-outline-secondary">
+        <i class="bi bi-boxes"></i> رجوع للمخزون
+    </a>
+</div>
+
+<div class="row g-3 mb-3">
+    <div class="col-6 col-md-3">
+        <div class="card text-center h-100"><div class="card-body">
+            <div class="fs-4 fw-bold text-danger">@Model.LowStockCount</div>
+            <div class="small text-muted">منتج دون الحد الأدنى</div>
+        </div></div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="card text-center h-100"><div class="card-body">
+            <div class="fs-4 fw-bold text-warning">@Model.ReorderSuggestionsCount</div>
+            <div class="small text-muted">مقترح إعادة طلب</div>
+        </div></div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="card text-center h-100"><div class="card-body">
+            <div class="fs-4 fw-bold text-info">@Model.AnomalyCount</div>
+            <div class="small text-muted">حالة غير معتادة</div>
+        </div></div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="card text-center h-100"><div class="card-body">
+            <div class="fs-4 fw-bold text-primary">@Model.TotalInventoryValue.ToString("0.##")</div>
+            <div class="small text-muted">قيمة المخزون التقديرية</div>
+        </div></div>
+    </div>
+</div>
+
+<div class="row g-3">
+    <div class="col-lg-7">
+        <div class="card mb-3">
+            <div class="card-header fw-semibold"><i class="bi bi-arrow-repeat"></i> مقترحات إعادة الطلب</div>
+            <div class="card-body p-0">
+                @if (!reorderSuggestions.Any())
+                {
+                    <div class="text-center text-muted py-4">لا توجد مقترحات حاليًا 👍</div>
+                }
+                else
+                {
+                    <table class="table table-hover align-middle mb-0">
+                        <thead><tr><th>المنتج</th><th>المخزون الحالي</th><th>المتوسط اليومي</th><th>أيام حتى النفاد</th><th>الكمية المقترحة</th><th>الأولوية</th><th>المورد</th></tr></thead>
+                        <tbody>
+                        @foreach (var s in reorderSuggestions)
+                        {
+                            var badgeClass = s.Urgency switch
+                            {
+                                "حرج" => "bg-danger",
+                                "عاجل" => "bg-warning text-dark",
+                                "متوسط" => "bg-info text-dark",
+                                _ => "bg-secondary"
+                            };
+                            <tr>
+                                <td>@s.ProductName</td>
+                                <td>@s.CurrentStock.ToString("0.##")</td>
+                                <td>@s.AvgDailySales.ToString("0.##")</td>
+                                <td>@(s.DaysUntilStockout?.ToString() ?? "-")</td>
+                                <td class="fw-semibold">@s.SuggestedReorderQty.ToString("0.##")</td>
+                                <td><span class="badge @badgeClass">@s.Urgency</span></td>
+                                <td>@(s.SupplierName ?? "-")</td>
+                            </tr>
+                        }
+                        </tbody>
+                    </table>
+                }
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-header fw-semibold"><i class="bi bi-graph-down-arrow"></i> حركات غير معتادة (احتمال فقد/خطأ)</div>
+            <div class="card-body p-0">
+                @if (!anomalies.Any())
+                {
+                    <div class="text-center text-muted py-4">لم يُرصد أي شذوذ خلال آخر 90 يومًا 👍</div>
+                }
+                else
+                {
+                    <table class="table table-hover align-middle mb-0">
+                        <thead><tr><th>المنتج</th><th>النوع</th><th>الوصف</th><th>التاريخ</th><th>الشدة</th></tr></thead>
+                        <tbody>
+                        @foreach (var a in anomalies)
+                        {
+                            <tr>
+                                <td>@a.ProductName</td>
+                                <td><span class="badge bg-warning-subtle text-warning">@a.AnomalyType</span></td>
+                                <td class="small">@a.Description</td>
+                                <td class="small text-muted">@a.Date.ToString("yyyy-MM-dd HH:mm")</td>
+                                <td>@a.SeverityPercent.ToString("0.#")%</td>
+                            </tr>
+                        }
+                        </tbody>
+                    </table>
+                }
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-5">
+        <div class="card h-100 d-flex flex-column">
+            <div class="card-header fw-semibold"><i class="bi bi-chat-dots"></i> اسأل المساعد</div>
+            <div class="card-body flex-grow-1 d-flex flex-column" style="min-height: 420px;">
+                <div id="assistantChatLog" class="flex-grow-1 overflow-auto mb-2 p-2" style="max-height: 420px;">
+                    <div class="small text-muted mb-2">
+                        جرّب: "ما هو المخزون المنخفض؟"، "مقترحات إعادة الطلب"، "هل يوجد شذوذ؟"، أو اكتب اسم منتج مباشرة.
+                    </div>
+                </div>
+                <form id="assistantChatForm" class="d-flex gap-2">
+                    @Html.AntiForgeryToken()
+                    <input type="text" id="assistantChatInput" class="form-control" placeholder="اكتب سؤالك هنا..." autocomplete="off" />
+                    <button type="submit" class="btn btn-primary"><i class="bi bi-send"></i></button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+(function () {
+    const log = document.getElementById('assistantChatLog');
+    const form = document.getElementById('assistantChatForm');
+    const input = document.getElementById('assistantChatInput');
+
+    function appendBubble(text, who) {
+        const wrap = document.createElement('div');
+        wrap.className = 'mb-2 d-flex ' + (who === 'user' ? 'justify-content-start' : 'justify-content-end');
+        const bubble = document.createElement('div');
+        bubble.className = (who === 'user' ? 'bg-primary text-white' : 'bg-light') + ' rounded-3 px-3 py-2';
+        bubble.style.maxWidth = '85%';
+        bubble.style.whiteSpace = 'pre-line';
+        bubble.textContent = text;
+        wrap.appendChild(bubble);
+        log.appendChild(wrap);
+        log.scrollTop = log.scrollHeight;
+        return wrap;
+    }
+
+    function appendRows(rows) {
+        if (!rows || rows.length === 0) return;
+        const wrap = document.createElement('div');
+        wrap.className = 'mb-2 d-flex justify-content-end';
+        const table = document.createElement('table');
+        table.className = 'table table-sm bg-white border rounded mb-0';
+        table.style.maxWidth = '85%';
+        table.innerHTML = '<tbody>' + rows.map(r =>
+            `<tr><td class="small fw-semibold">${r.title}</td><td class="small text-muted">${r.detail}</td><td class="small">${r.value}</td></tr>`
+        ).join('') + '</tbody>';
+        wrap.appendChild(table);
+        log.appendChild(wrap);
+        log.scrollTop = log.scrollHeight;
+    }
+
+    form.addEventListener('submit', async function (e) {
+        e.preventDefault();
+        const message = input.value.trim();
+        if (!message) return;
+        appendBubble(message, 'user');
+        input.value = '';
+
+        const token = document.querySelector('#assistantChatForm input[name="__RequestVerificationToken"]')?.value;
+        try {
+            const res = await fetch('/InventoryAssistant/Ask', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'RequestVerificationToken': token || '' },
+                body: JSON.stringify({ message: message })
+            });
+            const data = await res.json();
+            appendBubble(data.reply, 'assistant');
+            appendRows(data.rows);
+        } catch (err) {
+            appendBubble('حدث خطأ أثناء الاتصال بالمساعد. حاول مرة أخرى.', 'assistant');
+        }
+    });
+})();
+</script>
+}

@@ -31,10 +31,25 @@ public record StoreSettingsDto(
     int PrinterLeftMarginMm = 2,
     int PrinterRightMarginMm = 2,
     bool PrinterAutoPrint = false,
+    // "Windows" = spool raw bytes to a printer installed/shared in Windows (USB or Windows-shared network printer).
+    // "Network" = talk directly to the printer's own IP over a raw TCP socket (most LAN/Wi-Fi thermal printers
+    // listen on port 9100) — no printer driver installation needed, works from any OS.
+    string PrinterConnectionType = "Windows",
+    string? PrinterIpAddress = null,
+    int PrinterPort = 9100,
+    bool PrinterCutPaper = true,
+    bool PrinterOpenCashDrawer = false,
     bool LoyaltyEnabled = false,
     decimal LoyaltyPointsPerCurrencyUnit = 0.1m,
     decimal LoyaltyCurrencyPerPoint = 1m,
     decimal LoyaltyMinimumPointsToRedeem = 10m,
-    int LoyaltyPointsExpiryDays = 0);
+    int LoyaltyPointsExpiryDays = 0,
+    bool WhatsAppEnabled = false,
+    string WhatsAppPhoneNumberId = "",
+    string WhatsAppAccessToken = "",
+    string? WhatsAppBusinessAccountId = null,
+    string WhatsAppApiVersion = "v20.0",
+    string? WhatsAppDefaultCountryCode = null,
+    bool WhatsAppSendOnCheckout = false);
 
 public record BackupFileDto(string FileName, string FullPath, long SizeBytes, DateTime CreatedAtUtc);

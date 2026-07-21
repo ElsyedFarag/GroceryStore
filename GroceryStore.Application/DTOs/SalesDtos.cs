@@ -7,6 +7,7 @@ public record SalesInvoiceDto(
     string InvoiceNumber,
     int? CustomerId,
     string? CustomerName,
+    string? CustomerPhone,
     DateTime Date,
     decimal SubTotal,
     decimal Discount,

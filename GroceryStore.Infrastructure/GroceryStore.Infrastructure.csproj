@@ -5,6 +5,7 @@
 		<ImplicitUsings>enable</ImplicitUsings>
 		<Nullable>enable</Nullable>
 		<RootNamespace>GroceryStore.Infrastructure</RootNamespace>
+		<AllowUnsafeBlocks>true</AllowUnsafeBlocks>
 	</PropertyGroup>
 
 	<ItemGroup>
@@ -16,6 +17,11 @@
 		<PackageReference Include="Serilog.Enrichers.Environment" Version="3.0.1" />
 		<PackageReference Include="Serilog.Sinks.Console" Version="6.1.1" />
 		<PackageReference Include="Serilog.Sinks.File" Version="7.0.0" />
+		<!-- Used only by GroceryStore.Infrastructure/Printing (ThermalReceiptRenderer) to draw
+		     receipts as a bitmap for ESC/POS thermal printing — see that file's doc comment for why.
+		     Windows-only at runtime (guarded by [SupportedOSPlatform("windows")] + OperatingSystem
+		     checks); check nuget.org for the current version matching your installed .NET SDK. -->
+		<PackageReference Include="System.Drawing.Common" Version="10.0.0" />
 	</ItemGroup>
 
 	<ItemGroup>

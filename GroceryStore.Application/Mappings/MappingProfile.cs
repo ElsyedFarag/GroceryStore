@@ -66,7 +66,8 @@ public class MappingProfile : Profile
 
         CreateMap<SalesInvoice, SalesInvoiceDto>()
             .ConstructUsing((s, ctx) => new SalesInvoiceDto(
-                s.Id, s.InvoiceNumber, s.CustomerId, s.Customer != null ? s.Customer.Name : null, s.Date,
+                s.Id, s.InvoiceNumber, s.CustomerId, s.Customer != null ? s.Customer.Name : null,
+                s.Customer != null ? s.Customer.Phone : null, s.Date,
                 s.SubTotal, s.Discount, s.TotalAmount, s.PaidAmount, s.RemainingAmount,
                 s.PaymentMethod, s.Status, s.CashierId, s.ShiftId,
                 ctx.Mapper.Map<List<SalesInvoiceItemDto>>(s.Items)));

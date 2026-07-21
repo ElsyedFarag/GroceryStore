@@ -24,6 +24,7 @@ public static class DependencyInjection
         services.AddScoped<ISalesInvoiceService, SalesInvoiceService>();
         services.AddScoped<ISalesReturnService, SalesReturnService>();
         services.AddScoped<IInventoryService, InventoryService>();
+        services.AddScoped<IInventoryAssistantService, InventoryAssistantService>();
         services.AddScoped<ICashBoxService, CashBoxService>();
         services.AddScoped<IExpenseService, ExpenseService>();
         services.AddScoped<IReportService, ReportService>();
@@ -32,6 +33,7 @@ public static class DependencyInjection
         services.AddScoped<ILoyaltyService, LoyaltyService>();
         services.AddScoped<IProductDiscountService, ProductDiscountService>();
         services.AddScoped<IAuditLogService, AuditLogService>();
+        services.AddScoped<IInvoiceWhatsAppSender, InvoiceWhatsAppSender>();
 
         return services;
     }

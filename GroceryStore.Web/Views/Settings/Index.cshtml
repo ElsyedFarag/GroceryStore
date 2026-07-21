@@ -32,6 +32,11 @@
                             <i class="bi bi-gift"></i> الولاء
                         </button>
                     </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link" id="whatsapp-tab" data-bs-toggle="tab" data-bs-target="#whatsapp" type="button" role="tab" aria-controls="whatsapp" aria-selected="false">
+                            <i class="bi bi-whatsapp"></i> واتساب
+                        </button>
+                    </li>
                 </ul>
             </div>
             <div class="card-body">
@@ -188,28 +193,58 @@
                     <!-- Printer Tab -->
                     <div class="tab-pane fade" id="printer" role="tabpanel" aria-labelledby="printer-tab">
                         <form asp-action="UpdatePrinter" method="post">
-                            <div class="alert alert-warning">
-                                <i class="bi bi-exclamation-triangle"></i> <strong>ملاحظة:</strong> الطابعة الحرارية متوفرة على Windows فقط. استخدم اسم الطابعة الدقيق من إعدادات Windows.
+                            <div class="alert alert-info">
+                                <i class="bi bi-info-circle"></i> اختر <strong>Windows</strong> لطابعة USB مركّبة على نفس الجهاز أو مُشارَكة على الشبكة باسمها في Windows،
+                                أو <strong>شبكة</strong> للطابعات التي لها عنوان IP خاص بها (أغلب طابعات الـ Wi‑Fi/Ethernet الحرارية) — لا تحتاج تثبيت تعريف (Driver) في هذه الحالة.
                             </div>
 
                             <div class="form-check mb-3">
                                 <input type="checkbox" name="thermalPrinterEnabled" value="true" @(Model.Store.ThermalPrinterEnabled ? "checked" : "") class="form-check-input" id="thermalPrinterEnabled" onchange="togglePrinterFields()" />
                                 <label class="form-check-label" for="thermalPrinterEnabled">
-                                    <strong>تفعيل الطابعة الحرارية 80 مم</strong>
+                                    <strong>تفعيل الطابعة الحرارية</strong>
                                 </label>
                             </div>
 
                             <div id="printerFields" style="display:@(Model.Store.ThermalPrinterEnabled ? "block" : "none");">
                                 <div class="mb-3">
-                                    <label class="form-label">اسم الطابعة</label>
+                                    <label class="form-label d-block">نوع الاتصال</label>
+                                    <div class="btn-group" role="group">
+                                        <input type="radio" class="btn-check" name="printerConnectionType" id="connWindows" value="Windows" autocomplete="off"
+                                               @(Model.Store.PrinterConnectionType != "Network" ? "checked" : "") onchange="toggleConnectionFields()" />
+                                        <label class="btn btn-outline-primary" for="connWindows"><i class="bi bi-windows"></i> طابعة Windows (USB)</label>
+
+                                        <input type="radio" class="btn-check" name="printerConnectionType" id="connNetwork" value="Network" autocomplete="off"
+                                               @(Model.Store.PrinterConnectionType == "Network" ? "checked" : "") onchange="toggleConnectionFields()" />
+                                        <label class="btn btn-outline-primary" for="connNetwork"><i class="bi bi-ethernet"></i> طابعة شبكة (IP)</label>
+                                    </div>
+                                </div>
+
+                                <div id="windowsPrinterFields" class="mb-3" style="display:@(Model.Store.PrinterConnectionType != "Network" ? "block" : "none");">
+                                    <label class="form-label">اسم الطابعة في Windows</label>
                                     <input type="text" name="thermalPrinterName" value="@Model.Store.ThermalPrinterName" class="form-control" placeholder="Xprinter-80-001" />
-                                    <div class="form-text">مثال: "Xprinter-80-001" أو "Zebra ZD410". تحقق من الاسم الدقيق في إعدادات Windows → الأجهزة والطابعات</div>
+                                    <div class="form-text">تحقق من الاسم الدقيق في إعدادات Windows → الأجهزة والطابعات (نفس الاسم كما يظهر هناك تمامًا)</div>
+                                </div>
+
+                                <div id="networkPrinterFields" class="row g-2 mb-3" style="display:@(Model.Store.PrinterConnectionType == "Network" ? "flex" : "none");">
+                                    <div class="col-md-8">
+                                        <label class="form-label">عنوان IP الخاص بالطابعة</label>
+                                        <input type="text" name="printerIpAddress" value="@Model.Store.PrinterIpAddress" class="form-control" placeholder="192.168.1.50" />
+                                        <div class="form-text">يظهر عادة بطباعة صفحة اختبار من زر الطابعة نفسها، أو من شاشة إعدادات الشبكة فيها.</div>
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label class="form-label">المنفذ (Port)</label>
+                                        <input type="number" name="printerPort" value="@Model.Store.PrinterPort" class="form-control" min="1" max="65535" />
+                                        <div class="form-text">الافتراضي 9100 لمعظم الطابعات</div>
+                                    </div>
                                 </div>
 
                                 <div class="row g-2 mb-3">
                                     <div class="col-md-4">
-                                        <label class="form-label">عرض الصفحة (مم)</label>
-                                        <input type="number" name="printerPageWidthMm" value="@Model.Store.PrinterPageWidthMm" class="form-control" min="50" max="120" />
+                                        <label class="form-label">عرض الورق (مم)</label>
+                                        <select name="printerPageWidthMm" class="form-select">
+                                            <option value="58" selected="@(Model.Store.PrinterPageWidthMm == 58)">58 مم</option>
+                                            <option value="80" selected="@(Model.Store.PrinterPageWidthMm != 58)">80 مم</option>
+                                        </select>
                                     </div>
                                     <div class="col-md-4">
                                         <label class="form-label">الهامش الأيسر (مم)</label>
@@ -221,16 +256,34 @@
                                     </div>
                                 </div>
 
-                                <div class="form-check mb-3">
+                                <div class="form-check mb-2">
                                     <input type="checkbox" name="printerAutoPrint" value="true" @(Model.Store.PrinterAutoPrint ? "checked" : "") class="form-check-input" id="printerAutoPrint" />
                                     <label class="form-check-label" for="printerAutoPrint">
                                         طباعة تلقائية بعد إنهاء البيع (بدون معاينة)
+                                    </label>
+                                </div>
+                                <div class="form-check mb-2">
+                                    <input type="checkbox" name="printerCutPaper" value="true" @(Model.Store.PrinterCutPaper ? "checked" : "") class="form-check-input" id="printerCutPaper" />
+                                    <label class="form-check-label" for="printerCutPaper">
+                                        قص الورق تلقائيًا بعد كل إيصال (يتطلب طابعة بها سكينة قص آلي)
+                                    </label>
+                                </div>
+                                <div class="form-check mb-3">
+                                    <input type="checkbox" name="printerOpenCashDrawer" value="true" @(Model.Store.PrinterOpenCashDrawer ? "checked" : "") class="form-check-input" id="printerOpenCashDrawer" />
+                                    <label class="form-check-label" for="printerOpenCashDrawer">
+                                        فتح درج النقدية تلقائيًا بعد كل عملية بيع (يتطلب توصيل الدرج بمنفذ الطابعة)
                                     </label>
                                 </div>
 
                                 <button type="submit" class="btn btn-primary"><i class="bi bi-check-circle"></i> حفظ إعدادات الطابعة</button>
                             </div>
                         </form>
+                        <div id="testPrintSection" style="display:@(Model.Store.ThermalPrinterEnabled ? "block" : "none");" class="mt-3">
+                            <form asp-action="TestPrint" method="post" class="d-inline">
+                                <button type="submit" class="btn btn-outline-secondary"><i class="bi bi-printer"></i> طباعة تجريبية</button>
+                            </form>
+                            <div class="form-text d-inline-block ms-2">يرسل إيصالاً قصيرًا للتأكد من صحة الإعدادات قبل الاعتماد عليها في البيع الفعلي.</div>
+                        </div>
                     </div>
 
                     <!-- Loyalty Tab -->
@@ -277,6 +330,72 @@
 
                                 <button type="submit" class="btn btn-primary"><i class="bi bi-check-circle"></i> حفظ إعدادات الولاء</button>
                             </div>
+                        </form>
+                    </div>
+
+                    <!-- WhatsApp Tab -->
+                    <div class="tab-pane fade" id="whatsapp" role="tabpanel" aria-labelledby="whatsapp-tab">
+                        <form asp-action="UpdateWhatsApp" method="post">
+                            <div class="alert alert-info">
+                                <i class="bi bi-info-circle"></i> يستخدم هذا التكامل <strong>Meta WhatsApp Cloud API</strong> الرسمي لإرسال الفواتير (نص + ملف PDF) لهاتف العميل المسجّل.
+                                يمكن الحصول على "Phone Number ID" و"Access Token" من
+                                <a href="https://developers.facebook.com/docs/whatsapp/cloud-api/get-started" target="_blank" rel="noopener">لوحة تحكم Meta for Developers</a>.
+                            </div>
+
+                            <div class="form-check mb-3">
+                                <input type="checkbox" name="whatsAppEnabled" value="true" @(Model.Store.WhatsAppEnabled ? "checked" : "") class="form-check-input" id="whatsAppEnabled" onchange="toggleWhatsAppFields()" />
+                                <label class="form-check-label" for="whatsAppEnabled">
+                                    <strong>تفعيل تكامل واتساب</strong>
+                                </label>
+                            </div>
+
+                            <div id="whatsAppFields" style="display:@(Model.Store.WhatsAppEnabled ? "block" : "none");">
+                                <div class="row g-2 mb-3">
+                                    <div class="col-md-6">
+                                        <label class="form-label">معرّف رقم الهاتف (Phone Number ID)</label>
+                                        <input type="text" name="whatsAppPhoneNumberId" value="@Model.Store.WhatsAppPhoneNumberId" class="form-control" />
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label class="form-label">رمز الوصول (Access Token)</label>
+                                        <input type="password" name="whatsAppAccessToken" value="@Model.Store.WhatsAppAccessToken" class="form-control" />
+                                        <div class="form-text">يُفضّل استخدام رمز وصول دائم (System User Token) بدلاً من الرمز المؤقت (24 ساعة).</div>
+                                    </div>
+                                </div>
+
+                                <div class="row g-2 mb-3">
+                                    <div class="col-md-4">
+                                        <label class="form-label">معرّف حساب واتساب للأعمال (اختياري)</label>
+                                        <input type="text" name="whatsAppBusinessAccountId" value="@Model.Store.WhatsAppBusinessAccountId" class="form-control" />
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label class="form-label">إصدار Graph API</label>
+                                        <input type="text" name="whatsAppApiVersion" value="@Model.Store.WhatsAppApiVersion" class="form-control" placeholder="v20.0" />
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label class="form-label">كود الدولة الافتراضي</label>
+                                        <input type="text" name="whatsAppDefaultCountryCode" value="@Model.Store.WhatsAppDefaultCountryCode" class="form-control" placeholder="20" />
+                                        <div class="form-text">بدون "+"، يُستخدم لتحويل أرقام العملاء المحلية (مثل 01xxxxxxxxx) للصيغة الدولية.</div>
+                                    </div>
+                                </div>
+
+                                <div class="form-check mb-3">
+                                    <input type="checkbox" name="whatsAppSendOnCheckout" value="true" @(Model.Store.WhatsAppSendOnCheckout ? "checked" : "") class="form-check-input" id="whatsAppSendOnCheckout" />
+                                    <label class="form-check-label" for="whatsAppSendOnCheckout">
+                                        إرسال الفاتورة تلقائياً على واتساب العميل بعد إتمام كل عملية بيع
+                                    </label>
+                                    <div class="form-text">بالإضافة لذلك، يمكن دائماً إعادة إرسال أي فاتورة يدوياً من صفحة تفاصيلها.</div>
+                                </div>
+
+                                <button type="submit" class="btn btn-primary"><i class="bi bi-check-circle"></i> حفظ إعدادات واتساب</button>
+                            </div>
+                        </form>
+
+                        <hr />
+
+                        <h6 class="mb-2">إرسال رسالة تجريبية</h6>
+                        <form asp-action="TestWhatsApp" method="post" class="d-flex gap-2">
+                            <input type="text" name="testPhoneNumber" class="form-control" placeholder="01012345678" style="max-width:260px" />
+                            <button type="submit" class="btn btn-outline-success"><i class="bi bi-send"></i> إرسال اختبار</button>
                         </form>
                     </div>
                 </div>
@@ -344,9 +463,19 @@
     function togglePrinterFields() {
         const isEnabled = document.getElementById('thermalPrinterEnabled').checked;
         document.getElementById('printerFields').style.display = isEnabled ? 'block' : 'none';
+        document.getElementById('testPrintSection').style.display = isEnabled ? 'block' : 'none';
+    }
+    function toggleConnectionFields() {
+        const isNetwork = document.getElementById('connNetwork').checked;
+        document.getElementById('windowsPrinterFields').style.display = isNetwork ? 'none' : 'block';
+        document.getElementById('networkPrinterFields').style.display = isNetwork ? 'flex' : 'none';
     }
     function toggleLoyaltyFields() {
         const isEnabled = document.getElementById('loyaltyEnabled').checked;
         document.getElementById('loyaltyFields').style.display = isEnabled ? 'block' : 'none';
+    }
+    function toggleWhatsAppFields() {
+        const isEnabled = document.getElementById('whatsAppEnabled').checked;
+        document.getElementById('whatsAppFields').style.display = isEnabled ? 'block' : 'none';
     }
 </script>

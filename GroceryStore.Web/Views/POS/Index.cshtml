@@ -11,10 +11,35 @@
                 <div class="input-group input-group-lg">
                     <span class="input-group-text bg-primary text-white"><i class="bi bi-barcode"></i></span>
                     <input type="text" id="scanInput" class="form-control form-control-lg" placeholder="امسح الباركود أو ابحث..." autofocus autocomplete="off" />
+                    <button class="btn btn-outline-primary" type="button" id="cameraScanBtn" title="مسح بالكاميرا">
+                        <i class="bi bi-camera"></i>
+                    </button>
+                    <button class="btn btn-outline-secondary" type="button" id="openDrawerBtn" title="فتح درج النقدية">
+                        <i class="bi bi-cash-coin"></i>
+                    </button>
                 </div>
-                <small class="text-muted d-block mt-2">💡 اضغط Tab/Enter بعد الباركود | البحث التلقائي للنصوص</small>
+                <small class="text-muted d-block mt-2">💡 اضغط Tab/Enter بعد الباركود | البحث التلقائي للنصوص | 📷 استخدم زر الكاميرا للمسح بدون جهاز سكانر</small>
             </div>
         </div>
+
+        <!-- Camera barcode-scan overlay: a fallback for tablets/phones with no physical scanner.
+             Uses the browser's built-in BarcodeDetector API (Chrome/Edge/Android WebView) — no
+             external library needed. Hidden entirely on browsers that don't support it. -->
+        <div id="cameraScanModal" class="modal" tabindex="-1" style="display:none; background:rgba(0,0,0,.6);">
+            <div class="modal-dialog modal-dialog-centered">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h6 class="modal-title"><i class="bi bi-camera"></i> وجّه الكاميرا نحو الباركود</h6>
+                        <button type="button" class="btn-close" onclick="closeCameraScan()"></button>
+                    </div>
+                    <div class="modal-body text-center">
+                        <video id="cameraScanVideo" style="width:100%; border-radius:8px; background:#000;" playsinline autoplay muted></video>
+                        <div id="cameraScanStatus" class="text-muted small mt-2">جارِ تشغيل الكاميرا...</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
         <div class="row g-2" id="productGrid" style="max-height: 70vh; overflow-y:auto;"></div>
     </div>
 
@@ -224,24 +249,13 @@
                 e.preventDefault();
                 const term = e.target.value.trim();
                 if (term.length > 0) {
-                    try {
-                        // Try barcode lookup first (plain barcodes, short weight-item codes, or full weight-embedded scale codes)
-                        if (/^\d{5,14}$/.test(term)) {
-                            const res = await fetch(`/POS/GetProductByBarcode?barcode=${encodeURIComponent(term)}`);
-                            if (res.ok) {
-                                const product = await res.json();
-                                productsById[product.id] = product;
-                                addToCart(product.id, product.presetQuantity ?? null);
-                                playBeep(1000, 100); // Success beep
-                                e.target.value = '';
-                                return;
-                            }
-                        }
-                        // Fall back to text search
-                        searchProducts(term);
-                    } catch (err) {
-                        console.error('Barcode lookup failed:', err);
+                    // Try barcode lookup first (plain barcodes, short weight-item codes, or full weight-embedded scale codes)
+                    if (/^\d{5,14}$/.test(term)) {
+                        const found = await lookupAndAddBarcode(term);
+                        if (found) { e.target.value = ''; return; }
                     }
+                    // Fall back to text search
+                    searchProducts(term);
                 }
                 e.target.value = '';
             }
@@ -331,7 +345,115 @@
             cart = [];
             renderCart();
             window.open(data.receiptUrl, '_blank');
-            toast('تم إتمام عملية البيع بنجاح');
+            if (data.whatsAppSent === true) {
+                toast('تم إتمام عملية البيع وإرسال الفاتورة عبر واتساب');
+            } else if (data.whatsAppSent === false) {
+                toast('تم إتمام عملية البيع، لكن فشل إرسال الفاتورة عبر واتساب', 'error');
+            } else {
+                toast('تم إتمام عملية البيع بنجاح');
+            }
+        });
+        // ---- Camera barcode scanning (fallback for devices without a physical scanner) ----
+        // Uses the native BarcodeDetector API where available (Chrome/Edge/Android WebView).
+        // Detected codes are fed through the exact same lookup path as a keyboard-wedge scan,
+        // so pricing/stock/weight-barcode handling stays identical either way.
+        let cameraStream = null;
+        let cameraDetectLoop = null;
+
+        async function lookupAndAddBarcode(term) {
+            try {
+                const res = await fetch(`/POS/GetProductByBarcode?barcode=${encodeURIComponent(term)}`);
+                if (res.ok) {
+                    const product = await res.json();
+                    productsById[product.id] = product;
+                    addToCart(product.id, product.presetQuantity ?? null);
+                    playBeep(1000, 100);
+                    return true;
+                }
+            } catch (err) {
+                console.error('Barcode lookup failed:', err);
+            }
+            return false;
+        }
+
+        document.getElementById('cameraScanBtn').addEventListener('click', openCameraScan);
+
+        async function openCameraScan() {
+            if (!('BarcodeDetector' in window)) {
+                toast('المسح بالكاميرا غير مدعوم في هذا المتصفح، استخدم جهاز سكانر أو متصفح Chrome/Edge.', 'error');
+                return;
+            }
+
+            const modal = document.getElementById('cameraScanModal');
+            const video = document.getElementById('cameraScanVideo');
+            const status = document.getElementById('cameraScanStatus');
+            modal.style.display = 'flex';
+
+            try {
+                cameraStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+                video.srcObject = cameraStream;
+                status.textContent = 'جارِ البحث عن باركود...';
+
+                const detector = new BarcodeDetector({
+                    formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128', 'code_39', 'qr_code']
+                });
+
+                cameraDetectLoop = setInterval(async () => {
+                    if (video.readyState < 2) return;
+                    try {
+                        const codes = await detector.detect(video);
+                        if (codes.length > 0) {
+                            const value = codes[0].rawValue?.trim();
+                            if (value) {
+                                status.textContent = `تم العثور على: ${value}`;
+                                const found = await lookupAndAddBarcode(value);
+                                if (found) {
+                                    closeCameraScan();
+                                } else {
+                                    status.textContent = `لم يتم العثور على منتج بالباركود ${value} — استمر المسح...`;
+                                }
+                            }
+                        }
+                    } catch (e) {
+                        // A single failed detection frame isn't fatal — keep scanning.
+                    }
+                }, 350);
+            } catch (err) {
+                status.textContent = 'تعذر الوصول إلى الكاميرا. تأكد من منح الإذن اللازم.';
+                console.error('Camera access failed:', err);
+            }
+        }
+
+        function closeCameraScan() {
+            document.getElementById('cameraScanModal').style.display = 'none';
+            if (cameraDetectLoop) { clearInterval(cameraDetectLoop); cameraDetectLoop = null; }
+            if (cameraStream) { cameraStream.getTracks().forEach(t => t.stop()); cameraStream = null; }
+            document.getElementById('scanInput').focus();
+        }
+
+        // Hide the camera-scan button entirely on browsers without BarcodeDetector support,
+        // since a physical/keyboard-wedge scanner remains the primary, always-available path.
+        if (!('BarcodeDetector' in window)) {
+            document.getElementById('cameraScanBtn').style.display = 'none';
+        }
+
+        // ---- Cash drawer ----
+        document.getElementById('openDrawerBtn').addEventListener('click', async () => {
+            const token = document.querySelector('input[name="__RequestVerificationToken"]')?.value;
+            try {
+                const res = await fetch('/POS/OpenCashDrawer', {
+                    method: 'POST',
+                    headers: { 'RequestVerificationToken': token || '' }
+                });
+                if (!res.ok) {
+                    const err = await res.json();
+                    toast((err.errors || ['تعذر فتح الدرج']).join(' '), 'error');
+                    return;
+                }
+                toast('تم إرسال أمر فتح الدرج.');
+            } catch (e) {
+                toast('تعذر الاتصال بالطابعة لفتح الدرج.', 'error');
+            }
         });
     </script>
 }

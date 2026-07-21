@@ -13,6 +13,8 @@
     </div>
 </div>
 
+@await Component.InvokeAsync("InventoryAssistantWidget")
+
 <form method="get" class="row g-2 mb-3">
     <div class="col-md-4"><input type="text" name="search" value="@ViewBag.Search" class="form-control" placeholder="بحث بالاسم أو الباركود..." /></div>
     <div class="col-md-2"><button type="submit" class="btn btn-outline-primary w-100"><i class="bi bi-search"></i> بحث</button></div>

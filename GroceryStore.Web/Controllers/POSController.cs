@@ -19,6 +19,8 @@ public class POSController : Controller
     private readonly ICashBoxService _cashBoxService;
     private readonly IShiftService _shiftService;
     private readonly IAppSettingsService _settingsService;
+    private readonly IThermalPrinterService _thermalPrinterService;
+    private readonly IInvoiceWhatsAppSender _whatsAppSender;
     private readonly UserManager<ApplicationUser> _userManager;
     private readonly ILogger<POSController> _logger;
     public POSController(
@@ -28,6 +30,8 @@ public class POSController : Controller
         ICashBoxService cashBoxService,
         IShiftService shiftService,
         IAppSettingsService settingsService,
+        IThermalPrinterService thermalPrinterService,
+        IInvoiceWhatsAppSender whatsAppSender,
         UserManager<ApplicationUser> userManager,
         ILogger<POSController> logger)
     {
@@ -37,6 +41,8 @@ public class POSController : Controller
         _cashBoxService = cashBoxService;
         _shiftService = shiftService;
         _settingsService = settingsService;
+        _thermalPrinterService = thermalPrinterService;
+        _whatsAppSender = whatsAppSender;
         _userManager = userManager;
         _logger = logger;
     }
@@ -102,7 +108,28 @@ public class POSController : Controller
         if (!result.Succeeded)
             return BadRequest(new { errors = result.Errors });
 
-        return Ok(new { invoiceId = result.Data!.Id, receiptUrl = Url.Action(nameof(Receipt), new { id = result.Data.Id }) });
+        // Fire the automatic WhatsApp send (Settings → واتساب → إرسال تلقائي بعد كل عملية بيع).
+        // Never let a WhatsApp failure roll back or fail an otherwise-successful sale — it's
+        // best-effort and can always be retried from the invoice's "إرسال عبر واتساب" button.
+        bool? whatsAppSent = null;
+        try
+        {
+            var store = await _settingsService.GetAsync(ct);
+            if (store.WhatsAppSendOnCheckout)
+            {
+                var sendResult = await _whatsAppSender.SendSalesInvoiceAsync(result.Data!.Id, ct);
+                whatsAppSent = sendResult.Succeeded;
+                if (!sendResult.Succeeded)
+                    _logger.LogWarning("Automatic WhatsApp send failed for invoice {InvoiceId}: {Errors}", result.Data!.Id, string.Join(" ", sendResult.Errors));
+            }
+        }
+        catch (Exception ex)
+        {
+            whatsAppSent = false;
+            _logger.LogError(ex, "Automatic WhatsApp send threw for invoice {InvoiceId}.", result.Data!.Id);
+        }
+
+        return Ok(new { invoiceId = result.Data!.Id, receiptUrl = Url.Action(nameof(Receipt), new { id = result.Data.Id }), whatsAppSent });
     }
 
     public async Task<IActionResult> Receipt(int id, CancellationToken ct)
@@ -130,19 +157,32 @@ public class POSController : Controller
         var invoice = await _salesInvoiceService.GetByIdAsync(request.InvoiceId, ct);
         if (invoice is null) return NotFound();
 
-        var store = await _settingsService.GetAsync(ct);
-        if (!store.ThermalPrinterEnabled || string.IsNullOrWhiteSpace(store.ThermalPrinterName))
-            return BadRequest("الطابعة الحرارية غير مفعلة.");
+        string? cashierName = null;
+        if (!string.IsNullOrWhiteSpace(invoice.CashierId))
+        {
+            var cashier = await _userManager.FindByIdAsync(invoice.CashierId);
+            cashierName = cashier?.FullName;
+        }
 
-        // Log the thermal print request; actual ESC/POS printing would require:
-        // 1. SharpESCPOS library or similar for direct printer communication
-        // 2. Windows GDI calls (RawPrinterHelper for direct printer output)
-        // 3. A separate Windows service handling print jobs
-        // For MVP, this logs and returns success — can be enhanced later.
-        _logger.LogInformation("Thermal print request for invoice {InvoiceId} on printer '{PrinterName}'.", 
-            request.InvoiceId, store.ThermalPrinterName);
+        var result = await _thermalPrinterService.PrintReceiptAsync(invoice, cashierName, ct);
+        if (!result.Succeeded)
+            return BadRequest(new { errors = result.Errors });
 
         return Ok(new { success = true, message = "تم إرسال الإيصال إلى الطابعة الحرارية." });
+    }
+
+    /// <summary>Kicks the cash drawer open through the receipt printer's drawer port, without printing
+    /// anything — used by a standalone "فتح الدرج" button on the POS screen (e.g. for cash refunds
+    /// or opening the till at the start of a shift).</summary>
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> OpenCashDrawer(CancellationToken ct)
+    {
+        var result = await _thermalPrinterService.OpenCashDrawerAsync(ct);
+        if (!result.Succeeded)
+            return BadRequest(new { errors = result.Errors });
+
+        return Ok(new { success = true });
     }
 
     public class PrintRequest

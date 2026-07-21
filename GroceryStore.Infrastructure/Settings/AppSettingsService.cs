@@ -37,6 +37,7 @@ public class AppSettingsService : IAppSettingsService
         var email = root["Email"]?.AsObject();
         var printer = root["Printer"]?.AsObject();
         var loyalty = root["Loyalty"]?.AsObject();
+        var whatsApp = root["WhatsApp"]?.AsObject();
 
         var emailAdminRecipients = email?["AdminRecipients"]?.AsArray()
             ?.Select(r => r?.GetValue<string>() ?? "")
@@ -69,11 +70,23 @@ public class AppSettingsService : IAppSettingsService
             PrinterLeftMarginMm: printer?["LeftMarginMm"]?.GetValue<int>() ?? 2,
             PrinterRightMarginMm: printer?["RightMarginMm"]?.GetValue<int>() ?? 2,
             PrinterAutoPrint: printer?["AutoPrintReceipt"]?.GetValue<bool>() ?? false,
+            PrinterConnectionType: printer?["ConnectionType"]?.GetValue<string>() ?? "Windows",
+            PrinterIpAddress: printer?["IpAddress"]?.GetValue<string>(),
+            PrinterPort: printer?["Port"]?.GetValue<int>() ?? 9100,
+            PrinterCutPaper: printer?["CutPaper"]?.GetValue<bool>() ?? true,
+            PrinterOpenCashDrawer: printer?["OpenCashDrawer"]?.GetValue<bool>() ?? false,
             LoyaltyEnabled: loyalty?["Enabled"]?.GetValue<bool>() ?? false,
             LoyaltyPointsPerCurrencyUnit: loyalty?["PointsPerCurrencyUnit"]?.GetValue<decimal>() ?? 0.1m,
             LoyaltyCurrencyPerPoint: loyalty?["CurrencyPerPoint"]?.GetValue<decimal>() ?? 1m,
             LoyaltyMinimumPointsToRedeem: loyalty?["MinimumPointsToRedeem"]?.GetValue<decimal>() ?? 10m,
-            LoyaltyPointsExpiryDays: loyalty?["PointsExpiryDays"]?.GetValue<int>() ?? 0);
+            LoyaltyPointsExpiryDays: loyalty?["PointsExpiryDays"]?.GetValue<int>() ?? 0,
+            WhatsAppEnabled: whatsApp?["Enabled"]?.GetValue<bool>() ?? false,
+            WhatsAppPhoneNumberId: whatsApp?["PhoneNumberId"]?.GetValue<string>() ?? "",
+            WhatsAppAccessToken: whatsApp?["AccessToken"]?.GetValue<string>() ?? "",
+            WhatsAppBusinessAccountId: whatsApp?["BusinessAccountId"]?.GetValue<string>(),
+            WhatsAppApiVersion: whatsApp?["ApiVersion"]?.GetValue<string>() ?? "v20.0",
+            WhatsAppDefaultCountryCode: whatsApp?["DefaultCountryCode"]?.GetValue<string>(),
+            WhatsAppSendOnCheckout: whatsApp?["SendOnCheckout"]?.GetValue<bool>() ?? false);
     }
 
     public async Task UpdateAsync(StoreSettingsDto settings, CancellationToken ct = default)
@@ -122,6 +135,11 @@ public class AppSettingsService : IAppSettingsService
             printer["LeftMarginMm"] = settings.PrinterLeftMarginMm;
             printer["RightMarginMm"] = settings.PrinterRightMarginMm;
             printer["AutoPrintReceipt"] = settings.PrinterAutoPrint;
+            printer["ConnectionType"] = settings.PrinterConnectionType;
+            printer["IpAddress"] = settings.PrinterIpAddress ?? "";
+            printer["Port"] = settings.PrinterPort;
+            printer["CutPaper"] = settings.PrinterCutPaper;
+            printer["OpenCashDrawer"] = settings.PrinterOpenCashDrawer;
             root["Printer"] = printer;
 
             var loyalty = root["Loyalty"]?.AsObject() ?? new JsonObject();
@@ -131,6 +149,16 @@ public class AppSettingsService : IAppSettingsService
             loyalty["MinimumPointsToRedeem"] = settings.LoyaltyMinimumPointsToRedeem;
             loyalty["PointsExpiryDays"] = settings.LoyaltyPointsExpiryDays;
             root["Loyalty"] = loyalty;
+
+            var whatsApp = root["WhatsApp"]?.AsObject() ?? new JsonObject();
+            whatsApp["Enabled"] = settings.WhatsAppEnabled;
+            whatsApp["PhoneNumberId"] = settings.WhatsAppPhoneNumberId;
+            whatsApp["AccessToken"] = settings.WhatsAppAccessToken;
+            whatsApp["BusinessAccountId"] = settings.WhatsAppBusinessAccountId ?? "";
+            whatsApp["ApiVersion"] = string.IsNullOrWhiteSpace(settings.WhatsAppApiVersion) ? "v20.0" : settings.WhatsAppApiVersion;
+            whatsApp["DefaultCountryCode"] = settings.WhatsAppDefaultCountryCode ?? "";
+            whatsApp["SendOnCheckout"] = settings.WhatsAppSendOnCheckout;
+            root["WhatsApp"] = whatsApp;
 
             var json = root.ToJsonString(new JsonSerializerOptions { WriteIndented = true });
             await File.WriteAllTextAsync(_appSettingsPath, json, ct);
