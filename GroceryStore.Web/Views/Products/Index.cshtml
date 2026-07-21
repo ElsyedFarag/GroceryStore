@@ -6,7 +6,12 @@
 
 <div class="d-flex justify-content-between align-items-center mb-4">
     <h3><i class="bi bi-box-seam"></i> المنتجات</h3>
-    <a asp-action="Create" class="btn btn-primary"><i class="bi bi-plus-lg"></i> إضافة منتج</a>
+    <div class="d-flex gap-2">
+        <button type="button" id="print-barcode-btn" class="btn btn-outline-secondary">
+            <i class="bi bi-upc-scan"></i> طباعة باركود
+        </button>
+        <a asp-action="Create" class="btn btn-primary"><i class="bi bi-plus-lg"></i> إضافة منتج</a>
+    </div>
 </div>
 
 <form method="get" class="row g-2 mb-3 align-items-center">
@@ -32,6 +37,7 @@
         <table class="table table-hover align-middle">
             <thead>
                 <tr>
+                    <th style="width:36px;"><input type="checkbox" id="select-all-products" title="تحديد الكل" /></th>
                     <th></th><th>الاسم</th><th>الباركود</th><th>الصنف</th>
                     <th>سعر الشراء</th><th>سعر البيع</th><th>المخزون</th><th>الصلاحية</th><th class="text-end">إجراءات</th>
                 </tr>
@@ -40,6 +46,7 @@
                 @foreach (var p in Model.Items)
                 {
                     <tr class="@(p.IsExpired ? "table-danger" : p.IsNearExpiry ? "table-warning" : p.IsLowStock ? "table-warning" : "")">
+                        <td><input type="checkbox" name="ids" value="@p.Id" class="product-select-checkbox" /></td>
                         <td>
                             @if (!string.IsNullOrEmpty(p.ImagePath))
                             {
@@ -77,6 +84,7 @@
                             }
                         </td>
                         <td class="text-end">
+                            <a asp-controller="BarcodeLabels" asp-action="Prepare" asp-route-ids="@p.Id" class="btn btn-sm btn-outline-secondary" title="طباعة باركود"><i class="bi bi-upc-scan"></i></a>
                             <a asp-action="Edit" asp-route-id="@p.Id" class="btn btn-sm btn-outline-primary"><i class="bi bi-pencil"></i></a>
                             <form asp-action="Delete" asp-route-id="@p.Id" method="post" class="d-inline" onsubmit="return confirmDelete(event)">
                                 <button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i></button>
@@ -102,3 +110,21 @@
         }
     </div>
 </div>
+
+@section Scripts {
+    <script>
+        document.getElementById('select-all-products')?.addEventListener('change', function () {
+            document.querySelectorAll('.product-select-checkbox').forEach(cb => cb.checked = this.checked);
+        });
+
+        document.getElementById('print-barcode-btn')?.addEventListener('click', function () {
+            const ids = Array.from(document.querySelectorAll('.product-select-checkbox:checked')).map(cb => cb.value);
+            if (ids.length === 0) {
+                alert('من فضلك اختر منتجًا واحدًا على الأقل لطباعة الباركود.');
+                return;
+            }
+            const query = ids.map(id => 'ids=' + encodeURIComponent(id)).join('&');
+            window.location.href = '@Url.Action("Prepare", "BarcodeLabels")' + '?' + query;
+        });
+    </script>
+}

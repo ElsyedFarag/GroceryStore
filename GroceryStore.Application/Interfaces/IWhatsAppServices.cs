@@ -8,6 +8,9 @@ namespace GroceryStore.Application.Interfaces;
 public interface IInvoicePdfService
 {
     byte[] GenerateSalesInvoicePdf(SalesInvoiceDto invoice, StoreSettingsDto store);
+
+    /// <summary>Renders a customer's account statement (transaction lines + running balance) as an A4 PDF.</summary>
+    byte[] GenerateCustomerStatementPdf(CustomerStatementDto statement, StoreSettingsDto store);
 }
 
 /// <summary>
@@ -32,4 +35,14 @@ public interface IWhatsAppService
 public interface IInvoiceWhatsAppSender
 {
     Task<Result> SendSalesInvoiceAsync(int invoiceId, CancellationToken ct = default);
+}
+
+/// <summary>
+/// Sends a customer's account statement (كشف حساب العميل) to their WhatsApp: builds the
+/// statement PDF from ICustomerService.GetStatementAsync and delivers it through IWhatsAppService.
+/// Used from the manual "إرسال كشف الحساب" button on the customer statement page.
+/// </summary>
+public interface ICustomerStatementSender
+{
+    Task<Result> SendStatementAsync(int customerId, ReportDateRangeDto? range = null, CancellationToken ct = default);
 }

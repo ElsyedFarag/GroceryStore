@@ -1,0 +1,88 @@
+﻿@using GroceryStore.Application.Common
+@model List<GroceryStore.Web.Models.BarcodeLabelItemViewModel>
+@{
+    Layout = null;
+}
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="utf-8" />
+    <title>طباعة باركود المنتجات</title>
+    <style>
+        * { box-sizing: border-box; }
+        body { font-family: Tahoma, Arial, sans-serif; margin: 0; padding: 16px; background: #f4f4f4; }
+
+        .toolbar { margin-bottom: 16px; display: flex; gap: 8px; }
+        .toolbar button, .toolbar a {
+            padding: 8px 16px; border: 1px solid #333; background: #fff; border-radius: 4px;
+            cursor: pointer; text-decoration: none; color: #333; font-size: 14px;
+        }
+
+        .labels-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 4mm;
+            background: #fff;
+            padding: 8mm;
+        }
+
+        .label {
+            border: 1px dashed #999;
+            padding: 3mm;
+            text-align: center;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 30mm;
+            break-inside: avoid;
+        }
+
+        .label .name {
+            font-size: 11px; font-weight: bold; max-width: 100%;
+            overflow: hidden; white-space: nowrap; text-overflow: ellipsis; margin-bottom: 2px;
+        }
+
+        .label .price { font-size: 13px; font-weight: bold; margin-top: 2px; }
+        .label .no-barcode { font-size: 11px; color: #444; font-family: monospace; padding: 8px 0; }
+        .label svg { max-width: 100%; height: auto; }
+
+        @@media print {
+            body { background: #fff; padding: 0; }
+            .toolbar { display: none; }
+            .labels-grid { padding: 0; }
+            .label { border: 1px solid #ccc; }
+            @@page { size: A4; margin: 10mm; }
+        }
+    </style>
+</head>
+<body>
+    <div class="toolbar">
+        <button onclick="window.print()">🖨️ طباعة</button>
+        <a href="javascript:history.back()">رجوع</a>
+    </div>
+
+    <div class="labels-grid">
+        @foreach (var item in Model)
+        {
+            var svg = Ean13SvgRenderer.RenderSvg(item.Barcode);
+
+            for (var q = 0; q < item.Quantity; q++)
+            {
+                <div class="label">
+                    <div class="name">@item.Name</div>
+                    @if (svg is not null)
+                    {
+                        @Html.Raw(svg)
+                    }
+                    else
+                    {
+                        <div class="no-barcode">@item.Barcode</div>
+                    }
+                    <div class="price">@item.Price.ToString("C")</div>
+                </div>
+            }
+        }
+    </div>
+</body>
+</html>

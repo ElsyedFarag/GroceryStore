@@ -1,0 +1,54 @@
+@using GroceryStore.Application.DTOs
+@model IReadOnlyList<NotificationDto>
+
+@{
+    var count = Model.Count;
+}
+
+<div class="dropdown notif-dropdown">
+    <button class="btn btn-icon position-relative" type="button" data-bs-toggle="dropdown" aria-expanded="false" title="الرسائل">
+        <i class="bi bi-envelope"></i>
+        @if (count > 0)
+        {
+            <span class="notif-badge">@(count > 9 ? "9+" : count.ToString())</span>
+        }
+    </button>
+    <div class="dropdown-menu dropdown-menu-end notif-menu p-0" style="width: 340px;">
+        <div class="notif-header">
+            <span>الرسائل</span>
+            @if (count > 0)
+            {
+                <span class="badge bg-danger-subtle text-danger">@count غير مقروءة</span>
+            }
+        </div>
+        <div class="notif-body">
+            @if (count == 0)
+            {
+                <div class="text-center text-muted py-4 small">
+                    <i class="bi bi-envelope-open fs-3 d-block mb-1"></i>
+                    لا توجد رسائل جديدة
+                </div>
+            }
+            else
+            {
+                foreach (var n in Model.OrderByDescending(x => x.CreatedAt))
+                {
+                    <form asp-controller="Messages" asp-action="MarkAsRead" method="post" class="notif-item-form">
+                        <input type="hidden" name="id" value="@n.Id" />
+                        <input type="hidden" name="returnUrl" value="@Context.Request.Path@Context.Request.QueryString" />
+                        <button type="submit" class="notif-item">
+                            <i class="bi bi-megaphone text-primary"></i>
+                            <span class="notif-item-text">
+                                <span class="d-block">@n.Message</span>
+                                <span class="notif-item-time">@n.CreatedAt.ToString("yyyy-MM-dd HH:mm")</span>
+                            </span>
+                        </button>
+                    </form>
+                }
+            }
+        </div>
+        <a asp-controller="Messages" asp-action="Index" class="d-block text-center py-2 small border-top text-decoration-none">
+            عرض كل الرسائل
+        </a>
+    </div>
+</div>

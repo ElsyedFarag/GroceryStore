@@ -58,6 +58,17 @@ public interface IEmailService
     Task SendToAdminsAsync(string subject, string body, CancellationToken ct = default);
 }
 
+/// <summary>
+/// Fetches messages the app owner (you, the seller) posted for this install from
+/// GroceryStore.LicenseServer's /api/announcements endpoint. Implemented in Infrastructure
+/// using the same ServerUrl/license key as ILicenseService. Should fail silently (empty list)
+/// when offline or not licensed yet — this is a best-effort notice channel, not core functionality.
+/// </summary>
+public interface IOwnerAnnouncementFetcher
+{
+    Task<IReadOnlyList<OwnerAnnouncementDto>> FetchActiveAsync(CancellationToken ct = default);
+}
+
 public interface INotificationService
 {
     Task<IReadOnlyList<NotificationDto>> GetAllAsync(CancellationToken ct = default);
@@ -66,9 +77,25 @@ public interface INotificationService
     Task MarkAsReadAsync(int id, CancellationToken ct = default);
 
     /// <summary>
+    /// Owner-to-client messages (NotificationType.OwnerAnnouncement) only — kept out of
+    /// GetAllAsync/GetUnreadAsync so they never appear mixed in with the regular system
+    /// notifications (low stock, debts, expiry). Backs the dedicated Messages page/bell.
+    /// </summary>
+    Task<IReadOnlyList<NotificationDto>> GetMessagesAsync(CancellationToken ct = default);
+    Task<IReadOnlyList<NotificationDto>> GetUnreadMessagesAsync(CancellationToken ct = default);
+    Task MarkAllMessagesAsReadAsync(CancellationToken ct = default);
+
+    /// <summary>
     /// Scans for low-stock products, customers/suppliers over a debt threshold, and creates
     /// Notification rows for anything not already flagged. Intended to run on a schedule
     /// (see Infrastructure background job, next step) as well as after each sale/purchase.
     /// </summary>
     Task GenerateNotificationsAsync(CancellationToken ct = default);
+
+    /// <summary>
+    /// Turns owner announcements fetched from the license server (see IOwnerAnnouncementFetcher)
+    /// into in-app Notification rows, skipping any announcement id already imported before
+    /// (read or unread) so the same message never appears twice.
+    /// </summary>
+    Task ImportOwnerAnnouncementsAsync(IReadOnlyList<OwnerAnnouncementDto> announcements, CancellationToken ct = default);
 }

@@ -56,7 +56,8 @@ public enum NotificationType
     LowStock = 1,
     CustomerDebt = 2,
     SupplierBalance = 3,
-    NearExpiry = 4
+    NearExpiry = 4,
+    OwnerAnnouncement = 5
 }
 
 public enum ShiftStatus

@@ -188,6 +188,112 @@ app.MapPost("/api/validate", (ActivateRequest req) =>
     return Results.Ok(token);
 });
 
+// ---------------------------------------------------------------------------------------
+// Announcements — one-way messages FROM you (the app owner) TO customer installs. Leave
+// targetLicenseKey out (or null) to broadcast to every install; set it to reach one customer
+// only. Delivered the next time each install's OwnerAnnouncementPollingJob checks in (see
+// GroceryStore.Infrastructure/BackgroundJobs), and shown there as a normal bell notification.
+// ---------------------------------------------------------------------------------------
+
+app.MapPost("/api/admin/announcements", (CreateAnnouncementRequest req, HttpRequest http) =>
+{
+    if (!IsAdmin(http, adminKey)) return Results.Unauthorized();
+    if (string.IsNullOrWhiteSpace(req.Message)) return Results.BadRequest("Message is required.");
+
+    using var conn = new SqliteConnection(connectionString);
+    conn.Open();
+    var cmd = conn.CreateCommand();
+    cmd.CommandText = """
+        INSERT INTO Announcements (Message, TargetLicenseKey, CreatedAtUtc, ExpiresAtUtc)
+        VALUES ($message, $target, $created, $expires);
+        SELECT last_insert_rowid();
+        """;
+    cmd.Parameters.AddWithValue("$message", req.Message.Trim());
+    cmd.Parameters.AddWithValue("$target", (object?)req.TargetLicenseKey ?? DBNull.Value);
+    cmd.Parameters.AddWithValue("$created", DateTime.UtcNow.ToString("O"));
+    cmd.Parameters.AddWithValue("$expires", (object?)req.ExpiresAtUtc?.ToString("O") ?? DBNull.Value);
+    var id = (long)cmd.ExecuteScalar()!;
+
+    return Results.Ok(new { id });
+});
+
+app.MapGet("/api/admin/announcements", (HttpRequest http) =>
+{
+    if (!IsAdmin(http, adminKey)) return Results.Unauthorized();
+
+    using var conn = new SqliteConnection(connectionString);
+    conn.Open();
+    var cmd = conn.CreateCommand();
+    cmd.CommandText = """
+        SELECT a.Id, a.Message, a.TargetLicenseKey, a.CreatedAtUtc, a.ExpiresAtUtc, l.CustomerName
+        FROM Announcements a
+        LEFT JOIN Licenses l ON l.LicenseKey = a.TargetLicenseKey
+        ORDER BY a.Id DESC
+        """;
+    using var reader = cmd.ExecuteReader();
+    var results = new List<object>();
+    while (reader.Read())
+    {
+        results.Add(new
+        {
+            id = reader.GetInt64(0),
+            message = reader.GetString(1),
+            targetLicenseKey = reader.IsDBNull(2) ? null : reader.GetString(2),
+            targetCustomerName = reader.IsDBNull(5) ? null : reader.GetString(5),
+            createdAtUtc = reader.GetString(3),
+            expiresAtUtc = reader.IsDBNull(4) ? null : reader.GetString(4)
+        });
+    }
+    return Results.Ok(results);
+});
+
+app.MapDelete("/api/admin/announcements/{id:long}", (long id, HttpRequest http) =>
+{
+    if (!IsAdmin(http, adminKey)) return Results.Unauthorized();
+
+    using var conn = new SqliteConnection(connectionString);
+    conn.Open();
+    var cmd = conn.CreateCommand();
+    cmd.CommandText = "DELETE FROM Announcements WHERE Id = $id";
+    cmd.Parameters.AddWithValue("$id", id);
+    var affected = cmd.ExecuteNonQuery();
+    return affected == 0 ? Results.NotFound() : Results.Ok(new { deleted = true });
+});
+
+// Client-facing: no admin key needed, just a license key. Returns only announcements aimed at
+// this install (broadcasts with no TargetLicenseKey, or ones targeted at this exact key) that
+// haven't expired yet.
+app.MapGet("/api/announcements", (string licenseKey, HttpRequest http) =>
+{
+    if (string.IsNullOrWhiteSpace(licenseKey)) return Results.BadRequest("licenseKey is required.");
+
+    using var conn = new SqliteConnection(connectionString);
+    conn.Open();
+    var cmd = conn.CreateCommand();
+    cmd.CommandText = """
+        SELECT Id, Message, CreatedAtUtc, ExpiresAtUtc
+        FROM Announcements
+        WHERE (TargetLicenseKey IS NULL OR TargetLicenseKey = $key)
+          AND (ExpiresAtUtc IS NULL OR ExpiresAtUtc > $now)
+        ORDER BY Id ASC
+        """;
+    cmd.Parameters.AddWithValue("$key", licenseKey);
+    cmd.Parameters.AddWithValue("$now", DateTime.UtcNow.ToString("O"));
+    using var reader = cmd.ExecuteReader();
+    var results = new List<object>();
+    while (reader.Read())
+    {
+        results.Add(new
+        {
+            id = reader.GetInt32(0),
+            message = reader.GetString(1),
+            createdAtUtc = reader.GetString(2),
+            expiresAtUtc = reader.IsDBNull(3) ? null : reader.GetString(3)
+        });
+    }
+    return Results.Ok(results);
+});
+
 app.MapGet("/", () => Results.Ok(new { service = "GroceryStore.LicenseServer", status = "running" }));
 
 app.Run();
@@ -290,6 +396,14 @@ static void InitializeDatabase(string connectionString)
             HardwareId    TEXT NULL,
             IsRevoked     INTEGER NOT NULL DEFAULT 0
         );
+
+        CREATE TABLE IF NOT EXISTS Announcements (
+            Id               INTEGER PRIMARY KEY AUTOINCREMENT,
+            Message          TEXT NOT NULL,
+            TargetLicenseKey TEXT NULL,
+            CreatedAtUtc     TEXT NOT NULL,
+            ExpiresAtUtc     TEXT NULL
+        );
         """;
     cmd.ExecuteNonQuery();
 }
@@ -297,3 +411,4 @@ static void InitializeDatabase(string connectionString)
 record CreateLicenseRequest(string CustomerName, string? Notes, DateTime? ExpiresAtUtc);
 record ActivateRequest(string LicenseKey, string HardwareId);
 record LicenseRow(string CustomerName, DateTime? ExpiresAtUtc, string? HardwareId, bool IsRevoked);
+record CreateAnnouncementRequest(string Message, string? TargetLicenseKey, DateTime? ExpiresAtUtc);

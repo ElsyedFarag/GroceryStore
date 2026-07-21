@@ -52,6 +52,12 @@ public sealed class LicenseService : ILicenseService
 
     public string GetHardwareId() => HardwareIdProvider.GetHardwareId();
 
+    public async Task<string?> GetLicenseKeyAsync(CancellationToken ct = default)
+    {
+        var token = await LoadAndVerifyTokenAsync(ct);
+        return token?.LicenseKey;
+    }
+
     public async Task<LicenseStatus> GetStatusAsync(CancellationToken ct = default)
     {
         var token = await LoadAndVerifyTokenAsync(ct);

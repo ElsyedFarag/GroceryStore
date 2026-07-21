@@ -39,4 +39,10 @@ public interface ILicenseService
     /// <summary>Stable identifier for the current machine, shown to the user on the
     /// activation screen so they can quote it to support if needed.</summary>
     string GetHardwareId();
+
+    /// <summary>The license key cached locally from the last successful activate/refresh, if
+    /// any — used by IOwnerAnnouncementFetcher to ask the license server for messages targeted
+    /// at this specific install. Returns null if never activated (fully offline install, or
+    /// activation hasn't happened yet).</summary>
+    Task<string?> GetLicenseKeyAsync(CancellationToken ct = default);
 }

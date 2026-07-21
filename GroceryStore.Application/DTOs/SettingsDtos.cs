@@ -5,6 +5,13 @@ namespace GroceryStore.Application.DTOs;
 /// (see GroceryStore.Infrastructure.Settings.AppSettingsService) rather than the database, since
 /// it's small, single-row, environment-ish configuration rather than transactional business data.
 /// </summary>
+/// <summary>
+/// A one-way message from you (the app seller) to a customer's install, delivered through
+/// GroceryStore.LicenseServer's /api/announcements endpoint and surfaced as a normal in-app
+/// notification (see IOwnerAnnouncementFetcher and INotificationService.ImportOwnerAnnouncementsAsync).
+/// </summary>
+public record OwnerAnnouncementDto(int Id, string Message, DateTime CreatedAtUtc, DateTime? ExpiresAtUtc);
+
 public record StoreSettingsDto(
     string StoreName,
     string? StoreAddress,

@@ -219,6 +219,62 @@
       لسه مفيش تراخيص. دوس "إصدار مفتاح جديد" عشان تبدأ.
     </div>
   </div>
+
+  <section style="margin-top:34px;">
+    <div class="toolbar">
+      <div>
+        <h2 style="margin:0; font-size:1.05rem;">📣 رسائل لأصحاب المحلات</h2>
+        <p class="muted" style="margin:4px 0 0;">ابعت رسالة تظهر كإشعار جوه البرنامج عند العميل — لعميل واحد أو للكل.</p>
+      </div>
+      <button class="btn btn-brand" onclick="openAnnounceModal()">+ رسالة جديدة</button>
+    </div>
+
+    <div class="panel">
+      <table>
+        <thead>
+          <tr>
+            <th>الرسالة</th>
+            <th>المستلم</th>
+            <th>تاريخ الإرسال</th>
+            <th>تنتهي في</th>
+            <th>إجراءات</th>
+          </tr>
+        </thead>
+        <tbody id="announceRows"></tbody>
+      </table>
+      <div class="empty" id="announceEmptyState" style="display:none;">
+        <div class="big">📭</div>
+        لسه ما بعتّش أي رسالة.
+      </div>
+    </div>
+  </section>
+</div>
+
+<!-- New announcement modal -->
+<div class="overlay" id="announceOverlay">
+  <div class="modal">
+    <h3>رسالة جديدة لأصحاب المحلات</h3>
+    <p class="hint">هتظهر كإشعار (جرس) جوه البرنامج في أول تشغيل متصل بالإنترنت بعد إرسالها.</p>
+
+    <div class="field">
+      <label>الرسالة *</label>
+      <input id="aMessage" placeholder="مثلاً: تحديث جديد متاح، أو تذكير بتجديد الاشتراك" />
+    </div>
+    <div class="field">
+      <label>المستلم</label>
+      <select id="aTarget" style="width:100%; border:1px solid var(--border); border-radius:var(--radius-sm); padding:9px 12px; font-family:inherit; font-size:.88rem;">
+        <option value="">كل العملاء (بث عام)</option>
+      </select>
+    </div>
+    <div class="field">
+      <label>تنتهي في (اختياري — سيبها فاضية عشان تفضل لحد ما العميل يشوفها)</label>
+      <input id="aExpires" type="date" />
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeAnnounceModal()">إلغاء</button>
+      <button class="btn btn-brand" onclick="sendAnnouncement()">إرسال</button>
+    </div>
+  </div>
 </div>
 
 <!-- Issue license modal -->
@@ -299,6 +355,8 @@ async function loadLicenses(){
     licenses = await api('/api/admin/licenses');
     setConn(true, 'متصل — ' + licenses.length + ' ترخيص');
     render();
+    populateTargetDropdown();
+    loadAnnouncements();
   }catch(e){
     setConn(false, e.message);
   }
@@ -424,6 +482,89 @@ async function resetDevice(key){
 
 loadConn();
 if (adminKey() && baseUrl()) loadLicenses();
+
+/* ---- Announcements ---- */
+let announcements = [];
+
+function populateTargetDropdown(){
+  const sel = document.getElementById('aTarget');
+  const current = sel.value;
+  sel.innerHTML = '<option value="">كل العملاء (بث عام)</option>' +
+    licenses.map(l => `<option value="${l.licenseKey}">${escapeHtml(l.customerName)} — ${l.licenseKey}</option>`).join('');
+  sel.value = current;
+}
+
+async function loadAnnouncements(){
+  try{
+    announcements = await api('/api/admin/announcements');
+    renderAnnouncements();
+  }catch(e){
+    showToast(e.message);
+  }
+}
+
+function renderAnnouncements(){
+  const rows = document.getElementById('announceRows');
+  const empty = document.getElementById('announceEmptyState');
+  rows.innerHTML = '';
+
+  if (announcements.length === 0){
+    empty.style.display = 'block';
+    return;
+  }
+  empty.style.display = 'none';
+
+  for (const a of announcements){
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td style="max-width:340px;">${escapeHtml(a.message)}</td>
+      <td>${a.targetLicenseKey ? escapeHtml(a.targetCustomerName || a.targetLicenseKey) : '<span class="badge active">الكل</span>'}</td>
+      <td class="muted">${formatDate(a.createdAtUtc)}</td>
+      <td class="muted">${a.expiresAtUtc ? formatDate(a.expiresAtUtc) : 'بدون انتهاء'}</td>
+      <td><button class="btn-danger-text" onclick="deleteAnnouncement(${a.id})">حذف</button></td>
+    `;
+    rows.appendChild(tr);
+  }
+}
+
+function openAnnounceModal(){
+  document.getElementById('aMessage').value = '';
+  document.getElementById('aTarget').value = '';
+  document.getElementById('aExpires').value = '';
+  document.getElementById('announceOverlay').classList.add('show');
+}
+function closeAnnounceModal(){
+  document.getElementById('announceOverlay').classList.remove('show');
+}
+
+async function sendAnnouncement(){
+  const message = document.getElementById('aMessage').value.trim();
+  if (!message){ showToast('اكتب الرسالة الأول'); return; }
+  const target = document.getElementById('aTarget').value.trim();
+  const expires = document.getElementById('aExpires').value;
+
+  try{
+    const body = { message };
+    if (target) body.targetLicenseKey = target;
+    if (expires) body.expiresAtUtc = new Date(expires + 'T23:59:59Z').toISOString();
+
+    await api('/api/admin/announcements', { method:'POST', body: JSON.stringify(body) });
+    showToast('اتبعتت ✓');
+    closeAnnounceModal();
+    loadAnnouncements();
+  }catch(e){
+    showToast(e.message);
+  }
+}
+
+async function deleteAnnouncement(id){
+  if (!confirm('حذف الرسالة دي؟ لو عميل لسه ما شافهاش، مش هتوصله.')) return;
+  try{
+    await api(`/api/admin/announcements/${id}`, { method:'DELETE' });
+    showToast('اتحذفت ✓');
+    loadAnnouncements();
+  }catch(e){ showToast(e.message); }
+}
 </script>
 </body>
 </html>

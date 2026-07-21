@@ -131,6 +131,7 @@
 
                     <div class="sidebar-section-title">عن البرنامج</div>
                     <ul class="nav flex-column">
+                        <li class="nav-item"><a class="@NavClass("Messages")" asp-controller="Messages" asp-action="Index"><i class="bi bi-envelope"></i><span>الرسائل</span></a></li>
                         <li class="nav-item"><a class="@NavClass("About")" asp-controller="About" asp-action="Index"><i class="bi bi-person-badge"></i><span>عن النظام والمطور</span></a></li>
                     </ul>
                 </div>
@@ -147,6 +148,7 @@
                     <h1 class="app-header-title d-none d-md-block">@(ViewData["Title"] ?? "")</h1>
 
                     <div class="app-header-actions">
+                        @await Component.InvokeAsync("Messages")
                         @await Component.InvokeAsync("Notifications")
                         <div class="dropdown">
                             <button class="btn btn-user dropdown-toggle" type="button" data-bs-toggle="dropdown">

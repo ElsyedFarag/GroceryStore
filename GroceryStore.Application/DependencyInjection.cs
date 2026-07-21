@@ -34,6 +34,7 @@ public static class DependencyInjection
         services.AddScoped<IProductDiscountService, ProductDiscountService>();
         services.AddScoped<IAuditLogService, AuditLogService>();
         services.AddScoped<IInvoiceWhatsAppSender, InvoiceWhatsAppSender>();
+        services.AddScoped<ICustomerStatementSender, CustomerStatementSender>();
 
         return services;
     }

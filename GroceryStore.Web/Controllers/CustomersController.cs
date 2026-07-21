@@ -10,10 +10,12 @@ namespace GroceryStore.Web.Controllers;
 public class CustomersController : Controller
 {
     private readonly ICustomerService _customerService;
+    private readonly ICustomerStatementSender _statementSender;
 
-    public CustomersController(ICustomerService customerService)
+    public CustomersController(ICustomerService customerService, ICustomerStatementSender statementSender)
     {
         _customerService = customerService;
+        _statementSender = statementSender;
     }
 
     public async Task<IActionResult> Index(string? search, int page = 1, CancellationToken ct = default)
@@ -81,6 +83,18 @@ public class CustomersController : Controller
         var range = from.HasValue && to.HasValue ? new ReportDateRangeDto(from.Value, to.Value) : null;
         var statement = await _customerService.GetStatementAsync(id, range, ct);
         return View(statement);
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> SendStatement(int id, DateTime? from, DateTime? to, CancellationToken ct)
+    {
+        var range = from.HasValue && to.HasValue ? new ReportDateRangeDto(from.Value, to.Value) : null;
+        var result = await _statementSender.SendStatementAsync(id, range, ct);
+        TempData[result.Succeeded ? "Success" : "Error"] = result.Succeeded
+            ? "تم إرسال كشف الحساب للعميل عبر واتساب."
+            : string.Join(" ", result.Errors);
+        return RedirectToAction(nameof(Statement), new { id, from, to });
     }
 
     [HttpPost]

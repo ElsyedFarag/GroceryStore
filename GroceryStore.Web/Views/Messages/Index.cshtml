@@ -1,0 +1,70 @@
+﻿@model IEnumerable<GroceryStore.Application.DTOs.NotificationDto>
+@{
+    ViewData["Title"] = "الرسائل";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h3 class="mb-0">
+        <i class="bi bi-envelope"></i> الرسائل
+    </h3>
+
+    @if (Model.Any(n => !n.IsRead))
+    {
+        <form asp-action="MarkAllAsRead" asp-controller="Messages" method="post">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="returnUrl" value="@Url.Action("Index", "Messages")" />
+            <button type="submit" class="btn btn-sm btn-outline-primary">
+                تعليم الكل كمقروءة
+            </button>
+        </form>
+    }
+</div>
+
+<p class="text-muted small mb-3">
+    رسائل من الدعم الفني / صاحب البرنامج، منفصلة عن التنبيهات الخاصة بالمخزون والمبيعات.
+</p>
+
+@if (!Model.Any())
+{
+    <div class="text-center text-muted py-5">
+        <i class="bi bi-envelope-open" style="font-size: 2.5rem;"></i>
+        <p class="mt-3">لا توجد رسائل حاليًا</p>
+    </div>
+}
+else
+{
+    <div class="list-group">
+        @foreach (var message in Model.OrderByDescending(n => n.CreatedAt))
+        {
+            var rowClass = message.IsRead ? "list-group-item" : "list-group-item list-group-item-light border-start border-4 border-primary";
+
+            <div class="@rowClass d-flex justify-content-between align-items-start">
+                <div class="d-flex align-items-start gap-3">
+                    <span class="text-primary" style="font-size: 1.4rem;">
+                        <i class="bi bi-megaphone"></i>
+                    </span>
+                    <div>
+                        <div class="@(message.IsRead ? "text-muted" : "fw-semibold")">
+                            @message.Message
+                        </div>
+                        <small class="text-muted">
+                            @message.CreatedAt.ToString("yyyy/MM/dd HH:mm")
+                        </small>
+                    </div>
+                </div>
+
+                @if (!message.IsRead)
+                {
+                    <form asp-action="MarkAsRead" asp-controller="Messages" method="post" class="ms-2">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="id" value="@message.Id" />
+                        <input type="hidden" name="returnUrl" value="@Url.Action("Index", "Messages")" />
+                        <button type="submit" class="btn btn-sm btn-link text-decoration-none">
+                            تعليم كمقروءة
+                        </button>
+                    </form>
+                }
+            </div>
+        }
+    </div>
+}

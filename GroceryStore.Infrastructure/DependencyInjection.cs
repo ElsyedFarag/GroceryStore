@@ -67,6 +67,11 @@ public static class DependencyInjection
         services.AddSingleton<ILicenseService, LicenseService>();
         services.AddHostedService<LicenseRefreshJob>();
 
+        // Owner → customer one-way messages, delivered through the same license server.
+        services.AddHttpClient(nameof(LicenseServerAnnouncementFetcher), client => client.Timeout = TimeSpan.FromSeconds(10));
+        services.AddScoped<IOwnerAnnouncementFetcher, LicenseServerAnnouncementFetcher>();
+        services.AddHostedService<OwnerAnnouncementPollingJob>();
+
         return services;
     }
 }

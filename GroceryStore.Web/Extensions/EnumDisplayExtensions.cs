@@ -72,6 +72,7 @@ public static class EnumDisplayExtensions
         NotificationType.CustomerDebt => "مديونية عميل",
         NotificationType.SupplierBalance => "رصيد مورد",
         NotificationType.NearExpiry => "قرب انتهاء الصلاحية",
+        NotificationType.OwnerAnnouncement => "رسالة من الدعم الفني",
         _ => type.ToString()
     };
 

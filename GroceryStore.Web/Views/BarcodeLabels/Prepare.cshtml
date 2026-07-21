@@ -1,0 +1,68 @@
+﻿@using GroceryStore.Application.Common
+@model List<GroceryStore.Web.Models.BarcodeLabelItemViewModel>
+@{
+    ViewData["Title"] = "طباعة باركود المنتجات";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h3 class="mb-0"><i class="bi bi-upc-scan"></i> طباعة باركود المنتجات</h3>
+    <a asp-controller="Products" asp-action="Index" class="btn btn-outline-secondary btn-sm">
+        <i class="bi bi-arrow-right"></i> رجوع للمنتجات
+    </a>
+</div>
+
+<p class="text-muted small">
+    حدد عدد الملصقات المطلوبة لكل منتج ثم اضغط "معاينة وطباعة" — هتفتح صفحة طباعة تقدر تطبعها على أي طابعة
+    (طابعة ملصقات، طابعة حرارية، أو ورق عادي) من نافذة الطباعة العادية للمتصفح.
+</p>
+
+<form asp-action="Print" asp-controller="BarcodeLabels" method="post">
+    @Html.AntiForgeryToken()
+    <div class="card mb-3">
+        <div class="card-body">
+            <table class="table align-middle">
+                <thead>
+                    <tr>
+                        <th>المنتج</th>
+                        <th>الباركود</th>
+                        <th>السعر</th>
+                        <th style="width:130px;">عدد الملصقات</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @for (var i = 0; i < Model.Count; i++)
+                    {
+                        var item = Model[i];
+                        var hasScannableBarcode = Ean13SvgRenderer.RenderSvg(item.Barcode) is not null;
+
+                        <tr>
+                            <td>
+                                @item.Name
+                                <input type="hidden" name="items[@i].ProductId" value="@item.ProductId" />
+                                <input type="hidden" name="items[@i].Name" value="@item.Name" />
+                                <input type="hidden" name="items[@i].Barcode" value="@item.Barcode" />
+                                <input type="hidden" name="items[@i].Price" value="@item.Price" />
+                            </td>
+                            <td>
+                                <code>@item.Barcode</code>
+                                @if (!hasScannableBarcode)
+                                {
+                                    <br /><span class="badge bg-warning text-dark mt-1">هيتطبع كنص فقط (مش باركود EAN-13 صالح)</span>
+                                }
+                            </td>
+                            <td>@item.Price.ToString("C")</td>
+                            <td>
+                                <input type="number" min="1" max="200" class="form-control form-control-sm"
+                                       name="items[@i].Quantity" value="@item.Quantity" />
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <button type="submit" class="btn btn-primary">
+        <i class="bi bi-printer"></i> معاينة وطباعة
+    </button>
+</form>
