@@ -19,8 +19,8 @@ public static class DependencyInjection
         services.AddHttpContextAccessor();
 
         services.AddDbContext<GroceryStoreDbContext>(options =>
-            options.UseSqlite(connectionString, sqlite =>
-                sqlite.MigrationsAssembly(typeof(GroceryStoreDbContext).Assembly.FullName)));
+         options.UseSqlite($"{connectionString};Cache=Shared", sqlite =>
+        sqlite.MigrationsAssembly(typeof(GroceryStoreDbContext).Assembly.FullName)));
 
         services.AddIdentity<ApplicationUser, IdentityRole>(options =>
         {

@@ -12,14 +12,6 @@ using Microsoft.EntityFrameworkCore;
 using Serilog;
 using System.Globalization;
 
-// Ensure the default thread culture is invariant (decimal separator '.', not ',') before
-// anything else runs - this protects background work, EF Core migrations/seeding, and any
-// code that executes before the RequestLocalization middleware kicks in on a per-request basis.
-//
-// Number formatting is based on en-US (so decimal parsing stays '.', not ',' — required for
-// EF Core's SQLite decimal collation), but the currency symbol is overridden to the Egyptian
-// Pound ("ج.م") instead of en-US's default "$". Without this override, any ToString("C") call
-// anywhere in the app would silently display dollar signs on an EGP-priced store.
 var egpNumberCulture = (CultureInfo)CultureInfo.GetCultureInfo("en-US").Clone();
 egpNumberCulture.NumberFormat.CurrencySymbol = "ج.م";
 egpNumberCulture.NumberFormat.CurrencyPositivePattern = 3; // "1,234.56 ج.م" (symbol after amount, with space)
@@ -40,11 +32,13 @@ Directory.CreateDirectory(appDataDirectory);
 var dbPath = Path.Combine(appDataDirectory, "GroceryStoreDb.db");
 builder.Configuration["ConnectionStrings:DefaultConnection"] = $"Data Source={dbPath}";
 
-// ---- Electron.NET: run this ASP.NET Core app inside a native desktop window ----
-// When launched normally with `dotnet run`/IIS it behaves exactly like a web app;
-// when launched via `electronize start`/the packaged .exe, HybridSupport.IsElectronActive
-// becomes true and a native window opens automatically pointing at this same app.
 builder.Services.AddElectron();
+
+builder.WebHost.ConfigureKestrel(options =>
+{
+    options.ListenAnyIP(8001);
+});
+
 builder.WebHost.UseElectron(args);
 
 // ---- Logging (Serilog replaces the default provider) ----
@@ -101,6 +95,7 @@ builder.Services.Configure<RequestLocalizationOptions>(options =>
     options.SupportedUICultures = supportedUICultures;
 });
 
+
 var app = builder.Build();
 
 // ---- Open the desktop window once Electron (and this ASP.NET host) is ready.
@@ -116,6 +111,8 @@ using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<GroceryStoreDbContext>();
     await db.Database.MigrateAsync();
+    await db.Database.ExecuteSqlRawAsync("PRAGMA journal_mode=WAL;");
+    await db.Database.ExecuteSqlRawAsync("PRAGMA busy_timeout=5000;");
     await GroceryStoreDbContextSeeder.SeedAsync(scope.ServiceProvider);
 }
 
@@ -128,12 +125,12 @@ if (!app.Environment.IsDevelopment())
     if (!HybridSupport.IsElectronActive)
     {
         app.UseHsts();
-        app.UseHttpsRedirection();
+        //app.UseHttpsRedirection();
     }
 }
 else if (!HybridSupport.IsElectronActive)
 {
-    app.UseHttpsRedirection();
+    //app.UseHttpsRedirection();
 }
 
 app.UseStaticFiles();
