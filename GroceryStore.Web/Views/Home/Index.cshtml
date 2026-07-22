@@ -4,9 +4,6 @@
     var growthClass = Model.MonthlySalesGrowth >= 0 ? "text-success" : "text-danger";
     var growthIcon = Model.MonthlySalesGrowth >= 0 ? "bi-arrow-up" : "bi-arrow-down";
 }
-
-<link href="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/3.9.1/chart.min.css" rel="stylesheet">
-
 <div class="page-header mb-4">
     <h3 class="mb-0"><i class="bi bi-speedometer2"></i> لوحة التحكم</h3>
 </div>
@@ -310,7 +307,7 @@
     </div>
 </div>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/3.9.1/chart.min.js"></script>
+<script src="~/lib/chart.js/chart.min.js"></script>
 <script>
     // Sales Chart
     const salesCtx = document.getElementById('salesChart').getContext('2d');

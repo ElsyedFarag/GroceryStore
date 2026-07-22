@@ -4,13 +4,17 @@ using GroceryStore.Application;
 using GroceryStore.Infrastructure;
 using GroceryStore.Infrastructure.Logging;
 using GroceryStore.Persistence;
+using GroceryStore.Persistence.Identity;
 using GroceryStore.Persistence.Seed;
 using GroceryStore.Web.Authorization;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Localization;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Serilog;
 using System.Globalization;
+using System.Threading.RateLimiting;
 
 // Ensure the default thread culture is invariant (decimal separator '.', not ',') before
 // anything else runs - this protects background work, EF Core migrations/seeding, and any
@@ -56,8 +60,74 @@ builder.Services.AddPersistence(builder.Configuration);
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Environment.WebRootPath);
 
+// Overrides the default claims factory AddPersistence's AddIdentity(...) registered, so every
+// sign-in cookie also carries a must_change_password claim (see AppUserClaimsPrincipalFactory
+// and ForcePasswordChangeMiddleware below). Registered after AddPersistence so this
+// implementation wins when the container resolves IUserClaimsPrincipalFactory<ApplicationUser>.
+builder.Services.AddScoped<IUserClaimsPrincipalFactory<ApplicationUser>, AppUserClaimsPrincipalFactory>();
+
 // ---- MVC ----
 builder.Services.AddControllersWithViews();
+
+// ---- Rate limiting: a second line of defense alongside Identity's account lockout.
+// Lockout only kicks in per-account after failed *password* attempts; these policies limit
+// *request volume* regardless of outcome, which also covers things lockout doesn't (username
+// enumeration via rapid-fire login attempts against many different accounts, or a runaway
+// client hammering the POS checkout endpoint). ----
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+
+    // Login/Unlock: keyed by client IP (there's no authenticated user yet at this point),
+    // 10 attempts per minute. Generous enough for a genuine typo or two, tight enough to make
+    // scripted credential-stuffing against this endpoint impractical.
+    options.AddPolicy("auth", context =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey: context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            factory: _ => new FixedWindowRateLimiterOptions
+            {
+                Window = TimeSpan.FromMinutes(1),
+                PermitLimit = 10,
+                QueueLimit = 0
+            }));
+
+    // POS checkout/print/drawer: keyed by the signed-in cashier, 30 requests per minute — well
+    // above any realistic manual checkout pace, but enough to stop a stuck client or a scripted
+    // client from hammering the sales-posting endpoint.
+    options.AddPolicy("checkout", context =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey: context.User.Identity?.IsAuthenticated == true
+                ? context.User.Identity!.Name ?? "authenticated"
+                : context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            factory: _ => new FixedWindowRateLimiterOptions
+            {
+                Window = TimeSpan.FromMinutes(1),
+                PermitLimit = 30,
+                QueueLimit = 0
+            }));
+
+    options.OnRejected = async (rejectedContext, ct) =>
+    {
+        rejectedContext.HttpContext.Response.StatusCode = StatusCodes.Status429TooManyRequests;
+
+        // Login is a normal form post expecting an HTML response; POS endpoints are fetch()
+        // calls expecting JSON. Answer each the way its caller can actually handle.
+        var acceptsJson = rejectedContext.HttpContext.Request.Headers.Accept
+            .Any(h => h?.Contains("application/json") == true);
+
+        if (acceptsJson)
+        {
+            await rejectedContext.HttpContext.Response.WriteAsJsonAsync(
+                new { errors = new[] { "طلبات كثيرة جداً في وقت قصير، حاول مرة أخرى بعد قليل." } },
+                cancellationToken: ct);
+        }
+        else
+        {
+            await rejectedContext.HttpContext.Response.WriteAsync(
+                "طلبات كثيرة جداً في وقت قصير، حاول مرة أخرى بعد قليل.", ct);
+        }
+    };
+});
 
 // The POS screen posts checkout as JSON via fetch(), not a form post, so the antiforgery
 // token travels as a request header instead of a hidden form field.
@@ -145,7 +215,14 @@ app.UseMiddleware<GroceryStore.Web.Middleware.LicenseGateMiddleware>();
 
 app.UseRouting();
 
+app.UseRateLimiter();
+
 app.UseAuthentication();
+
+// Needs HttpContext.User populated (just above) to read the must_change_password claim, and
+// must run before authorization/endpoints so there's no route that slips past it.
+app.UseMiddleware<GroceryStore.Web.Middleware.ForcePasswordChangeMiddleware>();
+
 app.UseAuthorization();
 
 app.MapControllerRoute(
@@ -166,7 +243,7 @@ static async Task ElectronAppReadyAsync()
         MinWidth = 1024,
         MinHeight = 640,
         Show = false,
-        Title = "نظام إدارة محل البقالة",
+        Title = "Rawaj",
         Icon = Path.Combine(AppContext.BaseDirectory, "wwwroot", "icon.ico")
     };
 

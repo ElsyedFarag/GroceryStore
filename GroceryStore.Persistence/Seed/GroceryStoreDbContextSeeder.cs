@@ -33,10 +33,16 @@ public static class GroceryStoreDbContextSeeder
                 Email = adminEmail,
                 FullName = "System Administrator",
                 EmailConfirmed = true,
-                IsActive = true
+                IsActive = true,
+                // The seeded password is public (it's in the README), so the account is
+                // useless as a credential until the operator picks their own — enforced by
+                // ForcePasswordChangeMiddleware, which redirects every request to
+                // /Account/ChangePasswordRequired until this flag is cleared.
+                MustChangePassword = true
             };
 
-            // NOTE: change this password immediately after first login in any real deployment.
+            // NOTE: this is a known default password; MustChangePassword above is what
+            // actually keeps the account safe, not secrecy of this value.
             var result = await userManager.CreateAsync(adminUser, "Admin@12345");
 
             if (result.Succeeded)

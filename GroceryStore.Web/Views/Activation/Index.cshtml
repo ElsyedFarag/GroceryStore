@@ -35,13 +35,41 @@
         <form asp-controller="Activation" asp-action="Activate" method="post">
             @Html.AntiForgeryToken()
 
+            @* Placeholder legal text — this is NOT reviewed by a lawyer. Have counsel review/replace
+               it (governing law, jurisdiction, refund/renewal terms, etc.) before shipping to real customers. *@
+            <div class="mb-3">
+                <label class="form-label fw-semibold mb-1">
+                    <i class="bi bi-file-earmark-text"></i> اتفاقية ترخيص المستخدم النهائي (EULA)
+                </label>
+                <div class="border rounded p-3 small text-muted" style="max-height:220px; overflow-y:auto; background:var(--bs-tertiary-bg, #f8f9fa);">
+                    <p>
+                        باستخدامك لهذا البرنامج فإنك توافق على الشروط التالية المتفق عليها بينك وبين
+                        <strong>Elsayed Farag</strong> (المطوّر ومالك حقوق هذا البرنامج، ويُشار إليه فيما يلي بـ "البائع"):
+                    </p>
+                    <p><strong>1. الترخيص:</strong> يمنحك البائع ترخيصًا غير حصري وغير قابل للتحويل لاستخدام البرنامج على جهاز واحد فقط، مرتبط برقم تعريف هذا الجهاز (المعروض أسفل هذه الصفحة). أي محاولة لتفعيل نفس مفتاح الترخيص على جهاز آخر تُعتبر مخالفة لهذه الاتفاقية.</p>
+                    <p><strong>2. القيود:</strong> يُمنع نسخ البرنامج أو إعادة توزيعه أو بيعه أو تأجيره للغير، ويُمنع محاولة فك تجميع الكود المصدري (Reverse Engineering) أو التحايل على نظام التفعيل، إلا بالقدر الذي يسمح به القانون صراحةً رغم هذا المنع.</p>
+                    <p><strong>3. ملكية البيانات:</strong> جميع البيانات التي يُدخلها المستخدم (المنتجات، الفواتير، بيانات العملاء والموردين، وغيرها) مملوكة بالكامل لصاحب المتجر، ويتحمل صاحب المتجر مسؤولية أخذ نسخ احتياطية دورية للحفاظ عليها، رغم توفر خاصية النسخ الاحتياطي التلقائي داخل البرنامج.</p>
+                    <p><strong>4. إخلاء المسؤولية:</strong> يُقدَّم البرنامج "كما هو" دون أي ضمانات صريحة أو ضمنية. لا يتحمل البائع مسؤولية أي خسائر مباشرة أو غير مباشرة ناتجة عن استخدام البرنامج، بما في ذلك على سبيل المثال لا الحصر فقدان البيانات أو توقف العمل.</p>
+                    <p><strong>5. الدعم الفني والتحديثات:</strong> يخضع مستوى الدعم الفني ومدة توفر التحديثات لشروط باقة الترخيص التي تم شراؤها، ويجوز للبائع تعديلها بإشعار مسبق.</p>
+                    <p><strong>6. إنهاء الترخيص:</strong> يحق للبائع إلغاء الترخيص في حال مخالفة أي من هذه الشروط، أو في حالة عدم تجديد الاشتراك (إن وُجد)، دون الإخلال بحق صاحب المتجر في استرجاع بياناته المخزّنة محليًا.</p>
+                    <p class="mb-0"><strong>7. القانون الحاكم:</strong> تخضع هذه الاتفاقية وتُفسَّر وفقًا لقوانين جمهورية مصر العربية، وتختص محاكمها بالفصل في أي نزاع ينشأ عنها.</p>
+                </div>
+
+                <div class="form-check mt-2">
+                    <input type="checkbox" class="form-check-input" id="eulaCheckbox" asp-for="EulaAccepted" />
+                    <label class="form-check-label small" for="eulaCheckbox">
+                        قرأت اتفاقية ترخيص المستخدم النهائي أعلاه وأوافق على جميع بنودها
+                    </label>
+                </div>
+            </div>
+
             <div class="mb-3">
                 <label class="form-label">مفتاح الترخيص</label>
                 <input name="LicenseKey" class="form-control text-center" style="letter-spacing:2px;font-weight:600;"
                        placeholder="XXXXX-XXXXX-XXXXX-XXXXX" autofocus autocomplete="off" dir="ltr" />
             </div>
 
-            <button type="submit" class="btn btn-primary w-100 mb-3">
+            <button type="submit" id="activateBtn" class="btn btn-primary w-100 mb-3" disabled="@(!Model.EulaAccepted)">
                 <i class="bi bi-check-circle"></i> تفعيل
             </button>
 
@@ -51,5 +79,22 @@
                 <span>قدّم هذا الرقم للبائع لو احتجت دعمًا فنيًا</span>
             </div>
         </form>
+
+        <div class="text-center small text-muted mt-3" style="opacity:.6;">Powered by Elsayed Farag</div>
     </div>
 </div>
+
+@section Scripts {
+    <script>
+        // Client-side convenience only — ActivationController re-checks server-side regardless,
+        // so this never substitutes for the actual enforcement, it just avoids a round-trip.
+        (function () {
+            var checkbox = document.getElementById('eulaCheckbox');
+            var button = document.getElementById('activateBtn');
+            if (!checkbox || !button) return;
+            checkbox.addEventListener('change', function () {
+                button.disabled = !checkbox.checked;
+            });
+        })();
+    </script>
+}

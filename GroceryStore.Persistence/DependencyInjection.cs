@@ -27,7 +27,14 @@ public static class DependencyInjection
             // Reasonable defaults for a POS/back-office system; tighten as needed.
             options.Password.RequiredLength = 8;
             options.Password.RequireNonAlphanumeric = false;
+
+            // Account lockout: after 5 failed attempts, lock the account for 15 minutes.
+            // AllowedForNewUsers=true means lockout is enabled by default for every account
+            // (including ones created later via Account/Register), not just ones that opt in.
             options.Lockout.MaxFailedAccessAttempts = 5;
+            options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
+            options.Lockout.AllowedForNewUsers = true;
+
             options.User.RequireUniqueEmail = false; // cashiers may not have email addresses
         })
             .AddEntityFrameworkStores<GroceryStoreDbContext>()

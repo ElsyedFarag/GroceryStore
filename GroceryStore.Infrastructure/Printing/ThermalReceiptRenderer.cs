@@ -121,6 +121,7 @@ internal static class ThermalReceiptRenderer
             y = DrawCentered(g, fonts.LabelBold, store.InvoiceFooterNote!, widthPx, y);
 
         y = DrawCentered(g, fonts.Small, $"تمت الطباعة: {DateTime.Now:yyyy-MM-dd HH:mm}", widthPx, y);
+        y = DrawCentered(g, fonts.Small, "Powered by Elsayed Farag", widthPx, y);
         y += 24;
 
         int finalHeight = Math.Min((int)Math.Ceiling(y), workingHeight);

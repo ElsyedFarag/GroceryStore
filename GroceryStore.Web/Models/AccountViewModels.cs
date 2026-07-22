@@ -75,6 +75,26 @@ public class ProfileViewModel
     public IReadOnlyList<string> Roles { get; set; } = Array.Empty<string>();
 }
 
+/// <summary>
+/// Used only by the forced first-login password change screen (Account/ChangePasswordRequired).
+/// No CurrentPassword field: the user already proved they know it by signing in, so re-asking
+/// only adds friction without adding security here.
+/// </summary>
+public class ForceChangePasswordViewModel
+{
+    [Required(ErrorMessage = "كلمة المرور الجديدة مطلوبة")]
+    [DataType(DataType.Password)]
+    [MinLength(8, ErrorMessage = "يجب ألا تقل كلمة المرور عن 8 أحرف")]
+    [Display(Name = "كلمة المرور الجديدة")]
+    public string NewPassword { get; set; } = string.Empty;
+
+    [Required(ErrorMessage = "تأكيد كلمة المرور مطلوب")]
+    [DataType(DataType.Password)]
+    [Compare(nameof(NewPassword), ErrorMessage = "كلمتا المرور غير متطابقتين")]
+    [Display(Name = "تأكيد كلمة المرور الجديدة")]
+    public string ConfirmNewPassword { get; set; } = string.Empty;
+}
+
 /// <summary>Separate model for the password section of the profile page.</summary>
 public class ChangePasswordViewModel
 {

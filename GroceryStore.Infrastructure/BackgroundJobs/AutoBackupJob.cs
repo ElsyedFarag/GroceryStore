@@ -1,6 +1,10 @@
 using GroceryStore.Application.Interfaces;
 using GroceryStore.Application.Settings;
+using GroceryStore.Domain.Entities;
+using GroceryStore.Domain.Enums;
+using GroceryStore.Domain.Interfaces;
 using GroceryStore.Infrastructure.Settings;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -47,11 +51,23 @@ public class AutoBackupJob : BackgroundService
                     using var scope = _scopeFactory.CreateScope();
                     var backupService = scope.ServiceProvider.GetRequiredService<IDatabaseBackupService>();
 
-                    var result = await backupService.CreateBackupAsync(stoppingToken);
-                    await backupService.ApplyRetentionAsync(options.RetentionCount, stoppingToken);
+                    try
+                    {
+                        var result = await backupService.CreateBackupAsync(stoppingToken);
+                        await backupService.ApplyRetentionAsync(options.RetentionCount, stoppingToken);
 
-                    _lastBackupUtc = DateTime.UtcNow;
-                    _logger.LogInformation("Automatic backup created at {Path}", result.FilePath);
+                        _lastBackupUtc = DateTime.UtcNow;
+                        _logger.LogInformation("Automatic backup created at {Path}", result.FilePath);
+                    }
+                    catch (Exception backupEx) when (backupEx is not OperationCanceledException)
+                    {
+                        // Still counts as "attempted" — otherwise a persistently failing backup
+                        // (e.g. disk full) would retry every tick instead of respecting the
+                        // configured interval, spamming both the log and the notification below.
+                        _lastBackupUtc = DateTime.UtcNow;
+                        _logger.LogError(backupEx, "Automatic backup failed.");
+                        await NotifyBackupFailureAsync(scope.ServiceProvider, backupEx, stoppingToken);
+                    }
                 }
             }
             catch (Exception ex)
@@ -60,6 +76,40 @@ public class AutoBackupJob : BackgroundService
             }
 
             try { await Task.Delay(CheckInterval, stoppingToken); } catch (TaskCanceledException) { break; }
+        }
+    }
+
+    /// <summary>
+    /// Surfaces the failure as an in-app notification (bell icon, /Notifications) so the store
+    /// owner actually notices — a log entry nobody reads doesn't help when a backup silently
+    /// stops working for weeks. Skips creating a duplicate while an earlier unread failure
+    /// notification is still sitting there unread, matching the dedup pattern
+    /// NotificationService.GenerateNotificationsAsync uses for its own alerts.
+    /// </summary>
+    private async Task NotifyBackupFailureAsync(IServiceProvider services, Exception backupEx, CancellationToken ct)
+    {
+        try
+        {
+            var uow = services.GetRequiredService<IUnitOfWork>();
+
+            var alreadyFlagged = await uow.Notifications.Query()
+                .AnyAsync(n => !n.IsRead && n.Type == NotificationType.BackupFailed, ct);
+            if (alreadyFlagged) return;
+
+            await uow.Notifications.AddAsync(new Notification
+            {
+                Type = NotificationType.BackupFailed,
+                Message = $"فشلت عملية النسخ الاحتياطي التلقائي في {DateTime.Now:yyyy-MM-dd HH:mm}. " +
+                           $"السبب: {backupEx.Message}. من فضلك تأكد من مساحة التخزين وصلاحيات المجلد، أو خذ نسخة احتياطية يدوية من شاشة الإعدادات.",
+                ReferenceType = nameof(AutoBackupJob)
+            }, ct);
+
+            await uow.SaveChangesAsync(ct);
+        }
+        catch (Exception notifyEx)
+        {
+            // Don't let a failure to *report* the failure crash the whole hosted service.
+            _logger.LogError(notifyEx, "Failed to record the backup-failure notification itself.");
         }
     }
 }

@@ -12,6 +12,16 @@ public class ApplicationUser : IdentityUser
     public string FullName { get; set; } = string.Empty;
     public bool IsActive { get; set; } = true;
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+
+    /// <summary>
+    /// When true, the user is redirected to /Account/ChangePasswordRequired on every request
+    /// until they set a new password. Currently only set by the seeder for the default seeded
+    /// admin account; the flag and its enforcement (ForcePasswordChangeMiddleware) are generic,
+    /// so any future "force this user to rotate their password" admin action can reuse it by
+    /// just setting this to true and calling SignInManager.RefreshSignInAsync — no
+    /// database column or middleware work needed.
+    /// </summary>
+    public bool MustChangePassword { get; set; }
 }
 
 public static class Roles

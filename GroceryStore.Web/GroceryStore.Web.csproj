@@ -8,6 +8,18 @@
     <UserSecretsId>grocerystore-web-secrets</UserSecretsId>
   </PropertyGroup>
 
+  <!-- Shows up in the built exe's file properties (right-click → Properties → Details) and in
+       Windows' "Programs and Features" list — this is the actual authorship/ownership record
+       Windows itself displays, independent of anything shown inside the app's UI. Update
+       AssemblyVersion/FileVersion/InformationalVersion per release if you want that tracked too. -->
+  <PropertyGroup>
+    <Authors>Elsayed Farag</Authors>
+    <Company>Elsayed Farag</Company>
+    <Product>Rawaj - نظام إدارة المتاجر ونقاط البيع</Product>
+    <Description>نظام متكامل لإدارة المتاجر ونقاط البيع (POS) لأي نشاط تجاري، من تطوير Elsayed Farag.</Description>
+    <Copyright>Copyright © Elsayed Farag $([System.DateTime]::Now.Year)</Copyright>
+  </PropertyGroup>
+
   <!-- Electron.NET desktop packaging settings. Targeting win-x64 for now since that's the
        only platform this has been packaged/tested for. The database itself (SQLite) is
        cross-platform, so a win-x64 target isn't required by it. See the "Package
@@ -16,7 +28,7 @@
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <ElectronSingleInstance>true</ElectronSingleInstance>
     <ElectronPackageId>grocery-store-pos</ElectronPackageId>
-    <Title>نظام إدارة محل البقالة</Title>
+    <Title>Rawaj</Title>
   </PropertyGroup>
 
   <ItemGroup>

@@ -9,8 +9,13 @@ namespace GroceryStore.Web.Controllers;
 public class ActivationController : Controller
 {
     private readonly ILicenseService _licenseService;
+    private readonly IEulaAcceptanceService _eulaService;
 
-    public ActivationController(ILicenseService licenseService) => _licenseService = licenseService;
+    public ActivationController(ILicenseService licenseService, IEulaAcceptanceService eulaService)
+    {
+        _licenseService = licenseService;
+        _eulaService = eulaService;
+    }
 
     [HttpGet]
     public async Task<IActionResult> Index(CancellationToken ct)
@@ -22,7 +27,10 @@ public class ActivationController : Controller
         return View(new ActivationViewModel
         {
             HardwareId = _licenseService.GetHardwareId(),
-            State = status.State
+            State = status.State,
+            // Pre-check for a machine that already accepted once (e.g. re-activating an
+            // expired key) — the full text is still shown, it just doesn't block the form again.
+            EulaAccepted = _eulaService.IsAccepted()
         });
     }
 
@@ -32,11 +40,26 @@ public class ActivationController : Controller
     {
         model.HardwareId = _licenseService.GetHardwareId();
 
+        // Server-side gate — the client-side "disable the button until checked" JS is a
+        // convenience, not the actual enforcement. Skipped entirely if this machine already has
+        // a recorded acceptance, so a customer reactivating a renewed key isn't asked again.
+        if (!model.EulaAccepted && !_eulaService.IsAccepted())
+        {
+            model.ErrorMessage = "يجب قراءة اتفاقية ترخيص المستخدم النهائي والموافقة عليها قبل المتابعة.";
+            return View("Index", model);
+        }
+
         if (string.IsNullOrWhiteSpace(model.LicenseKey))
         {
             model.ErrorMessage = "من فضلك أدخل مفتاح الترخيص.";
             return View("Index", model);
         }
+
+        // Record consent as soon as it's validated — independent of whether this particular
+        // license key turns out to be valid, since agreeing to the terms of use isn't
+        // conditional on the key working.
+        if (!_eulaService.IsAccepted())
+            await _eulaService.AcceptAsync(ct);
 
         var (success, error) = await _licenseService.ActivateAsync(model.LicenseKey, ct);
         if (success)

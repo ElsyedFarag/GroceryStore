@@ -73,6 +73,7 @@ public static class EnumDisplayExtensions
         NotificationType.SupplierBalance => "رصيد مورد",
         NotificationType.NearExpiry => "قرب انتهاء الصلاحية",
         NotificationType.OwnerAnnouncement => "رسالة من الدعم الفني",
+        NotificationType.BackupFailed => "فشل النسخ الاحتياطي",
         _ => type.ToString()
     };
 

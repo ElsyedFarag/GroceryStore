@@ -12,36 +12,19 @@
         "font/bootstrap-icons.json",
         "font/bootstrap-icons.min.css"
       ]
+    },
+    {
+      "library": "bootstrap-rtl@3.4.0",
+      "destination": "wwwroot/lib/bootstrap/bootstrap-rtl/"
+    },
+    {
+      "library": "sweetalert2@11.26.25",
+      "destination": "wwwroot/sweetalert2/"
+    },
+    {
+      "provider": "cdnjs",
+      "library": "Chart.js@3.9.1",
+      "destination": "wwwroot/lib/Chart.js/"
     }
-  ,
-{
-  "provider": "cdnjs",
-  "library": "bootstrap-rtl@3.4.0",
-  "destination": "wwwroot/lib/bootstrap-rtl/"
-}
-,
-{
-  "provider": "cdnjs",
-  "library": "bootstrap-rtl@3.4.0",
-  "destination": "wwwroot/lib/bootstrap-rtl/"
-}
-,
-{
-  "provider": "cdnjs",
-  "library": "bootstrap-rtl@3.4.0",
-  "destination": "wwwroot/lib/bootstrap/bootstrap-rtl/"
-}
-,
-{
-  "provider": "cdnjs",
-  "library": "sweetalert2@11.26.25",
-  "destination": "wwwroot/sweetalert2/"
-}
-,
-{
-  "provider": "cdnjs",
-  "library": "sweetalert2@11.26.25",
-  "destination": "wwwroot/sweetalert2/"
-}
-]
+  ]
 }

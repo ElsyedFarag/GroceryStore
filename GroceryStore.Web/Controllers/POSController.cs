@@ -6,6 +6,7 @@ using GroceryStore.Web.Models;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using System.Security.Claims;
 
 namespace GroceryStore.Web.Controllers;
@@ -97,6 +98,7 @@ public class POSController : Controller
 
     [HttpPost]
     [ValidateAntiForgeryToken]
+    [EnableRateLimiting("checkout")]
     public async Task<IActionResult> Checkout([FromBody] CreateSalesInvoiceDto dto, CancellationToken ct)
     {
         dto.CashierId = User.FindFirstValue(ClaimTypes.NameIdentifier);
@@ -150,6 +152,7 @@ public class POSController : Controller
     }
 
     [HttpPost]
+    [EnableRateLimiting("checkout")]
     public async Task<IActionResult> PrintThermal([FromBody] PrintRequest request, CancellationToken ct)
     {
         if (request?.InvoiceId <= 0) return BadRequest("رقم الفاتورة غير صحيح.");
@@ -176,6 +179,7 @@ public class POSController : Controller
     /// or opening the till at the start of a shift).</summary>
     [HttpPost]
     [ValidateAntiForgeryToken]
+    [EnableRateLimiting("checkout")]
     public async Task<IActionResult> OpenCashDrawer(CancellationToken ct)
     {
         var result = await _thermalPrinterService.OpenCashDrawerAsync(ct);

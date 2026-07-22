@@ -3,6 +3,7 @@ using GroceryStore.Web.Models;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace GroceryStore.Web.Controllers;
 
@@ -28,6 +29,7 @@ public class AccountController : Controller
 
     [HttpPost]
     [ValidateAntiForgeryToken]
+    [EnableRateLimiting("auth")]
     public async Task<IActionResult> Login(LoginViewModel model)
     {
         if (!ModelState.IsValid) return View(model);
@@ -55,6 +57,56 @@ public class AccountController : Controller
         return View(model);
     }
 
+    // ---- Forced password change (seeded default Admin account, or any user an Admin has
+    // flagged via ApplicationUser.MustChangePassword). ForcePasswordChangeMiddleware redirects
+    // every other request here until this is completed, so this action itself must stay reachable
+    // regardless of the flag — it doesn't check/enforce MustChangePassword, only clears it. ----
+
+    [Authorize]
+    [HttpGet]
+    public IActionResult ChangePasswordRequired() => View(new ForceChangePasswordViewModel());
+
+    [Authorize]
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ChangePasswordRequired(ForceChangePasswordViewModel model)
+    {
+        if (!ModelState.IsValid) return View(model);
+
+        var user = await _userManager.GetUserAsync(User);
+        if (user is null) return RedirectToAction(nameof(Login));
+
+        // RemovePasswordAsync + AddPasswordAsync (rather than ChangePasswordAsync) since we
+        // deliberately don't collect/verify the current password on this screen — see
+        // ForceChangePasswordViewModel's doc comment.
+        var removeResult = await _userManager.RemovePasswordAsync(user);
+        if (!removeResult.Succeeded)
+        {
+            foreach (var error in removeResult.Errors)
+                ModelState.AddModelError(string.Empty, error.Description);
+            return View(model);
+        }
+
+        var addResult = await _userManager.AddPasswordAsync(user, model.NewPassword);
+        if (!addResult.Succeeded)
+        {
+            foreach (var error in addResult.Errors)
+                ModelState.AddModelError(string.Empty, error.Description);
+            return View(model);
+        }
+
+        user.MustChangePassword = false;
+        await _userManager.UpdateAsync(user);
+
+        // Reissues the auth cookie via AppUserClaimsPrincipalFactory, which re-reads
+        // MustChangePassword and stamps must_change_password=false — this is what actually lets
+        // ForcePasswordChangeMiddleware let the next request through.
+        await _signInManager.RefreshSignInAsync(user);
+
+        TempData["Success"] = "تم تغيير كلمة المرور بنجاح.";
+        return RedirectToAction("Index", "Home");
+    }
+
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Logout()
@@ -75,6 +127,7 @@ public class AccountController : Controller
     [HttpPost]
     [Authorize]
     [ValidateAntiForgeryToken]
+    [EnableRateLimiting("auth")]
     public async Task<IActionResult> Unlock([FromForm] string password)
     {
         var user = await _userManager.GetUserAsync(User);

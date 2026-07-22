@@ -6,12 +6,14 @@
   "environment": "Production",
   "build": {
     "appId": "grocery-store-pos",
-    "productName": "نظام إدارة محل البقالة",
+    "productName": "Rawaj",
+    "copyright": "Copyright © Elsayed Farag",
     "directories": {
       "output": "bin/Desktop"
     },
     "win": {
-      "icon": "wwwroot/icon.ico"
+      "icon": "wwwroot/icon.ico",
+      "publisherName": "Elsayed Farag"
     },
     "files": [
       "**/*"

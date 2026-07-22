@@ -121,6 +121,7 @@ public class InvoicePdfService : IInvoicePdfService
                 {
                     x.Span("تم الإصدار في ");
                     x.Span(DateTime.Now.ToString("yyyy-MM-dd HH:mm")).FontColor(Colors.Grey.Darken1);
+                    x.Span("   -   Powered by Elsayed Farag").FontSize(8).FontColor(Colors.Grey.Lighten1);
                 });
             });
         });
@@ -214,6 +215,7 @@ public class InvoicePdfService : IInvoicePdfService
                 {
                     x.Span("تم الإصدار في ");
                     x.Span(DateTime.Now.ToString("yyyy-MM-dd HH:mm")).FontColor(Colors.Grey.Darken1);
+                    x.Span("   -   Powered by Elsayed Farag").FontSize(8).FontColor(Colors.Grey.Lighten1);
                 });
             });
         });

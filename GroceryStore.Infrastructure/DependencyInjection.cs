@@ -65,6 +65,7 @@ public static class DependencyInjection
         services.AddOptions<LicenseOptions>().BindConfiguration("Licensing");
         services.AddHttpClient(nameof(LicenseService), client => client.Timeout = TimeSpan.FromSeconds(10));
         services.AddSingleton<ILicenseService, LicenseService>();
+        services.AddSingleton<IEulaAcceptanceService, EulaAcceptanceService>();
         services.AddHostedService<LicenseRefreshJob>();
 
         // Owner → customer one-way messages, delivered through the same license server.
