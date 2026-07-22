@@ -19,6 +19,16 @@
                     </button>
                 </div>
                 <small class="text-muted d-block mt-2">💡 اضغط Tab/Enter بعد الباركود | البحث التلقائي للنصوص | 📷 استخدم زر الكاميرا للمسح بدون جهاز سكانر</small>
+                <small class="text-muted d-block mt-1">
+                    ⌨️
+                    <span class="badge bg-light text-dark border">F1</span> نقدي
+                    <span class="badge bg-light text-dark border">F2</span> آجل
+                    <span class="badge bg-light text-dark border">F3</span> دفع جزئي
+                    <span class="badge bg-light text-dark border">F4</span> الخصم
+                    <span class="badge bg-light text-dark border">F8</span> فتح الدرج
+                    <span class="badge bg-light text-dark border">F9</span> إتمام البيع
+                    <span class="badge bg-light text-dark border">F12 / Esc</span> تفريغ السلة
+                </small>
             </div>
         </div>
 
@@ -455,6 +465,57 @@
         // since a physical/keyboard-wedge scanner remains the primary, always-available path.
         if (!('BarcodeDetector' in window)) {
             document.getElementById('cameraScanBtn').style.display = 'none';
+        }
+
+        // ---- Cashier keyboard shortcuts ----
+        // F-keys never type a character, so it's safe to catch them globally (even while the
+        // barcode/scan input or a text field has focus) without breaking normal typing.
+        // Note: this POS only tracks Cash / Credit / Partial payment methods (no separate "Card"
+        // method in the data model) — a card payment is still recorded as Cash since the money is
+        // received immediately, it just isn't split out from cash in reporting.
+        document.addEventListener('keydown', (e) => {
+            switch (e.key) {
+                case 'F1': // نقدي
+                    e.preventDefault();
+                    setPaymentMethod('1');
+                    break;
+                case 'F2': // آجل
+                    e.preventDefault();
+                    setPaymentMethod('2');
+                    break;
+                case 'F3': // دفع جزئي
+                    e.preventDefault();
+                    setPaymentMethod('3');
+                    break;
+                case 'F4': // التركيز على حقل الخصم
+                    e.preventDefault();
+                    document.getElementById('discountInput').focus();
+                    document.getElementById('discountInput').select();
+                    break;
+                case 'F8': // فتح الدرج
+                    e.preventDefault();
+                    document.getElementById('openDrawerBtn').click();
+                    break;
+                case 'F9': // إتمام البيع
+                    e.preventDefault();
+                    document.getElementById('checkoutBtn').click();
+                    break;
+                case 'F12': // تفريغ السلة
+                    e.preventDefault();
+                    document.getElementById('clearCartBtn').click();
+                    break;
+                case 'Escape': // العودة إلى حقل الباركود
+                    e.preventDefault();
+                    document.getElementById('scanInput').focus();
+                    break;
+            }
+        });
+
+        function setPaymentMethod(value) {
+            const select = document.getElementById('paymentMethodSelect');
+            select.value = value;
+            select.dispatchEvent(new Event('change'));
+            document.getElementById('scanInput').focus();
         }
 
         // ---- Cash drawer ----

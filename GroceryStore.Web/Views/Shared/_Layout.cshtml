@@ -154,6 +154,7 @@
                     <div class="app-header-actions">
                         @await Component.InvokeAsync("Messages")
                         @await Component.InvokeAsync("Notifications")
+                        @await Component.InvokeAsync("OutboxStatus")
                         <div class="dropdown">
                             <button class="btn btn-user dropdown-toggle" type="button" data-bs-toggle="dropdown">
                                 <span class="user-avatar">@(User.Identity!.Name!.Substring(0, 1).ToUpper())</span>

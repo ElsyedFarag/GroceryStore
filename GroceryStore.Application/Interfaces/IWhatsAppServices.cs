@@ -46,3 +46,30 @@ public interface ICustomerStatementSender
 {
     Task<Result> SendStatementAsync(int customerId, ReportDateRangeDto? range = null, CancellationToken ct = default);
 }
+
+/// <summary>
+/// Queues notifications that failed to send (e.g. no internet at checkout) and retries them on a
+/// backoff schedule, so a temporary outage doesn't require the cashier to remember to resend
+/// anything manually. See OutboxDispatcherJob (Infrastructure/BackgroundJobs) for the worker that
+/// drains this queue, and OutboxService for the retry/backoff policy itself.
+/// </summary>
+public interface IOutboxService
+{
+    /// <summary>Queues a failed send for automatic retry.</summary>
+    Task EnqueueAsync(GroceryStore.Domain.Enums.OutboxMessageType type, int salesInvoiceId, string? error, CancellationToken ct = default);
+
+    /// <summary>Pending messages whose NextAttemptAtUtc has arrived, oldest-due first.</summary>
+    Task<IReadOnlyList<GroceryStore.Domain.Entities.OutboxMessage>> GetDueMessagesAsync(int maxBatchSize, CancellationToken ct = default);
+
+    Task MarkSentAsync(int outboxMessageId, CancellationToken ct = default);
+
+    Task MarkFailedAsync(int outboxMessageId, string error, CancellationToken ct = default);
+
+    /// <summary>Pending (still retrying) and Abandoned (gave up) items, most recently attempted first,
+    /// joined with the invoice number for display — backs the header badge/dropdown.</summary>
+    Task<IReadOnlyList<OutboxMessageSummaryDto>> GetActiveSummaryAsync(int maxCount, CancellationToken ct = default);
+
+    /// <summary>Puts an Abandoned message back to Pending, due immediately, so the next dispatcher
+    /// tick retries it right away — used by the "إعادة المحاولة الآن" button in the header dropdown.</summary>
+    Task RequeueNowAsync(int outboxMessageId, CancellationToken ct = default);
+}

@@ -22,9 +22,9 @@ public class AppSettingsService : IAppSettingsService
     private readonly ILogger<AppSettingsService> _logger;
     private static readonly SemaphoreSlim WriteLock = new(1, 1);
 
-    public AppSettingsService(IHostEnvironment environment, ILogger<AppSettingsService> logger)
+    public AppSettingsService(string appDataDirectory, ILogger<AppSettingsService> logger)
     {
-        _appSettingsPath = Path.Combine(environment.ContentRootPath, "appsettings.json");
+        _appSettingsPath = Path.Combine(appDataDirectory, "store-settings.json");
         _logger = logger;
     }
 

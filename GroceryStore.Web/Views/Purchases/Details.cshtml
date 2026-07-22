@@ -1,7 +1,11 @@
 @model PurchaseInvoiceDto
+@using Microsoft.AspNetCore.Authorization
+@using GroceryStore.Persistence.Identity
+@inject IAuthorizationService AuthorizationService
 @{
     ViewData["Title"] = "تفاصيل فاتورة الشراء";
     var badgeClass = Model.Status switch { GroceryStore.Domain.Enums.InvoiceStatus.Approved => "bg-success", GroceryStore.Domain.Enums.InvoiceStatus.Cancelled => "bg-secondary", _ => "bg-warning text-dark" };
+    var canCancelInvoice = (await AuthorizationService.AuthorizeAsync(User, Permissions.CancelPurchaseInvoice)).Succeeded;
 }
 
 <div class="d-flex justify-content-between align-items-center mb-4">
@@ -12,9 +16,12 @@
             <form asp-action="Approve" asp-route-id="@Model.Id" method="post" class="d-inline">
                 <button type="submit" class="btn btn-success"><i class="bi bi-check-circle"></i> اعتماد الفاتورة</button>
             </form>
-            <form asp-action="Cancel" asp-route-id="@Model.Id" method="post" class="d-inline" onsubmit="return confirmDelete(event)">
-                <button type="submit" class="btn btn-outline-danger">إلغاء</button>
-            </form>
+            @if (canCancelInvoice)
+            {
+                <form asp-action="Cancel" asp-route-id="@Model.Id" method="post" class="d-inline" onsubmit="return confirmDelete(event)">
+                    <button type="submit" class="btn btn-outline-danger">إلغاء</button>
+                </form>
+            }
         }
         @if (Model.Status == GroceryStore.Domain.Enums.InvoiceStatus.Approved)
         {

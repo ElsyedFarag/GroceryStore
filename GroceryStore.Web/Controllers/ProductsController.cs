@@ -17,14 +17,16 @@ public class ProductsController : Controller
     private readonly IUnitService _unitService;
     private readonly ISupplierService _supplierService;
     private readonly IFileStorageService _fileStorage;
+    private readonly IAuthorizationService _authorizationService;
 
-    public ProductsController(IProductService productService, ICategoryService categoryService, IUnitService unitService, ISupplierService supplierService, IFileStorageService fileStorage)
+    public ProductsController(IProductService productService, ICategoryService categoryService, IUnitService unitService, ISupplierService supplierService, IFileStorageService fileStorage, IAuthorizationService authorizationService)
     {
         _productService = productService;
         _categoryService = categoryService;
         _unitService = unitService;
         _supplierService = supplierService;
         _fileStorage = fileStorage;
+        _authorizationService = authorizationService;
     }
 
     public async Task<IActionResult> Index(string? search, int? categoryId, bool nearExpiryOnly = false, int page = 1, CancellationToken ct = default)
@@ -107,6 +109,26 @@ public class ProductsController : Controller
         {
             await PopulateDropdownsAsync(ct);
             return View(dto);
+        }
+
+        // Fine-grained permission check: ProductsManagement (class-level [Authorize]) lets a user
+        // reach this form and change most fields, but changing the purchase/selling price needs the
+        // separate EditProductPrice permission (Admin-only by default — see RolePermissions). Rather
+        // than blocking the whole save, only the price change itself is rejected so e.g. a
+        // StoreKeeper can still correct a barcode or expiry date without needing an Admin involved.
+        var existing = await _productService.GetByIdAsync(dto.Id, ct);
+        if (existing is null) return NotFound();
+
+        var priceChanged = existing.PurchasePrice != dto.PurchasePrice || existing.SellingPrice != dto.SellingPrice;
+        if (priceChanged)
+        {
+            var priceAuth = await _authorizationService.AuthorizeAsync(User, Permissions.EditProductPrice);
+            if (!priceAuth.Succeeded)
+            {
+                ModelState.AddModelError(string.Empty, "ليس لديك صلاحية تعديل سعر الشراء أو البيع لهذا المنتج. عدّل السعر لاحقًا عبر حساب لديه هذه الصلاحية، أو احفظ بقية التعديلات بدون تغيير السعر.");
+                await PopulateDropdownsAsync(ct);
+                return View(dto);
+            }
         }
 
         if (imageFile is { Length: > 0 })

@@ -7,22 +7,18 @@
   "build": {
     "appId": "grocery-store-pos",
     "productName": "Rawaj",
-    "copyright": "Copyright © Elsayed Farag",
     "directories": {
       "output": "bin/Desktop"
     },
     "win": {
-      "icon": "wwwroot/icon.ico",
-      "publisherName": "Elsayed Farag"
+      "icon": "bin/wwwroot/icon.ico"
     },
-    "files": [
-      "**/*"
-    ],
+    "files": ["**/*"],
     "extraResources": [
       {
         "from": "bin/",
         "to": "bin",
-        "filter": ["**/*"]
+        "filter": ["**/*", "!Desktop/**", "!Desktop"]
       }
     ]
   }

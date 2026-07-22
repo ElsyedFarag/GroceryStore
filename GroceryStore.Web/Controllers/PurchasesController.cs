@@ -83,6 +83,7 @@ public class PurchasesController : Controller
 
     [HttpPost]
     [ValidateAntiForgeryToken]
+    [Authorize(Policy = Permissions.CancelPurchaseInvoice)]
     public async Task<IActionResult> Cancel(int id, CancellationToken ct)
     {
         var result = await _purchaseInvoiceService.CancelAsync(id, ct);

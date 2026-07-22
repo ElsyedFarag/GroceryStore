@@ -15,7 +15,8 @@ public static class RolePermissions
         {
             Permissions.ProductsManagement, Permissions.CategoriesManagement, Permissions.SuppliersManagement,
             Permissions.PurchasesManagement, Permissions.SalesManagement, Permissions.InventoryManagement,
-            Permissions.Reports, Permissions.UsersManagement, Permissions.SettingsManagement
+            Permissions.Reports, Permissions.UsersManagement, Permissions.SettingsManagement,
+            Permissions.EditProductPrice, Permissions.CancelPurchaseInvoice
         },
         [Roles.Cashier] = new[]
         {
@@ -23,6 +24,10 @@ public static class RolePermissions
         },
         [Roles.StoreKeeper] = new[]
         {
+            // StoreKeeper can manage products (add stock, edit name/category/barcode/expiry...) and
+            // record purchases, but pricing and cancelling an already-approved purchase invoice
+            // stay Admin-only by default — see Permissions.EditProductPrice / CancelPurchaseInvoice.
+            // To let a StoreKeeper do either, just add the relevant constant to this array.
             Permissions.ProductsManagement, Permissions.CategoriesManagement, Permissions.SuppliersManagement,
             Permissions.PurchasesManagement, Permissions.InventoryManagement, Permissions.Reports
         }
@@ -35,6 +40,7 @@ public static class RolePermissions
     {
         Permissions.ProductsManagement, Permissions.CategoriesManagement, Permissions.SuppliersManagement,
         Permissions.PurchasesManagement, Permissions.SalesManagement, Permissions.InventoryManagement,
-        Permissions.Reports, Permissions.UsersManagement, Permissions.SettingsManagement
+        Permissions.Reports, Permissions.UsersManagement, Permissions.SettingsManagement,
+        Permissions.EditProductPrice, Permissions.CancelPurchaseInvoice
     };
 }

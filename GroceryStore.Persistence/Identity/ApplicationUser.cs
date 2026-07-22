@@ -48,4 +48,19 @@ public static class Permissions
     public const string Reports = "Permissions.Reports";
     public const string UsersManagement = "Permissions.Users";
     public const string SettingsManagement = "Permissions.Settings";
+
+    // ---- Finer-grained permissions ----
+    // These sit alongside the module-level permissions above rather than replacing them: a user
+    // still needs ProductsManagement/PurchasesManagement to reach the relevant screen at all, and
+    // additionally needs the specific permission below for the sensitive action within it. Add
+    // more of these as new "not everyone who can X should be able to Y" cases come up.
+
+    /// <summary>Required (in addition to ProductsManagement) to change a product's purchase or
+    /// selling price when editing it. Without it, the Edit form still works for everything else
+    /// (name, category, stock threshold, image...) — only price changes are rejected.</summary>
+    public const string EditProductPrice = "Permissions.Products.EditPrice";
+
+    /// <summary>Required (in addition to PurchasesManagement) to cancel an approved/draft purchase
+    /// invoice — a destructive action that reverses stock and supplier-balance updates.</summary>
+    public const string CancelPurchaseInvoice = "Permissions.Purchases.CancelInvoice";
 }

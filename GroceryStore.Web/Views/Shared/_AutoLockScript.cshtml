@@ -1,4 +1,7 @@
-<div id="auto-lock-overlay" class="auto-lock-overlay d-none">
+@{
+    var isLocked = Context.Session.GetString("AccountLocked") == "1";
+}
+<div id="auto-lock-overlay" class="auto-lock-overlay @(isLocked ? "" : "d-none")">
     <div class="auto-lock-box">
         <div class="auto-lock-icon"><i class="bi bi-lock-fill"></i></div>
         <h4 class="mb-1">الشاشة مقفولة</h4>
@@ -17,15 +20,29 @@
 
 <style>
     .auto-lock-overlay {
-        position: fixed; inset: 0; z-index: 2000;
+        position: fixed;
+        inset: 0;
+        z-index: 2000;
         background: rgba(20, 20, 25, 0.96);
-        display: flex; align-items: center; justify-content: center;
+        display: flex;
+        align-items: center;
+        justify-content: center;
     }
+
     .auto-lock-box {
-        background: #fff; border-radius: 12px; padding: 2rem;
-        width: 320px; text-align: center; box-shadow: 0 10px 40px rgba(0,0,0,.3);
+        background: #fff;
+        border-radius: 12px;
+        padding: 2rem;
+        width: 320px;
+        text-align: center;
+        box-shadow: 0 10px 40px rgba(0,0,0,.3);
     }
-    .auto-lock-icon { font-size: 2.5rem; color: var(--bs-primary, #0d6efd); margin-bottom: .5rem; }
+
+    .auto-lock-icon {
+        font-size: 2.5rem;
+        color: var(--bs-primary, #0d6efd);
+        margin-bottom: .5rem;
+    }
 </style>
 
 <script>
@@ -42,11 +59,25 @@
         if (!overlay || !form) return;
 
         let idleTimer = null;
-        let locked = false;
+        let locked = @(isLocked ? "true" : "false");
 
-        function lock() {
+        if (locked) {
+            document.body.style.overflow = 'hidden';
+            setTimeout(() => passwordInput?.focus(), 50);
+        } else {
+            resetTimer();
+        }
+
+        async function lock() {
             if (locked) return;
             locked = true;
+            const token = document.querySelector('input[name="__RequestVerificationToken"]')?.value;
+            try {
+                await fetch('/Account/Lock', {
+                    method: 'POST',
+                    headers: { 'RequestVerificationToken': token || '' }
+                });
+            } catch { /* حتى لو الطلب فشل (مثلاً الاتصال اتقطع)، ما زلنا نقفل الواجهة محليًا */ }
             overlay.classList.remove('d-none');
             document.body.style.overflow = 'hidden';
             setTimeout(() => passwordInput?.focus(), 50);

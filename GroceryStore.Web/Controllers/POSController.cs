@@ -2,6 +2,7 @@ using GroceryStore.Persistence.Identity;
 using GroceryStore.Application.Common;
 using GroceryStore.Application.DTOs;
 using GroceryStore.Application.Interfaces;
+using GroceryStore.Domain.Enums;
 using GroceryStore.Web.Models;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
@@ -22,6 +23,7 @@ public class POSController : Controller
     private readonly IAppSettingsService _settingsService;
     private readonly IThermalPrinterService _thermalPrinterService;
     private readonly IInvoiceWhatsAppSender _whatsAppSender;
+    private readonly IOutboxService _outboxService;
     private readonly UserManager<ApplicationUser> _userManager;
     private readonly ILogger<POSController> _logger;
     public POSController(
@@ -33,6 +35,7 @@ public class POSController : Controller
         IAppSettingsService settingsService,
         IThermalPrinterService thermalPrinterService,
         IInvoiceWhatsAppSender whatsAppSender,
+        IOutboxService outboxService,
         UserManager<ApplicationUser> userManager,
         ILogger<POSController> logger)
     {
@@ -44,6 +47,7 @@ public class POSController : Controller
         _settingsService = settingsService;
         _thermalPrinterService = thermalPrinterService;
         _whatsAppSender = whatsAppSender;
+        _outboxService = outboxService;
         _userManager = userManager;
         _logger = logger;
     }
@@ -122,13 +126,22 @@ public class POSController : Controller
                 var sendResult = await _whatsAppSender.SendSalesInvoiceAsync(result.Data!.Id, ct);
                 whatsAppSent = sendResult.Succeeded;
                 if (!sendResult.Succeeded)
-                    _logger.LogWarning("Automatic WhatsApp send failed for invoice {InvoiceId}: {Errors}", result.Data!.Id, string.Join(" ", sendResult.Errors));
+                {
+                    var errorText = string.Join(" ", sendResult.Errors);
+                    _logger.LogWarning("Automatic WhatsApp send failed for invoice {InvoiceId}: {Errors}", result.Data!.Id, errorText);
+
+                    // Queue it for automatic retry (OutboxDispatcherJob) rather than relying on the
+                    // cashier to remember to hit "إرسال عبر واتساب" manually once the connection is back —
+                    // this is the common case when the failure is simply "no internet at checkout".
+                    await _outboxService.EnqueueAsync(OutboxMessageType.WhatsAppInvoice, result.Data!.Id, errorText, ct);
+                }
             }
         }
         catch (Exception ex)
         {
             whatsAppSent = false;
             _logger.LogError(ex, "Automatic WhatsApp send threw for invoice {InvoiceId}.", result.Data!.Id);
+            await _outboxService.EnqueueAsync(OutboxMessageType.WhatsAppInvoice, result.Data!.Id, ex.Message, ct);
         }
 
         return Ok(new { invoiceId = result.Data!.Id, receiptUrl = Url.Action(nameof(Receipt), new { id = result.Data.Id }), whatsAppSent });

@@ -33,6 +33,7 @@ public class UnitOfWork : IUnitOfWork
     private IGenericRepository<LoyaltyTransaction>? _loyaltyTransactions;
     private IGenericRepository<ProductDiscount>? _productDiscounts;
     private IGenericRepository<AuditLog>? _auditLogs;
+    private IGenericRepository<OutboxMessage>? _outboxMessages;
 
     public UnitOfWork(GroceryStoreDbContext context)
     {
@@ -62,6 +63,7 @@ public class UnitOfWork : IUnitOfWork
     public IGenericRepository<LoyaltyTransaction> LoyaltyTransactions => _loyaltyTransactions ??= new GenericRepository<LoyaltyTransaction>(_context);
     public IGenericRepository<ProductDiscount> ProductDiscounts => _productDiscounts ??= new GenericRepository<ProductDiscount>(_context);
     public IGenericRepository<AuditLog> AuditLogs => _auditLogs ??= new GenericRepository<AuditLog>(_context);
+    public IGenericRepository<OutboxMessage> OutboxMessages => _outboxMessages ??= new GenericRepository<OutboxMessage>(_context);
 
     public Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
         => _context.SaveChangesAsync(cancellationToken);

@@ -1,0 +1,80 @@
+@using GroceryStore.Application.DTOs
+@using GroceryStore.Domain.Enums
+@model IReadOnlyList<OutboxMessageSummaryDto>
+
+@{
+    var count = Model.Count;
+    var abandonedCount = Model.Count(m => m.Status == OutboxStatus.Abandoned);
+}
+
+<div class="dropdown notif-dropdown">
+    <button class="btn btn-icon position-relative" type="button" data-bs-toggle="dropdown" aria-expanded="false" title="حالة إرسال الواتساب">
+        <i class="bi bi-whatsapp"></i>
+        @if (count > 0)
+        {
+            <span class="notif-badge" style="background: @(abandonedCount > 0 ? "#dc3545" : "#f59e0b");">@(count > 9 ? "9+" : count.ToString())</span>
+        }
+    </button>
+    <div class="dropdown-menu dropdown-menu-end notif-menu p-0" style="width: 360px;">
+        <div class="notif-header">
+            <span>فواتير لم تُرسل عبر واتساب بعد</span>
+            @if (count > 0)
+            {
+                <span class="badge bg-danger-subtle text-danger">@count</span>
+            }
+        </div>
+        <div class="notif-body">
+            @if (count == 0)
+            {
+                <div class="text-center text-muted py-4 small">
+                    <i class="bi bi-check2-circle fs-3 d-block mb-1"></i>
+                    كل الفواتير أُرسلت بنجاح
+                </div>
+            }
+            else
+            {
+                foreach (var item in Model)
+                {
+                    var isAbandoned = item.Status == OutboxStatus.Abandoned;
+                    <div class="notif-item d-flex align-items-start gap-2">
+                        <i class="bi @(isAbandoned ? "bi-exclamation-triangle-fill text-danger" : "bi-arrow-repeat text-warning")"></i>
+                        <span class="notif-item-text flex-grow-1">
+                            <span class="d-block">
+                                <a asp-controller="Sales" asp-action="Details" asp-route-id="@item.SalesInvoiceId">@item.InvoiceNumber</a>
+                                @if (isAbandoned)
+                                {
+                                    <span class="badge bg-danger-subtle text-danger">توقفت المحاولات</span>
+                                }
+                                else
+                                {
+                                    <span class="badge bg-warning-subtle text-warning">جارِ إعادة المحاولة</span>
+                                }
+                            </span>
+                            <span class="notif-item-time">
+                                محاولة رقم @item.AttemptCount
+                                @if (!isAbandoned)
+                                {
+                                    <text> — التالية الساعة @item.NextAttemptAtUtc.ToLocalTime().ToString("HH:mm")</text>
+                                }
+                            </span>
+                            @if (!string.IsNullOrWhiteSpace(item.LastError))
+                            {
+                                <span class="notif-item-time text-truncate d-block" title="@item.LastError">@item.LastError</span>
+                            }
+                        </span>
+                        @if (isAbandoned)
+                        {
+                            <form asp-controller="Outbox" asp-action="RetryNow" method="post" class="notif-item-form">
+                                <input type="hidden" name="id" value="@item.Id" />
+                                <input type="hidden" name="returnUrl" value="@Context.Request.Path@Context.Request.QueryString" />
+                                <button type="submit" class="btn btn-sm btn-outline-danger" title="إعادة المحاولة الآن">
+                                    <i class="bi bi-arrow-clockwise"></i>
+                                </button>
+                            </form>
+                        }
+                    </div>
+                }
+            }
+        </div>
+    </div>
+</div>

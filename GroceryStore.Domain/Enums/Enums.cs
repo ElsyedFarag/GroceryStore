@@ -81,3 +81,16 @@ public enum AuditAction
     Updated = 2,
     Deleted = 3
 }
+
+/// <summary>The kind of notification an OutboxMessage is retrying.</summary>
+public enum OutboxMessageType
+{
+    WhatsAppInvoice = 1
+}
+
+public enum OutboxStatus
+{
+    Pending = 1,
+    Sent = 2,
+    Abandoned = 3
+}

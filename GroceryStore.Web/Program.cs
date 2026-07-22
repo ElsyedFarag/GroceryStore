@@ -58,8 +58,7 @@ builder.Host.UseSerilog((context, loggerConfig) =>
 // ---- Layer registrations ----
 builder.Services.AddPersistence(builder.Configuration);
 builder.Services.AddApplication();
-builder.Services.AddInfrastructure(builder.Environment.WebRootPath);
-
+builder.Services.AddInfrastructure(builder.Environment.WebRootPath, appDataDirectory);
 // Overrides the default claims factory AddPersistence's AddIdentity(...) registered, so every
 // sign-in cookie also carries a must_change_password claim (see AppUserClaimsPrincipalFactory
 // and ForcePasswordChangeMiddleware below). Registered after AddPersistence so this
@@ -142,6 +141,15 @@ builder.Services.ConfigureApplicationCookie(options =>
     options.SlidingExpiration = true;
 });
 
+builder.Services.AddSession(options =>
+{
+    options.IdleTimeout = TimeSpan.FromHours(12);
+    options.Cookie.HttpOnly = true;
+    options.Cookie.IsEssential = true;
+});
+
+
+
 // ---- Permission-based authorization policies (one per Permissions.* constant) ----
 builder.Services.AddSingleton<IAuthorizationHandler, PermissionAuthorizationHandler>();
 builder.Services.AddAuthorization(options =>
@@ -212,6 +220,7 @@ app.UseRequestLocalization();
 // Must run before routing/auth: an unlicensed machine is redirected to /Activation no matter
 // what it asked for, so there's no way to reach the rest of the app without activating first.
 app.UseMiddleware<GroceryStore.Web.Middleware.LicenseGateMiddleware>();
+app.UseSession();
 
 app.UseRouting();
 

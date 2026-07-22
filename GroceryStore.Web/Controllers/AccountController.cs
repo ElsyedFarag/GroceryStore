@@ -120,10 +120,28 @@ public class AccountController : Controller
 
     /// <summary>
     /// Re-verifies the current user's password to dismiss the idle auto-lock overlay
-    /// (see _AutoLockScript.cshtml). Deliberately does NOT sign the user out or touch the
-    /// session — it only confirms "this is still you" so an unattended POS can be locked
-    /// without losing the in-progress sale/shift.
+    /// (see _AutoLockScript.cshtml). Deliberately does NOT sign the user out — it only confirms
+    /// "this is still you" so an unattended POS can be locked without losing the in-progress
+    /// sale/shift. It DOES clear the server-side lock flag in Session, since relying on the
+    /// client-side JS state alone let a page reload dismiss the overlay without a password.
     /// </summary>
+    private const string LockSessionKey = "AccountLocked";
+
+    /// <summary>
+    /// Called by the idle timer in _AutoLockScript.cshtml when the terminal has been inactive.
+    /// Marks the session as locked server-side so a page reload (or opening a new tab) re-shows
+    /// the lock overlay instead of silently resuming — this is the fix for the bypass where
+    /// refreshing the page dismissed the lock without a password.
+    /// </summary>
+    [HttpPost]
+    [Authorize]
+    [ValidateAntiForgeryToken]
+    public IActionResult Lock()
+    {
+        HttpContext.Session.SetString(LockSessionKey, "1");
+        return Json(new { success = true });
+    }
+
     [HttpPost]
     [Authorize]
     [ValidateAntiForgeryToken]
@@ -135,6 +153,9 @@ public class AccountController : Controller
             return Json(new { success = false });
 
         var passwordValid = await _userManager.CheckPasswordAsync(user, password ?? string.Empty);
+        if (passwordValid)
+            HttpContext.Session.Remove(LockSessionKey);
+
         return Json(new { success = passwordValid });
     }
 

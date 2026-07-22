@@ -18,7 +18,7 @@ public static class DependencyInjection
 {
     /// <param name="webRootPath">Pass builder.Environment.WebRootPath from the Web project's Program.cs
     /// (Infrastructure isn't an ASP.NET Core project itself, so it can't resolve IWebHostEnvironment on its own).</param>
-    public static IServiceCollection AddInfrastructure(this IServiceCollection services, string webRootPath)
+    public static IServiceCollection AddInfrastructure(this IServiceCollection services, string webRootPath, string appDataDirectory)
     {
         services.AddSingleton<IFileStorageService>(sp =>
             new LocalFileStorageService(webRootPath, sp.GetRequiredService<ILogger<LocalFileStorageService>>()));
@@ -26,8 +26,8 @@ public static class DependencyInjection
         services.AddScoped<IDatabaseBackupService, SqliteBackupService>();
         services.AddScoped<IReportExportService, ReportExportService>();
         services.AddScoped<IInvoicePdfService, InvoicePdfService>();
-        services.AddScoped<IAppSettingsService, AppSettingsService>();
-        services.AddScoped<IEmailService, SmtpEmailService>();
+        services.AddScoped<IAppSettingsService>(sp =>
+            new AppSettingsService(appDataDirectory, sp.GetRequiredService<ILogger<AppSettingsService>>())); services.AddScoped<IEmailService, SmtpEmailService>();
         services.AddScoped<IThermalPrinterService>(sp =>
             new ThermalPrinterService(
                 sp.GetRequiredService<IAppSettingsService>(),
@@ -60,6 +60,10 @@ public static class DependencyInjection
 
         services.AddHostedService<NotificationGenerationJob>();
         services.AddHostedService<AutoBackupJob>();
+
+        // Retries WhatsApp invoice sends that failed at checkout (typically: no internet at the
+        // time of sale) on a backoff schedule — see OutboxService for the enqueue/backoff policy.
+        services.AddHostedService<OutboxDispatcherJob>();
 
         // ---- Licensing / activation (see GroceryStore.LicenseServer) ----
         services.AddOptions<LicenseOptions>().BindConfiguration("Licensing");
