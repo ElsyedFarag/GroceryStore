@@ -108,7 +108,8 @@
 
                     @if ((await AuthorizationService.AuthorizeAsync(User, Permissions.Reports)).Succeeded
                         || (await AuthorizationService.AuthorizeAsync(User, Permissions.UsersManagement)).Succeeded
-                        || (await AuthorizationService.AuthorizeAsync(User, Permissions.SettingsManagement)).Succeeded)
+                        || (await AuthorizationService.AuthorizeAsync(User, Permissions.SettingsManagement)).Succeeded
+                        || User.IsInRole(Roles.Admin))
                     {
                         <div class="sidebar-section-title">النظام</div>
                         <ul class="nav flex-column">
@@ -121,6 +122,10 @@
                             {
                                 <li class="nav-item"><a class="@NavClass("Users")" asp-controller="Users" asp-action="Index"><i class="bi bi-person-gear"></i><span>المستخدمون</span></a></li>
                                 <li class="nav-item"><a class="@NavClass("AuditLogs")" asp-controller="AuditLogs" asp-action="Index"><i class="bi bi-shield-check"></i><span>سجل التدقيق</span></a></li>
+                            }
+                            @if (User.IsInRole(Roles.Admin))
+                            {
+                                <li class="nav-item"><a class="@NavClass("RolePermissions")" asp-controller="RolePermissions" asp-action="Index"><i class="bi bi-shield-lock"></i><span>الأدوار والصلاحيات</span></a></li>
                             }
                             @if ((await AuthorizationService.AuthorizeAsync(User, Permissions.SettingsManagement)).Succeeded)
                             {

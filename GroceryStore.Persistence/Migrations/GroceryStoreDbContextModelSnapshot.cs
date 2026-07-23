@@ -918,6 +918,30 @@ namespace GroceryStore.Persistence.Migrations
                     b.ToTable("PurchaseReturnItems", (string)null);
                 });
 
+            modelBuilder.Entity("GroceryStore.Domain.Entities.RolePermission", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Permission")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("RoleName")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RoleName", "Permission")
+                        .IsUnique();
+
+                    b.ToTable("RolePermissions", (string)null);
+                });
+
             modelBuilder.Entity("GroceryStore.Domain.Entities.SalesInvoice", b =>
                 {
                     b.Property<int>("Id")

@@ -28,6 +28,7 @@ public interface IUnitOfWork : IDisposable
     IGenericRepository<ProductDiscount> ProductDiscounts { get; }
     IGenericRepository<AuditLog> AuditLogs { get; }
     IGenericRepository<OutboxMessage> OutboxMessages { get; }
+    IGenericRepository<RolePermission> RolePermissionEntries { get; }
 
     /// <summary>Persists all changes tracked in this unit of work in a single transaction.</summary>
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);

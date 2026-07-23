@@ -58,6 +58,7 @@ public class GroceryStoreDbContext : IdentityDbContext<ApplicationUser>
     public DbSet<ProductDiscount> ProductDiscounts => Set<ProductDiscount>();
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
     public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
+    public DbSet<RolePermission> RolePermissionEntries => Set<RolePermission>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {

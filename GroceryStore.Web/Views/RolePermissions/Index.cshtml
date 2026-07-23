@@ -1,0 +1,64 @@
+@model GroceryStore.Web.Controllers.RolePermissionsMatrixViewModel
+@using GroceryStore.Web.Extensions
+@{
+    ViewData["Title"] = "الأدوار والصلاحيات";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h3><i class="bi bi-shield-lock"></i> الأدوار والصلاحيات</h3>
+</div>
+
+@if (TempData["Success"] is string success)
+{
+    <div class="alert alert-success">@success</div>
+}
+@if (!ViewData.ModelState.IsValid)
+{
+    <div class="alert alert-danger">
+        @foreach (var error in ViewData.ModelState.Values.SelectMany(v => v.Errors))
+        {
+            <div>@error.ErrorMessage</div>
+        }
+    </div>
+}
+
+<div class="alert alert-info small">
+    <i class="bi bi-info-circle"></i>
+    حدد الصلاحيات اللي كل دور يقدر يعملها. الصلاحيات المعلّمة بـ "(صلاحية دقيقة)" بتشتغل بالإضافة للصلاحية العامة لنفس القسم —
+    مثلًا "تعديل سعر المنتج" محتاجة "إدارة المنتجات" في نفس الوقت عشان تفتح شاشة المنتج أصلًا.
+</div>
+
+<form asp-action="Save" method="post">
+    <div class="card">
+        <div class="card-body table-responsive">
+            <table class="table table-hover align-middle">
+                <thead>
+                    <tr>
+                        <th style="min-width: 260px;">الصلاحية</th>
+                        @foreach (var role in Model.Roles)
+                        {
+                            <th class="text-center">@role.ToArabicRoleName()</th>
+                        }
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var permission in Model.Permissions)
+                    {
+                        <tr>
+                            <td>@(Model.Labels.TryGetValue(permission, out var label) ? label : permission)</td>
+                            @foreach (var role in Model.Roles)
+                            {
+                                var isChecked = Model.Grants.TryGetValue(role, out var perms) && perms.Contains(permission);
+                                <td class="text-center">
+                                    <input type="checkbox" class="form-check-input" name="grants[@role]" value="@permission" checked="@isChecked" />
+                                </td>
+                            }
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <button type="submit" class="btn btn-primary mt-3"><i class="bi bi-save"></i> حفظ الصلاحيات</button>
+</form>

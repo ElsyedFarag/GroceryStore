@@ -4,15 +4,27 @@ namespace GroceryStore.Web.Authorization;
 
 public class PermissionAuthorizationHandler : AuthorizationHandler<PermissionRequirement>
 {
-    protected override Task HandleRequirementAsync(AuthorizationHandlerContext context, PermissionRequirement requirement)
+    private readonly IRolePermissionCache _cache;
+
+    public PermissionAuthorizationHandler(IRolePermissionCache cache)
+    {
+        _cache = cache;
+    }
+
+    protected override async Task HandleRequirementAsync(AuthorizationHandlerContext context, PermissionRequirement requirement)
     {
         var userRoles = context.User.Claims
             .Where(c => c.Type == System.Security.Claims.ClaimTypes.Role)
-            .Select(c => c.Value);
+            .Select(c => c.Value)
+            .ToList();
 
-        if (userRoles.Any(role => RolePermissions.RoleHasPermission(role, requirement.Permission)))
-            context.Succeed(requirement);
-
-        return Task.CompletedTask;
+        foreach (var role in userRoles)
+        {
+            if (await _cache.RoleHasPermissionAsync(role, requirement.Permission))
+            {
+                context.Succeed(requirement);
+                return;
+            }
+        }
     }
 }

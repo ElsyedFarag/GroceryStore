@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace GroceryStore.Persistence.Migrations
 {
     /// <inheritdoc />
-    public partial class AddOutboxMessages : Migration
+    public partial class AddRolePermissionsTable : Migration
     {
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
@@ -31,6 +31,20 @@ namespace GroceryStore.Persistence.Migrations
                     table.PrimaryKey("PK_OutboxMessages", x => x.Id);
                 });
 
+            migrationBuilder.CreateTable(
+                name: "RolePermissions",
+                columns: table => new
+                {
+                    Id = table.Column<int>(type: "INTEGER", nullable: false)
+                        .Annotation("Sqlite:Autoincrement", true),
+                    RoleName = table.Column<string>(type: "TEXT", maxLength: 64, nullable: false),
+                    Permission = table.Column<string>(type: "TEXT", maxLength: 128, nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_RolePermissions", x => x.Id);
+                });
+
             migrationBuilder.CreateIndex(
                 name: "IX_OutboxMessages_SalesInvoiceId",
                 table: "OutboxMessages",
@@ -40,6 +54,12 @@ namespace GroceryStore.Persistence.Migrations
                 name: "IX_OutboxMessages_Status_NextAttemptAtUtc",
                 table: "OutboxMessages",
                 columns: new[] { "Status", "NextAttemptAtUtc" });
+
+            migrationBuilder.CreateIndex(
+                name: "IX_RolePermissions_RoleName_Permission",
+                table: "RolePermissions",
+                columns: new[] { "RoleName", "Permission" },
+                unique: true);
         }
 
         /// <inheritdoc />
@@ -47,6 +67,9 @@ namespace GroceryStore.Persistence.Migrations
         {
             migrationBuilder.DropTable(
                 name: "OutboxMessages");
+
+            migrationBuilder.DropTable(
+                name: "RolePermissions");
         }
     }
 }

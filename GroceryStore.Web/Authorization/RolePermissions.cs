@@ -3,44 +3,38 @@ using GroceryStore.Persistence.Identity;
 namespace GroceryStore.Web.Authorization;
 
 /// <summary>
-/// Maps each role to the set of permissions it's granted. Kept as a simple static table rather than
-/// a DB-editable permission system since the spec defines a fixed set of roles/permissions; if you
-/// need per-user overrides later, this is the seam to replace with a DB-backed lookup.
+/// The fixed catalog of permission *keys* the app knows about — this still lives in code because
+/// registering an ASP.NET Core authorization policy (Program.cs) has to happen at startup before
+/// anything could plausibly read the database, and because adding a genuinely new permission is a
+/// code change (some controller/view has to start checking it) regardless of how grants are stored.
+///
+/// What role has which of these permissions is no longer decided here — it's DB-backed, editable
+/// from the "الأدوار والصلاحيات" screen (RolePermissionsController), and read at request time
+/// through IRolePermissionCache. GroceryStoreDbContextSeeder seeds sensible first-run defaults.
 /// </summary>
 public static class RolePermissions
 {
-    private static readonly Dictionary<string, string[]> Map = new()
-    {
-        [Roles.Admin] = new[]
-        {
-            Permissions.ProductsManagement, Permissions.CategoriesManagement, Permissions.SuppliersManagement,
-            Permissions.PurchasesManagement, Permissions.SalesManagement, Permissions.InventoryManagement,
-            Permissions.Reports, Permissions.UsersManagement, Permissions.SettingsManagement,
-            Permissions.EditProductPrice, Permissions.CancelPurchaseInvoice
-        },
-        [Roles.Cashier] = new[]
-        {
-            Permissions.SalesManagement, Permissions.Reports
-        },
-        [Roles.StoreKeeper] = new[]
-        {
-            // StoreKeeper can manage products (add stock, edit name/category/barcode/expiry...) and
-            // record purchases, but pricing and cancelling an already-approved purchase invoice
-            // stay Admin-only by default — see Permissions.EditProductPrice / CancelPurchaseInvoice.
-            // To let a StoreKeeper do either, just add the relevant constant to this array.
-            Permissions.ProductsManagement, Permissions.CategoriesManagement, Permissions.SuppliersManagement,
-            Permissions.PurchasesManagement, Permissions.InventoryManagement, Permissions.Reports
-        }
-    };
-
-    public static bool RoleHasPermission(string role, string permission)
-        => Map.TryGetValue(role, out var permissions) && permissions.Contains(permission);
-
     public static IEnumerable<string> AllPermissions => new[]
     {
         Permissions.ProductsManagement, Permissions.CategoriesManagement, Permissions.SuppliersManagement,
         Permissions.PurchasesManagement, Permissions.SalesManagement, Permissions.InventoryManagement,
         Permissions.Reports, Permissions.UsersManagement, Permissions.SettingsManagement,
         Permissions.EditProductPrice, Permissions.CancelPurchaseInvoice
+    };
+
+    /// <summary>Arabic display label for each permission, used by the role/permission matrix screen.</summary>
+    public static readonly IReadOnlyDictionary<string, string> Labels = new Dictionary<string, string>
+    {
+        [Permissions.ProductsManagement] = "إدارة المنتجات",
+        [Permissions.CategoriesManagement] = "إدارة الفئات",
+        [Permissions.SuppliersManagement] = "إدارة الموردين",
+        [Permissions.PurchasesManagement] = "إدارة فواتير الشراء",
+        [Permissions.SalesManagement] = "إدارة المبيعات ونقطة البيع",
+        [Permissions.InventoryManagement] = "إدارة المخزون",
+        [Permissions.Reports] = "التقارير",
+        [Permissions.UsersManagement] = "إدارة المستخدمين",
+        [Permissions.SettingsManagement] = "إعدادات النظام",
+        [Permissions.EditProductPrice] = "تعديل سعر المنتج (صلاحية دقيقة)",
+        [Permissions.CancelPurchaseInvoice] = "إلغاء فاتورة شراء (صلاحية دقيقة)",
     };
 }

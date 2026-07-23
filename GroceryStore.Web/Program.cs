@@ -151,6 +151,7 @@ builder.Services.AddSession(options =>
 
 
 // ---- Permission-based authorization policies (one per Permissions.* constant) ----
+builder.Services.AddSingleton<IRolePermissionCache, RolePermissionCache>();
 builder.Services.AddSingleton<IAuthorizationHandler, PermissionAuthorizationHandler>();
 builder.Services.AddAuthorization(options =>
 {

@@ -11,8 +11,8 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 namespace GroceryStore.Persistence.Migrations
 {
     [DbContext(typeof(GroceryStoreDbContext))]
-    [Migration("20260722185317_AddOutboxMessages")]
-    partial class AddOutboxMessages
+    [Migration("20260722233057_AddRolePermissionsTable")]
+    partial class AddRolePermissionsTable
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -919,6 +919,30 @@ namespace GroceryStore.Persistence.Migrations
                     b.HasIndex("PurchaseReturnId");
 
                     b.ToTable("PurchaseReturnItems", (string)null);
+                });
+
+            modelBuilder.Entity("GroceryStore.Domain.Entities.RolePermission", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Permission")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("RoleName")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RoleName", "Permission")
+                        .IsUnique();
+
+                    b.ToTable("RolePermissions", (string)null);
                 });
 
             modelBuilder.Entity("GroceryStore.Domain.Entities.SalesInvoice", b =>
