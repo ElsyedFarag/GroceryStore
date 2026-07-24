@@ -8,13 +8,15 @@ using Microsoft.Extensions.Logging;
 namespace GroceryStore.Infrastructure.Settings;
 
 /// <summary>
-/// Persists store settings straight into appsettings.json (the "Store" and "Backup" sections),
-/// rather than a database table — this is small, single-row, environment-style configuration,
-/// and editing the file means IOptionsMonitor&lt;T&gt; consumers (the layout, the auto-backup job)
-/// pick up changes automatically via the host's built-in reloadOnChange file watcher.
+/// Persists store settings into store-settings.json under the app's per-user data folder,
+/// rather than a database table — this is small, single-row, environment-style configuration.
+/// Program.cs layers this file on top of appsettings.json as an additional (optional,
+/// reloadOnChange: true) configuration source, so IOptionsMonitor&lt;T&gt;/IOptionsSnapshot&lt;T&gt;
+/// consumers (the auto-backup job, loyalty/email/WhatsApp services, etc.) pick up changes here
+/// without needing a restart.
 ///
-/// Uses System.Text.Json.Nodes so only the "Store"/"Backup" keys are touched — everything else
-/// in the file (connection strings, logging config, etc.) is preserved untouched.
+/// Uses System.Text.Json.Nodes so only the relevant section's keys are touched each time —
+/// everything else in the file is preserved untouched.
 /// </summary>
 public class AppSettingsService : IAppSettingsService
 {

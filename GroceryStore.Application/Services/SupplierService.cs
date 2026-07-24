@@ -104,20 +104,26 @@ public class SupplierService : ISupplierService
 
         var invoicesQuery = _uow.PurchaseInvoices.Query().Where(p => p.SupplierId == supplierId && p.Status == InvoiceStatus.Approved);
         var paymentsQuery = _uow.SupplierPayments.Query().Where(p => p.SupplierId == supplierId);
+        // PurchaseReturnService reduces Supplier.CurrentBalance when a return is processed, so
+        // returns must appear here too or the statement won't reconcile with CurrentBalance.
+        var returnsQuery = _uow.PurchaseReturns.Query().Where(r => r.PurchaseInvoice.SupplierId == supplierId);
 
         if (range is not null)
         {
             invoicesQuery = invoicesQuery.Where(p => p.Date >= range.From && p.Date <= range.To);
             paymentsQuery = paymentsQuery.Where(p => p.Date >= range.From && p.Date <= range.To);
+            returnsQuery = returnsQuery.Where(r => r.Date >= range.From && r.Date <= range.To);
         }
 
         var invoices = await invoicesQuery.ToListAsync(ct);
         var payments = await paymentsQuery.ToListAsync(ct);
+        var returns = await returnsQuery.ToListAsync(ct);
 
-        // Debit = invoice increases what we owe the supplier; Credit = payment reduces it.
+        // Debit = invoice increases what we owe the supplier; Credit = payment or return reduces it.
         var lines = invoices
-            .Select(i => new StatementLineDto(i.Date, "Purchase Invoice", i.InvoiceNumber, i.TotalAmount, 0, 0))
-            .Concat(payments.Select(p => new StatementLineDto(p.Date, "Payment", null, 0, p.Amount, 0)))
+            .Select(i => new StatementLineDto(i.Date, "فاتورة مشتريات", i.InvoiceNumber, i.TotalAmount, 0, 0))
+            .Concat(payments.Select(p => new StatementLineDto(p.Date, "سداد", null, 0, p.Amount, 0)))
+            .Concat(returns.Select(r => new StatementLineDto(r.Date, "مرتجع مشتريات", r.ReturnNumber, 0, r.TotalAmount, 0)))
             .OrderBy(l => l.Date)
             .ToList();
 

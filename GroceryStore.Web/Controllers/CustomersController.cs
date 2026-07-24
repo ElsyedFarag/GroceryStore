@@ -11,11 +11,13 @@ public class CustomersController : Controller
 {
     private readonly ICustomerService _customerService;
     private readonly ICustomerStatementSender _statementSender;
+    private readonly ILoyaltyService _loyaltyService;
 
-    public CustomersController(ICustomerService customerService, ICustomerStatementSender statementSender)
+    public CustomersController(ICustomerService customerService, ICustomerStatementSender statementSender, ILoyaltyService loyaltyService)
     {
         _customerService = customerService;
         _statementSender = statementSender;
+        _loyaltyService = loyaltyService;
     }
 
     public async Task<IActionResult> Index(string? search, int page = 1, CancellationToken ct = default)
@@ -82,7 +84,23 @@ public class CustomersController : Controller
     {
         var range = from.HasValue && to.HasValue ? new ReportDateRangeDto(from.Value, to.Value) : null;
         var statement = await _customerService.GetStatementAsync(id, range, ct);
+
+        ViewBag.LoyaltyAccount = await _loyaltyService.GetAccountAsync(id, ct);
+        ViewBag.LoyaltyTransactions = await _loyaltyService.GetTransactionHistoryAsync(
+            id, new PagedRequest { PageNumber = 1, PageSize = 10 }, ct);
+
         return View(statement);
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> EnrollLoyalty(int customerId, CancellationToken ct)
+    {
+        var result = await _loyaltyService.EnrollAsync(customerId, ct);
+        TempData[result.Succeeded ? "Success" : "Error"] = result.Succeeded
+            ? "تم تسجيل العميل في برنامج الولاء."
+            : string.Join(" ", result.Errors);
+        return RedirectToAction(nameof(Statement), new { id = customerId });
     }
 
     [HttpPost]

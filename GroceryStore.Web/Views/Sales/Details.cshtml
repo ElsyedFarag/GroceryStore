@@ -40,11 +40,24 @@
 <div class="card">
     <div class="card-body">
         <table class="table">
-            <thead><tr><th>المنتج</th><th>الكمية</th><th>السعر</th><th>الخصم</th><th>الإجمالي</th></tr></thead>
+            <thead><tr><th>المنتج</th><th>الوحدة</th><th>الكمية</th><th>السعر</th><th>الخصم</th><th>الإجمالي</th></tr></thead>
             <tbody>
                 @foreach (var item in Model.Items)
                 {
-                    <tr><td>@item.ProductName</td><td>@item.Quantity</td><td>@item.Price.ToString("C")</td><td>@item.Discount.ToString("C")</td><td>@item.Total.ToString("C")</td></tr>
+                    <tr>
+                        <td>@item.ProductName</td>
+                        <td>
+                            @item.UnitName
+                            @if (item.ConversionFactor > 1)
+                            {
+                                <span class="text-muted small d-block">(@item.BaseQuantity بالوحدة الأساسية)</span>
+                            }
+                        </td>
+                        <td>@item.Quantity</td>
+                        <td>@item.Price.ToString("C")</td>
+                        <td>@item.Discount.ToString("C")</td>
+                        <td>@item.Total.ToString("C")</td>
+                    </tr>
                 }
             </tbody>
         </table>

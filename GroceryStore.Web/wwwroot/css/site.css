@@ -584,3 +584,77 @@ a {
                 width: auto;
             }
 }
+
+/* =========================================================
+   Phone-sized screens (PWA / mobile browser)
+   ========================================================= */
+@media (max-width: 575.98px) {
+    /* Respect the iPhone notch/home-indicator safe areas when installed as a standalone app */
+    body {
+        padding-top: env(safe-area-inset-top);
+        padding-bottom: env(safe-area-inset-bottom);
+    }
+
+    .app-content {
+        padding: .85rem;
+    }
+
+    .app-header {
+        padding: 0 .85rem;
+        gap: .5rem;
+    }
+
+    .app-header-title {
+        font-size: 1rem;
+    }
+
+    .page-header {
+        margin-bottom: 1rem;
+    }
+
+        .page-header h2, .page-header h3 {
+            font-size: 1.1rem;
+        }
+
+    /* Every card/table/form control gets slightly larger touch targets and tighter
+       padding on a phone screen, without needing to edit every single view. */
+    .card-body {
+        padding: .9rem;
+    }
+
+    .btn {
+        min-height: 40px;
+    }
+
+    .btn-sm {
+        min-height: 34px;
+    }
+
+    .form-control, .form-select {
+        min-height: 40px;
+    }
+
+    /* POS screen: leave more room for the cart below the product grid on a phone */
+    #productGrid {
+        max-height: 55vh !important;
+    }
+}
+
+/* Any <table> rendered directly in the content area (most list pages: Products, Sales,
+   Purchases, Customers, etc.) scrolls horizontally on narrow screens instead of squashing
+   columns or overflowing the whole page - applies globally so we don't have to wrap every
+   single view's table in a `.table-responsive` div by hand. */
+@media (max-width: 767.98px) {
+    .app-content table {
+        display: block;
+        overflow-x: auto;
+        white-space: nowrap;
+        -webkit-overflow-scrolling: touch;
+    }
+}
+
+/* Safety net: nothing should ever force the whole page to scroll sideways on a phone */
+html, body {
+    max-width: 100%;
+    overflow-x: hidden;
+}

@@ -1,6 +1,10 @@
 @model CustomerStatementDto
+@using GroceryStore.Application.DTOs
+@using GroceryStore.Application.Common
 @{
     ViewData["Title"] = "كشف حساب العميل";
+    var loyaltyAccount = ViewBag.LoyaltyAccount as LoyaltyAccountDto;
+    var loyaltyTransactions = ViewBag.LoyaltyTransactions as PagedResult<LoyaltyTransactionDto>;
 }
 
 <div class="d-flex justify-content-between align-items-center mb-4">
@@ -36,6 +40,73 @@
                 </div>
             </form>
         </div></div>
+    </div>
+</div>
+
+<div class="card mb-4">
+    <div class="card-body">
+        <h6 class="mb-3"><i class="bi bi-gem"></i> برنامج ولاء العملاء</h6>
+
+        @if (loyaltyAccount is null)
+        {
+            <div class="d-flex justify-content-between align-items-center">
+                <span class="text-muted">هذا العميل غير مسجل في برنامج الولاء بعد.</span>
+                <form asp-action="EnrollLoyalty" method="post">
+                    <input type="hidden" name="customerId" value="@Model.CustomerId" />
+                    <button type="submit" class="btn btn-outline-primary btn-sm">
+                        <i class="bi bi-plus-circle"></i> تسجيل في برنامج الولاء
+                    </button>
+                </form>
+            </div>
+        }
+        else
+        {
+            <div class="row g-3 mb-3">
+                <div class="col-md-4">
+                    <div class="text-muted small">رصيد النقاط الحالي</div>
+                    <div class="fs-4 fw-bold text-primary">@loyaltyAccount.PointsBalance</div>
+                </div>
+                <div class="col-md-4">
+                    <div class="text-muted small">الحالة</div>
+                    <div>@(loyaltyAccount.IsActive ? "نشط" : "موقوف")</div>
+                </div>
+                <div class="col-md-4">
+                    <div class="text-muted small">تاريخ الاشتراك</div>
+                    <div>@loyaltyAccount.EnrolledAt.ToString("yyyy-MM-dd")</div>
+                </div>
+            </div>
+
+            @if (loyaltyTransactions is not null && loyaltyTransactions.Items.Any())
+            {
+                <table class="table table-sm table-hover mb-0">
+                    <thead><tr><th>التاريخ</th><th>النوع</th><th>النقاط</th><th>ملاحظات</th></tr></thead>
+                    <tbody>
+                        @foreach (var t in loyaltyTransactions.Items)
+                        {
+                            <tr>
+                                <td>@t.CreatedAt.ToString("yyyy-MM-dd")</td>
+                                <td>
+                                    @(t.TransactionType switch
+                                    {
+                                        "Sale" => "اكتساب نقاط",
+                                        "Redemption" => "استبدال نقاط",
+                                        "Adjustment" => "تعديل نقاط",
+                                        "Expiry" => "انتهاء صلاحية النقاط",
+                                        _ => t.TransactionType
+                                    })
+                                </td>
+                                <td class="@(t.PointsAmount >= 0 ? "text-success" : "text-danger")">@(t.PointsAmount >= 0 ? "+" : "")@t.PointsAmount</td>
+                                <td class="small text-muted">@t.Notes</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            }
+            else
+            {
+                <div class="text-muted small">لا توجد حركات نقاط بعد.</div>
+            }
+        }
     </div>
 </div>
 

@@ -16,7 +16,7 @@ public class SmtpEmailService : IEmailService
     private readonly EmailOptions _options;
     private readonly ILogger<SmtpEmailService> _logger;
 
-    public SmtpEmailService(IOptions<EmailOptions> options, ILogger<SmtpEmailService> logger)
+    public SmtpEmailService(IOptionsSnapshot<EmailOptions> options, ILogger<SmtpEmailService> logger)
     {
         _options = options.Value;
         _logger = logger;

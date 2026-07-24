@@ -138,13 +138,26 @@ public class ReportService : IReportService
 
     public async Task<FinancialSummaryDto> GetFinancialSummaryAsync(ReportDateRangeDto range, CancellationToken ct = default)
     {
-        var salesRevenue = await _uow.SalesInvoices.Query()
+        var salesRevenueGross = await _uow.SalesInvoices.Query()
             .Where(s => s.Status == InvoiceStatus.Approved && s.Date >= range.From && s.Date <= range.To)
             .SumAsync(s => (decimal?)s.TotalAmount, ct) ?? 0;
 
-        var purchaseCost = await _uow.PurchaseInvoices.Query()
+        var purchaseCostGross = await _uow.PurchaseInvoices.Query()
             .Where(p => p.Status == InvoiceStatus.Approved && p.Date >= range.From && p.Date <= range.To)
             .SumAsync(p => (decimal?)p.TotalAmount, ct) ?? 0;
+
+        // Returns must reduce revenue/cost, or profit is systematically overstated whenever
+        // customers return goods (or the store returns goods to a supplier) within the period.
+        var salesReturns = await _uow.SalesReturns.Query()
+            .Where(r => r.Date >= range.From && r.Date <= range.To)
+            .SumAsync(r => (decimal?)r.TotalAmount, ct) ?? 0;
+
+        var purchaseReturns = await _uow.PurchaseReturns.Query()
+            .Where(r => r.Date >= range.From && r.Date <= range.To)
+            .SumAsync(r => (decimal?)r.TotalAmount, ct) ?? 0;
+
+        var salesRevenue = salesRevenueGross - salesReturns;
+        var purchaseCost = purchaseCostGross - purchaseReturns;
 
         var expenses = await _uow.Expenses.Query()
             .Where(e => e.Date >= range.From && e.Date <= range.To)

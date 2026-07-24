@@ -58,10 +58,13 @@ public class InventoryAssistantService : IInventoryAssistantService
         var cutoff = DateTime.UtcNow.AddDays(-SalesHistoryDays);
 
         // Aggregate quantity sold per product over the trailing window, from approved sales only.
+        // Uses BaseQuantity (Quantity * ConversionFactor), not the raw entered Quantity, since a
+        // line can be sold in a non-base unit (e.g. "2 cartons") while Product.CurrentStock — which
+        // this is compared against below — is always tracked in the base unit.
         var salesByProduct = await _uow.SalesInvoiceItems.Query()
             .Where(i => i.SalesInvoice.Status == InvoiceStatus.Approved && i.SalesInvoice.Date >= cutoff)
             .GroupBy(i => i.ProductId)
-            .Select(g => new { ProductId = g.Key, TotalSold = g.Sum(i => i.Quantity) })
+            .Select(g => new { ProductId = g.Key, TotalSold = g.Sum(i => i.Quantity * i.ConversionFactor) })
             .ToDictionaryAsync(x => x.ProductId, x => x.TotalSold, ct);
 
         var suggestions = new List<ReorderSuggestionDto>();
@@ -334,7 +337,7 @@ public class InventoryAssistantService : IInventoryAssistantService
 
         var matches = await _uow.Products.Query()
             .Include(p => p.Category)
-            .Where(p => p.IsActive && (text.Contains(p.Name) || (p.Name.Length >= 2 && text.Contains(p.Barcode))))
+            .Where(p => p.IsActive && (text.Contains(p.Name) || (p.Barcode.Length >= 2 && text.Contains(p.Barcode))))
             .Take(5)
             .ToListAsync(ct);
 

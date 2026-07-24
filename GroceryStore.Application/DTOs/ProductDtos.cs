@@ -21,7 +21,9 @@ public record ProductDto(
     bool IsNearExpiry,
     bool IsSoldByWeight,
     int? PreferredSupplierId,
-    string? PreferredSupplierName);
+    string? PreferredSupplierName,
+    /// <summary>Extra units this product can be bought/sold in besides its base Unit above (e.g. "Carton").</summary>
+    IReadOnlyList<ProductUnitDto> ProductUnits);
 
 public class CreateProductDto
 {
@@ -71,4 +73,6 @@ public record ProductLookupDto(
     decimal? PresetQuantity = null,
     /// <summary>SellingPrice after any currently-running scheduled discount is applied. Null when no discount is active.</summary>
     decimal? EffectiveUnitPrice = null,
-    bool HasActiveDiscount = false);
+    bool HasActiveDiscount = false,
+    /// <summary>Extra units this product can be sold in besides its base unit (e.g. "Carton"), for the cashier to pick at checkout.</summary>
+    IReadOnlyList<ProductUnitDto>? AvailableSaleUnits = null);

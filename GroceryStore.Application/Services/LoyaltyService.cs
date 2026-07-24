@@ -22,7 +22,7 @@ public class LoyaltyService : ILoyaltyService
         IUnitOfWork uow,
         IMapper mapper,
         ILogger<LoyaltyService> logger,
-        IOptions<LoyaltyOptions> options)
+        IOptionsSnapshot<LoyaltyOptions> options)
     {
         _uow = uow;
         _mapper = mapper;
@@ -89,7 +89,7 @@ public class LoyaltyService : ILoyaltyService
             PointsAmount = pointsEarned,
             TransactionType = "Sale",
             SalesInvoiceId = salesInvoiceId,
-            Notes = $"Earned on purchase of {purchaseAmount:C}"
+            Notes = $"تم كسب النقاط من عملية شراء بقيمة {purchaseAmount:C}"
         };
         await _uow.LoyaltyTransactions.AddAsync(transaction, ct);
 
@@ -100,24 +100,19 @@ public class LoyaltyService : ILoyaltyService
         return Result.Success();
     }
 
-    public async Task<Result<decimal>> RedeemPointsAsync(int customerId, decimal pointsToRedeem, CancellationToken ct = default)
+    public async Task<Result<decimal>> PreviewRedemptionAsync(int customerId, decimal pointsToRedeem, CancellationToken ct = default)
     {
-        if (!_options.Enabled)
-            return Result<decimal>.Failure("برنامج الولاء معطّل.");
+        var (result, _) = await ValidateRedemptionAsync(customerId, pointsToRedeem, ct);
+        return result;
+    }
 
-        if (pointsToRedeem < _options.MinimumPointsToRedeem)
-            return Result<decimal>.Failure($"يجب تحديد {_options.MinimumPointsToRedeem} نقاط على الأقل للاستبدال.");
+    public async Task<Result<decimal>> RedeemPointsAsync(int customerId, decimal pointsToRedeem, int? salesInvoiceId = null, CancellationToken ct = default)
+    {
+        var (validation, account) = await ValidateRedemptionAsync(customerId, pointsToRedeem, ct);
+        if (!validation.Succeeded || account is null)
+            return validation;
 
-        var account = await _uow.LoyaltyAccounts.Query()
-            .FirstOrDefaultAsync(a => a.CustomerId == customerId, ct);
-
-        if (account is null)
-            return Result<decimal>.Failure("العميل غير مسجل في برنامج الولاء.");
-
-        if (account.PointsBalance < pointsToRedeem)
-            return Result<decimal>.Failure($"رصيد النقاط غير كافي. المتوفر: {account.PointsBalance}");
-
-        var discountAmount = pointsToRedeem * _options.CurrencyPerPoint;
+        var discountAmount = validation.Data;
 
         account.PointsBalance -= pointsToRedeem;
         _uow.LoyaltyAccounts.Update(account);
@@ -127,7 +122,8 @@ public class LoyaltyService : ILoyaltyService
             LoyaltyAccountId = account.Id,
             PointsAmount = -pointsToRedeem,
             TransactionType = "Redemption",
-            Notes = $"Redeemed for {discountAmount:C} discount"
+            SalesInvoiceId = salesInvoiceId,
+            Notes = $"تم استبدال النقاط للحصول على خصم بقيمة {discountAmount:C}"
         };
         await _uow.LoyaltyTransactions.AddAsync(transaction, ct);
 
@@ -136,6 +132,34 @@ public class LoyaltyService : ILoyaltyService
             customerId, pointsToRedeem, discountAmount);
 
         return Result<decimal>.Success(discountAmount);
+    }
+
+    /// <summary>Shared read-only validation for both PreviewRedemptionAsync and RedeemPointsAsync,
+    /// so the two can never drift apart. Returns the loaded account too (null on failure) so the
+    /// caller doesn't have to query it again.</summary>
+    private async Task<(Result<decimal> Result, LoyaltyAccount? Account)> ValidateRedemptionAsync(
+        int customerId, decimal pointsToRedeem, CancellationToken ct)
+    {
+        if (!_options.Enabled)
+            return (Result<decimal>.Failure("برنامج الولاء معطّل."), null);
+
+        if (pointsToRedeem <= 0)
+            return (Result<decimal>.Failure("يجب تحديد عدد نقاط أكبر من صفر."), null);
+
+        if (pointsToRedeem < _options.MinimumPointsToRedeem)
+            return (Result<decimal>.Failure($"يجب تحديد {_options.MinimumPointsToRedeem} نقاط على الأقل للاستبدال."), null);
+
+        var account = await _uow.LoyaltyAccounts.Query()
+            .FirstOrDefaultAsync(a => a.CustomerId == customerId, ct);
+
+        if (account is null || !account.IsActive)
+            return (Result<decimal>.Failure("العميل غير مسجل في برنامج الولاء."), null);
+
+        if (account.PointsBalance < pointsToRedeem)
+            return (Result<decimal>.Failure($"رصيد النقاط غير كافي. المتوفر: {account.PointsBalance}"), null);
+
+        var discountAmount = pointsToRedeem * _options.CurrencyPerPoint;
+        return (Result<decimal>.Success(discountAmount), account);
     }
 
     public async Task<PagedResult<LoyaltyTransactionDto>> GetTransactionHistoryAsync(
@@ -187,6 +211,51 @@ public class LoyaltyService : ILoyaltyService
         await _uow.SaveChangesAsync(ct);
         _logger.LogInformation("Loyalty points for customer {CustomerId} adjusted by {Points}. Reason: {Reason}.", 
             customerId, pointsChange, reason);
+
+        return Result.Success();
+    }
+
+    public async Task<Result> ReverseEarnedPointsForReturnAsync(int customerId, int salesInvoiceId, decimal returnAmount, decimal invoiceTotal, CancellationToken ct = default)
+    {
+        if (!_options.Enabled || returnAmount <= 0 || invoiceTotal <= 0)
+            return Result.Success();
+
+        var account = await _uow.LoyaltyAccounts.Query()
+            .FirstOrDefaultAsync(a => a.CustomerId == customerId, ct);
+
+        if (account is null || !account.IsActive)
+            return Result.Success();
+
+        // Net points earned on this specific invoice so far (earnings minus any prior reversals),
+        // not the account's overall balance — the customer may have earned/spent points elsewhere too.
+        var earnedNet = await _uow.LoyaltyTransactions.Query()
+            .Where(t => t.SalesInvoiceId == salesInvoiceId && t.LoyaltyAccountId == account.Id
+                     && (t.TransactionType == "Sale" || t.TransactionType == "SaleReturnReversal"))
+            .SumAsync(t => (decimal?)t.PointsAmount, ct) ?? 0m;
+
+        if (earnedNet <= 0)
+            return Result.Success();
+
+        var proportion = Math.Min(1m, returnAmount / invoiceTotal);
+        var pointsToReverse = Math.Min(earnedNet * proportion, account.PointsBalance);
+        if (pointsToReverse <= 0)
+            return Result.Success();
+
+        account.PointsBalance -= pointsToReverse;
+        _uow.LoyaltyAccounts.Update(account);
+
+        await _uow.LoyaltyTransactions.AddAsync(new LoyaltyTransaction
+        {
+            LoyaltyAccountId = account.Id,
+            PointsAmount = -pointsToReverse,
+            TransactionType = "SaleReturnReversal",
+            SalesInvoiceId = salesInvoiceId,
+            Notes = $"عكس نقاط بسبب مرتجع بقيمة {returnAmount:C}"
+        }, ct);
+
+        await _uow.SaveChangesAsync(ct);
+        _logger.LogInformation("Reversed {Points} loyalty points for customer {CustomerId} due to a return on invoice {InvoiceId}.",
+            pointsToReverse, customerId, salesInvoiceId);
 
         return Result.Success();
     }

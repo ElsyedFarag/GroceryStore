@@ -21,6 +21,15 @@ public interface IUnitService
     Task<IReadOnlyList<UnitDto>> GetAllAsync(CancellationToken ct = default);
 }
 
+/// <summary>Manages the extra units (e.g. "Carton") a product can be bought/sold in besides its base unit.</summary>
+public interface IProductUnitService
+{
+    Task<Result<ProductUnitDto>> CreateAsync(CreateProductUnitDto dto, CancellationToken ct = default);
+    Task<Result<ProductUnitDto>> UpdateAsync(UpdateProductUnitDto dto, CancellationToken ct = default);
+    Task<Result> DeleteAsync(int id, CancellationToken ct = default);
+    Task<IReadOnlyList<ProductUnitDto>> GetForProductAsync(int productId, CancellationToken ct = default);
+}
+
 public interface IProductService
 {
     Task<Result<ProductDto>> CreateAsync(CreateProductDto dto, CancellationToken ct = default);

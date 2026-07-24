@@ -32,7 +32,18 @@ public class PurchaseInvoiceItem : BaseEntity
     public int ProductId { get; set; }
     public Product Product { get; set; } = null!;
 
+    /// <summary>The unit this line was purchased in (e.g. "Carton"). Null means the product's base unit.</summary>
+    public int? UnitId { get; set; }
+    public UnitOfMeasure? Unit { get; set; }
+
+    /// <summary>Snapshot of how many base units one of Unit equals, taken at invoice time (1 when UnitId is null). Needed so stock is adjusted correctly even if the ProductUnit's factor changes later.</summary>
+    public decimal ConversionFactor { get; set; } = 1;
+
+    /// <summary>Quantity as entered, in Unit (e.g. "5 cartons").</summary>
     public decimal Quantity { get; set; }
     public decimal UnitPrice { get; set; }
     public decimal Total => Quantity * UnitPrice;
+
+    /// <summary>Quantity converted to the product's base unit (e.g. "120 pieces") — what actually gets added to Product.CurrentStock.</summary>
+    public decimal BaseQuantity => Quantity * ConversionFactor;
 }

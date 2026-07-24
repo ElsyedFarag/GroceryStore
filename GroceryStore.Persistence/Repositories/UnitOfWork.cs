@@ -13,6 +13,7 @@ public class UnitOfWork : IUnitOfWork
     private IGenericRepository<Category>? _categories;
     private IGenericRepository<UnitOfMeasure>? _units;
     private IGenericRepository<Product>? _products;
+    private IGenericRepository<ProductUnit>? _productUnits;
     private IGenericRepository<Supplier>? _suppliers;
     private IGenericRepository<Customer>? _customers;
     private IGenericRepository<PurchaseInvoice>? _purchaseInvoices;
@@ -44,6 +45,7 @@ public class UnitOfWork : IUnitOfWork
     public IGenericRepository<Category> Categories => _categories ??= new GenericRepository<Category>(_context);
     public IGenericRepository<UnitOfMeasure> Units => _units ??= new GenericRepository<UnitOfMeasure>(_context);
     public IGenericRepository<Product> Products => _products ??= new GenericRepository<Product>(_context);
+    public IGenericRepository<ProductUnit> ProductUnits => _productUnits ??= new GenericRepository<ProductUnit>(_context);
     public IGenericRepository<Supplier> Suppliers => _suppliers ??= new GenericRepository<Supplier>(_context);
     public IGenericRepository<Customer> Customers => _customers ??= new GenericRepository<Customer>(_context);
     public IGenericRepository<PurchaseInvoice> PurchaseInvoices => _purchaseInvoices ??= new GenericRepository<PurchaseInvoice>(_context);

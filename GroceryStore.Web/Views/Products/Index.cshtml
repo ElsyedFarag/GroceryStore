@@ -84,10 +84,38 @@
                             }
                         </td>
                         <td class="text-end">
-                            <a asp-controller="BarcodeLabels" asp-action="Prepare" asp-route-ids="@p.Id" class="btn btn-sm btn-outline-secondary" title="طباعة باركود"><i class="bi bi-upc-scan"></i></a>
-                            <a asp-action="Edit" asp-route-id="@p.Id" class="btn btn-sm btn-outline-primary"><i class="bi bi-pencil"></i></a>
-                            <form asp-action="Delete" asp-route-id="@p.Id" method="post" class="d-inline" onsubmit="return confirmDelete(event)">
-                                <button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i></button>
+                            <a asp-action="Details"
+                               asp-route-id="@p.Id"
+                               class="btn btn-sm btn-outline-info"
+                               title="عرض التفاصيل">
+                                <i class="bi bi-eye"></i>
+                            </a>
+
+                            <a asp-controller="BarcodeLabels"
+                               asp-action="Prepare"
+                               asp-route-ids="@p.Id"
+                               class="btn btn-sm btn-outline-secondary"
+                               title="طباعة باركود">
+                                <i class="bi bi-upc-scan"></i>
+                            </a>
+
+                            <a asp-action="Edit"
+                               asp-route-id="@p.Id"
+                               class="btn btn-sm btn-outline-primary"
+                               title="تعديل">
+                                <i class="bi bi-pencil"></i>
+                            </a>
+
+                            <form asp-action="Delete"
+                                  asp-route-id="@p.Id"
+                                  method="post"
+                                  class="d-inline"
+                                  onsubmit="return confirmDelete(event)">
+                                <button type="submit"
+                                        class="btn btn-sm btn-outline-danger"
+                                        title="حذف">
+                                    <i class="bi bi-trash"></i>
+                                </button>
                             </form>
                         </td>
                     </tr>

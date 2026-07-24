@@ -13,15 +13,17 @@ namespace GroceryStore.Web.Controllers;
 public class ProductsController : Controller
 {
     private readonly IProductService _productService;
+    private readonly IProductUnitService _productUnitService;
     private readonly ICategoryService _categoryService;
     private readonly IUnitService _unitService;
     private readonly ISupplierService _supplierService;
     private readonly IFileStorageService _fileStorage;
     private readonly IAuthorizationService _authorizationService;
 
-    public ProductsController(IProductService productService, ICategoryService categoryService, IUnitService unitService, ISupplierService supplierService, IFileStorageService fileStorage, IAuthorizationService authorizationService)
+    public ProductsController(IProductService productService, IProductUnitService productUnitService, ICategoryService categoryService, IUnitService unitService, ISupplierService supplierService, IFileStorageService fileStorage, IAuthorizationService authorizationService)
     {
         _productService = productService;
+        _productUnitService = productUnitService;
         _categoryService = categoryService;
         _unitService = unitService;
         _supplierService = supplierService;
@@ -41,7 +43,13 @@ public class ProductsController : Controller
 
         return View(result);
     }
+    public async Task<IActionResult> Details(int id, CancellationToken ct)
+    {
+        var product = await _productService.GetByIdAsync(id, ct);
+        if (product is null) return NotFound();
 
+        return View(product);
+    }
     public async Task<IActionResult> Create(CancellationToken ct)
     {
         await PopulateDropdownsAsync(ct);
@@ -72,8 +80,8 @@ public class ProductsController : Controller
             return View(dto);
         }
 
-        TempData["Success"] = "تم إضافة المنتج بنجاح.";
-        return RedirectToAction(nameof(Index));
+        TempData["Success"] = "تم إضافة المنتج بنجاح. أضف الآن وحدات إضافية (مثل الكرتونة) إذا احتجت.";
+        return RedirectToAction(nameof(Edit), new { id = result.Data!.Id });
     }
 
     public async Task<IActionResult> Edit(int id, CancellationToken ct)
@@ -172,6 +180,43 @@ public class ProductsController : Controller
     {
         var barcode = await _productService.GenerateBarcodeAsync(isSoldByWeight, ct);
         return Json(new { barcode });
+    }
+
+    // --- Extra units (e.g. "Carton" alongside a product's base "Piece") ---------------------
+    // Called via fetch() from the product Edit page's "units" panel.
+
+    [HttpGet]
+    public async Task<IActionResult> GetProductUnits(int productId, CancellationToken ct)
+        => Json(await _productUnitService.GetForProductAsync(productId, ct));
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> AddProductUnit(CreateProductUnitDto dto, CancellationToken ct)
+    {
+        var result = await _productUnitService.CreateAsync(dto, ct);
+        if (!result.Succeeded)
+            return BadRequest(new { errors = result.Errors });
+        return Json(result.Data);
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> UpdateProductUnit(UpdateProductUnitDto dto, CancellationToken ct)
+    {
+        var result = await _productUnitService.UpdateAsync(dto, ct);
+        if (!result.Succeeded)
+            return BadRequest(new { errors = result.Errors });
+        return Json(result.Data);
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> DeleteProductUnit(int id, CancellationToken ct)
+    {
+        var result = await _productUnitService.DeleteAsync(id, ct);
+        if (!result.Succeeded)
+            return BadRequest(new { errors = result.Errors });
+        return Json(new { success = true });
     }
 
     private async Task PopulateDropdownsAsync(CancellationToken ct)

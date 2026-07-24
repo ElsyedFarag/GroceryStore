@@ -51,13 +51,20 @@ public class SalesInvoiceItemConfiguration : IEntityTypeConfiguration<SalesInvoi
         builder.Property(i => i.Quantity).HasColumnType("decimal(18,3)");
         builder.Property(i => i.Price).HasColumnType("decimal(18,2)");
         builder.Property(i => i.Discount).HasColumnType("decimal(18,2)");
+        builder.Property(i => i.ConversionFactor).HasColumnType("decimal(18,3)").HasDefaultValue(1m);
 
         builder.HasOne(i => i.Product)
             .WithMany(p => p.SalesInvoiceItems)
             .HasForeignKey(i => i.ProductId)
             .OnDelete(DeleteBehavior.Restrict);
 
+        builder.HasOne(i => i.Unit)
+            .WithMany()
+            .HasForeignKey(i => i.UnitId)
+            .OnDelete(DeleteBehavior.Restrict);
+
         builder.Ignore(i => i.Total);
+        builder.Ignore(i => i.BaseQuantity);
     }
 }
 

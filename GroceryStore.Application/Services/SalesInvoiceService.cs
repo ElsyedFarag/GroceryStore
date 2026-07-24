@@ -35,6 +35,22 @@ public class SalesInvoiceService : ISalesInvoiceService
                 return Result<SalesInvoiceDto>.Failure("العميل غير موجود.");
         }
 
+        // Preview (no side effects yet) so the discount can be folded into `total` below; the
+        // actual deduction happens further down, inside the sale's own DB transaction, so it
+        // rolls back together with everything else if the sale fails for any other reason.
+        decimal loyaltyDiscountAmount = 0m;
+        if (dto.LoyaltyPointsRedeemed > 0)
+        {
+            if (!dto.CustomerId.HasValue)
+                return Result<SalesInvoiceDto>.Failure("يجب اختيار عميل لاستخدام نقاط الولاء.");
+
+            var redemptionPreview = await _loyaltyService.PreviewRedemptionAsync(dto.CustomerId.Value, dto.LoyaltyPointsRedeemed, ct);
+            if (!redemptionPreview.Succeeded)
+                return Result<SalesInvoiceDto>.Failure(string.Join(" ", redemptionPreview.Errors));
+
+            loyaltyDiscountAmount = redemptionPreview.Data;
+        }
+
         var cashBox = await _uow.CashBoxes.Query().FirstOrDefaultAsync(ct);
         if (cashBox is null)
             return Result<SalesInvoiceDto>.Failure("لا يوجد درج مفتوح. افتح الدرج قبل إتمام عمليات البيع.");
@@ -52,12 +68,18 @@ public class SalesInvoiceService : ISalesInvoiceService
         // and to validate stock availability before committing to anything.
         var productIds = dto.Items.Select(i => i.ProductId).Distinct().ToList();
         var products = await _uow.Products.Query()
+            .Include(p => p.ProductUnits)
             .Where(p => productIds.Contains(p.Id))
             .ToDictionaryAsync(p => p.Id, ct);
 
         if (products.Count != productIds.Count)
             return Result<SalesInvoiceDto>.Failure("واحد أو أكثر من المنتجات في السلة غير موجود.");
 
+        // Resolve the unit each line was sold in (null/base UnitId → base unit, factor 1, base
+        // SellingPrice; otherwise one of the product's extra units, e.g. "Carton") and validate
+        // stock against the equivalent base-unit quantity, since CurrentStock is always tracked
+        // in the base unit.
+        var lines = new List<(SalesInvoiceItemInputDto Input, Product Product, int? UnitId, decimal Factor, decimal UnitPrice, decimal BaseQuantity)>();
         foreach (var line in dto.Items)
         {
             var product = products[line.ProductId];
@@ -68,11 +90,29 @@ public class SalesInvoiceService : ISalesInvoiceService
             if (!product.IsActive)
                 return Result<SalesInvoiceDto>.Failure($"المنتج '{product.Name}' غير مُفعّل ولا يمكن بيعه.");
 
-            if (product.CurrentStock < line.Quantity)
-                return Result<SalesInvoiceDto>.Failure($"الكمية غير كافية للمنتج '{product.Name}'. المتوفر: {product.CurrentStock}، المطلوب: {line.Quantity}.");
+            var factor = 1m;
+            var unitPrice = product.SellingPrice;
+            int? unitId = null;
+
+            if (line.UnitId.HasValue && line.UnitId != product.UnitId)
+            {
+                var productUnit = product.ProductUnits.FirstOrDefault(pu => pu.UnitId == line.UnitId);
+                if (productUnit is null)
+                    return Result<SalesInvoiceDto>.Failure($"الوحدة المختارة غير معرّفة لهذا المنتج: '{product.Name}'.");
+
+                factor = productUnit.ConversionFactor;
+                unitPrice = productUnit.SellingPrice ?? product.SellingPrice * factor;
+                unitId = line.UnitId;
+            }
+
+            var baseQuantity = line.Quantity * factor;
+            if (product.CurrentStock < baseQuantity)
+                return Result<SalesInvoiceDto>.Failure($"الكمية غير كافية للمنتج '{product.Name}'. المتوفر: {product.CurrentStock}، المطلوب: {baseQuantity}.");
+
+            lines.Add((line, product, unitId, factor, unitPrice, baseQuantity));
         }
 
-        var subTotal = dto.Items.Sum(i => products[i.ProductId].SellingPrice * i.Quantity);
+        var subTotal = lines.Sum(l => l.UnitPrice * l.Input.Quantity);
 
         // Scheduled offers (ProductDiscount) apply automatically — no manual re-entry at the register.
         var today = DateTime.Today;
@@ -80,18 +120,23 @@ public class SalesInvoiceService : ISalesInvoiceService
                 .Where(d => productIds.Contains(d.ProductId) && d.IsActive && d.StartDate.Date <= today && d.EndDate.Date >= today)
                 .ToListAsync(ct))
             .GroupBy(d => d.ProductId)
-            .ToDictionary(g => g.Key, g => g.OrderByDescending(d => d.Value).First());
+            // Pick whichever offer actually yields the lower price — Value alone isn't comparable
+            // across discount types (a 20% offer isn't necessarily bigger than a flat 15 EGP off).
+            .ToDictionary(g => g.Key, g => g.OrderBy(d => d.Apply(products[g.Key].SellingPrice)).First());
 
-        decimal ScheduledDiscountFor(int productId, decimal quantity)
+        // Scheduled discounts are defined against the base-unit SellingPrice, so they only
+        // auto-apply to lines sold in the base unit; a carton/box sale keeps its own pricing.
+        decimal ScheduledDiscountFor(int productId, decimal quantity, int? unitId)
         {
+            if (unitId is not null) return 0m;
             if (!activeDiscounts.TryGetValue(productId, out var discount)) return 0m;
             var unitPrice = products[productId].SellingPrice;
             return (unitPrice - discount.Apply(unitPrice)) * quantity;
         }
 
-        var scheduledDiscountsTotal = dto.Items.Sum(i => ScheduledDiscountFor(i.ProductId, i.Quantity));
+        var scheduledDiscountsTotal = lines.Sum(l => ScheduledDiscountFor(l.Product.Id, l.Input.Quantity, l.UnitId));
         var itemDiscounts = dto.Items.Sum(i => i.Discount) + scheduledDiscountsTotal;
-        var total = subTotal - itemDiscounts - dto.Discount;
+        var total = subTotal - itemDiscounts - dto.Discount - loyaltyDiscountAmount;
 
         if (total < 0)
             return Result<SalesInvoiceDto>.Failure("إجمالي الخصم لا يمكن أن يتجاوز المجموع الفرعي.");
@@ -114,19 +159,21 @@ public class SalesInvoiceService : ISalesInvoiceService
                 CustomerId = dto.CustomerId,
                 Date = DateTime.UtcNow,
                 SubTotal = subTotal,
-                Discount = itemDiscounts + dto.Discount,
+                Discount = itemDiscounts + dto.Discount + loyaltyDiscountAmount,
                 TotalAmount = total,
                 PaidAmount = dto.PaidAmount,
                 PaymentMethod = dto.PaymentMethod,
                 Status = InvoiceStatus.Approved, // sales complete immediately, unlike purchases
                 CashierId = dto.CashierId,
                 ShiftId = shift?.Id,
-                Items = dto.Items.Select(i => new SalesInvoiceItem
+                Items = lines.Select(l => new SalesInvoiceItem
                 {
-                    ProductId = i.ProductId,
-                    Quantity = i.Quantity,
-                    Price = products[i.ProductId].SellingPrice,
-                    Discount = i.Discount + ScheduledDiscountFor(i.ProductId, i.Quantity)
+                    ProductId = l.Input.ProductId,
+                    UnitId = l.UnitId,
+                    ConversionFactor = l.Factor,
+                    Quantity = l.Input.Quantity,
+                    Price = l.UnitPrice,
+                    Discount = l.Input.Discount + ScheduledDiscountFor(l.Product.Id, l.Input.Quantity, l.UnitId)
                 }).ToList()
             };
 
@@ -139,18 +186,25 @@ public class SalesInvoiceService : ISalesInvoiceService
                 await _loyaltyService.EarnPointsAsync(invoice.CustomerId.Value, invoice.TotalAmount, invoice.Id, ct);
             }
 
-            // Decrease stock + write an InventoryTransaction per line.
-            foreach (var line in dto.Items)
+            // Actually deduct the points previewed above, now that the sale is going through.
+            // Same transaction as the invoice — if anything below fails, this rolls back too.
+            if (dto.LoyaltyPointsRedeemed > 0 && dto.CustomerId.HasValue)
             {
-                var product = products[line.ProductId];
-                product.CurrentStock -= line.Quantity;
+                await _loyaltyService.RedeemPointsAsync(dto.CustomerId.Value, dto.LoyaltyPointsRedeemed, invoice.Id, ct);
+            }
+
+            // Decrease stock (always in the base unit) + write an InventoryTransaction per line.
+            foreach (var l in lines)
+            {
+                var product = l.Product;
+                product.CurrentStock -= l.BaseQuantity;
                 _uow.Products.Update(product);
 
                 await _uow.InventoryTransactions.AddAsync(new InventoryTransaction
                 {
                     ProductId = product.Id,
                     Type = InventoryTransactionType.Sale,
-                    QuantityChange = -line.Quantity,
+                    QuantityChange = -l.BaseQuantity,
                     StockBalanceAfter = product.CurrentStock,
                     ReferenceType = nameof(SalesInvoice),
                     ReferenceId = invoice.Id,
@@ -199,7 +253,8 @@ public class SalesInvoiceService : ISalesInvoiceService
     {
         var invoice = await _uow.SalesInvoices.Query()
             .Include(s => s.Customer)
-            .Include(s => s.Items).ThenInclude(i => i.Product)
+            .Include(s => s.Items).ThenInclude(i => i.Product).ThenInclude(pr => pr.Unit)
+            .Include(s => s.Items).ThenInclude(i => i.Unit)
             .FirstOrDefaultAsync(s => s.Id == id, ct);
 
         return invoice is null ? null : _mapper.Map<SalesInvoiceDto>(invoice);
@@ -209,7 +264,8 @@ public class SalesInvoiceService : ISalesInvoiceService
     {
         var query = _uow.SalesInvoices.Query()
             .Include(s => s.Customer)
-            .Include(s => s.Items).ThenInclude(i => i.Product)
+            .Include(s => s.Items).ThenInclude(i => i.Product).ThenInclude(pr => pr.Unit)
+            .Include(s => s.Items).ThenInclude(i => i.Unit)
             .AsQueryable();
 
         if (customerId.HasValue)
@@ -238,7 +294,8 @@ public class SalesInvoiceService : ISalesInvoiceService
     {
         var invoice = await _uow.SalesInvoices.Query()
             .Include(s => s.Customer)
-            .Include(s => s.Items).ThenInclude(i => i.Product)
+            .Include(s => s.Items).ThenInclude(i => i.Product).ThenInclude(pr => pr.Unit)
+            .Include(s => s.Items).ThenInclude(i => i.Unit)
             .FirstAsync(s => s.Id == id, ct);
 
         return _mapper.Map<SalesInvoiceDto>(invoice);

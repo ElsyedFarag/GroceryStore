@@ -20,8 +20,14 @@ public static class DependencyInjection
     /// (Infrastructure isn't an ASP.NET Core project itself, so it can't resolve IWebHostEnvironment on its own).</param>
     public static IServiceCollection AddInfrastructure(this IServiceCollection services, string webRootPath, string appDataDirectory)
     {
+        // NOTE: uploaded files (product images, etc.) must NOT be saved under webRootPath.
+        // When packaged with Electron.NET, the app is normally installed under Program Files,
+        // which is read-only for a normal (non-admin) user — writing there throws
+        // UnauthorizedAccessException the moment a product image is added or edited.
+        // appDataDirectory (%LocalAppData%\GroceryStorePOS, same folder used for the SQLite db)
+        // is always writable per-user, so uploads go there instead.
         services.AddSingleton<IFileStorageService>(sp =>
-            new LocalFileStorageService(webRootPath, sp.GetRequiredService<ILogger<LocalFileStorageService>>()));
+            new LocalFileStorageService(appDataDirectory, sp.GetRequiredService<ILogger<LocalFileStorageService>>()));
 
         services.AddScoped<IDatabaseBackupService, SqliteBackupService>();
         services.AddScoped<IReportExportService, ReportExportService>();

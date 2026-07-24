@@ -70,9 +70,9 @@ public class ShiftService : IShiftService
             return Result<ShiftReportDto>.Failure("لا يمكنك إغلاق إلا الوردية الخاصة بك.");
 
         var (salesCount, salesTotal, cashCollected) = await GetSalesSummaryAsync(shift.Id, ct);
-        var (returnsCount, returnsTotal) = await GetReturnsSummaryAsync(shift.Id, ct);
+        var (returnsCount, returnsTotal, returnsCashOut) = await GetReturnsSummaryAsync(shift.Id, ct);
 
-        var expectedClosingCash = shift.OpeningCash + cashCollected - returnsTotal;
+        var expectedClosingCash = shift.OpeningCash + cashCollected - returnsCashOut;
 
         shift.Status = ShiftStatus.Closed;
         shift.ClosedAt = DateTime.UtcNow;
@@ -98,11 +98,11 @@ public class ShiftService : IShiftService
         if (shift is null) return null;
 
         var (salesCount, salesTotal, cashCollected) = await GetSalesSummaryAsync(shift.Id, ct);
-        var (returnsCount, returnsTotal) = await GetReturnsSummaryAsync(shift.Id, ct);
+        var (returnsCount, returnsTotal, returnsCashOut) = await GetReturnsSummaryAsync(shift.Id, ct);
 
         var expectedClosingCash = shift.Status == ShiftStatus.Closed
             ? shift.ExpectedClosingCash
-            : shift.OpeningCash + cashCollected - returnsTotal;
+            : shift.OpeningCash + cashCollected - returnsCashOut;
 
         return new ShiftReportDto(
             _mapper.Map<ShiftDto>(shift),
@@ -160,13 +160,26 @@ public class ShiftService : IShiftService
         return (count, total, cashCollected);
     }
 
-    private async Task<(int count, decimal total)> GetReturnsSummaryAsync(int shiftId, CancellationToken ct)
+    /// <summary>
+    /// Gross return value plus the cash actually paid out of the drawer for those returns.
+    /// The two differ whenever a return was against a customer's account: SalesReturnService
+    /// applies the refund to reduce the customer's debt first and only pays out cash for any
+    /// excess, so summing SalesReturn.TotalAmount directly would overstate the drawer's cash outflow.
+    /// </summary>
+    private async Task<(int count, decimal total, decimal cashOut)> GetReturnsSummaryAsync(int shiftId, CancellationToken ct)
     {
         var returns = await _uow.SalesReturns.Query()
             .Where(r => r.ShiftId == shiftId)
-            .Select(r => r.TotalAmount)
+            .Select(r => new { r.Id, r.TotalAmount })
             .ToListAsync(ct);
 
-        return (returns.Count, returns.Sum());
+        var returnIds = returns.Select(r => r.Id).ToList();
+        var cashOut = returnIds.Count == 0 ? 0m : await _uow.CashTransactions.Query()
+            .Where(t => t.Source == CashTransactionSource.SaleReturn
+                     && t.ReferenceType == nameof(SalesReturn)
+                     && t.ReferenceId.HasValue && returnIds.Contains(t.ReferenceId.Value))
+            .SumAsync(t => (decimal?)t.Amount, ct) ?? 0m;
+
+        return (returns.Count, returns.Sum(r => r.TotalAmount), cashOut);
     }
 }

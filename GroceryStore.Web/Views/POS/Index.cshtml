@@ -71,6 +71,22 @@
                     <label class="form-label small">العميل (اختياري - مطلوب للدفع الآجل)</label>
                     <select id="customerSelect" class="form-select form-select-sm"><option value="">-- عميل نقدي --</option></select>
                 </div>
+                <div class="mb-2 d-none" id="loyaltyBox">
+                    <div class="alert alert-info py-2 px-2 mb-0 small">
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <span><i class="bi bi-gem"></i> رصيد نقاط الولاء: <strong id="loyaltyBalanceDisplay">0</strong></span>
+                        </div>
+                        <div class="input-group input-group-sm">
+                            <input type="number" id="loyaltyPointsInput" class="form-control" value="0" min="0" step="1" placeholder="نقاط للاستخدام" />
+                            <span class="input-group-text" id="loyaltyDiscountPreview">خصم: 0.00</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="mb-2 d-none" id="loyaltyNotEnrolledBox">
+                    <div class="alert alert-secondary py-2 px-2 mb-0 small">
+                        هذا العميل غير مسجل في برنامج الولاء بعد.
+                    </div>
+                </div>
                 <div class="row g-2 mb-2">
                     <div class="col-6">
                         <label class="form-label small">الخصم الإجمالي</label>
@@ -206,25 +222,34 @@
 
             const price = product.effectiveUnitPrice ?? product.sellingPrice;
 
+            // Base unit + any extra units (e.g. "Carton") this product can be sold in, so the
+            // cashier can switch units per cart line. Base unit's factor is always 1.
+            const unitOptions = [{ unitId: null, name: product.unitName, factor: 1, price }]
+                .concat((product.availableSaleUnits || []).map(u => ({
+                    unitId: u.unitId, name: u.unitName, factor: u.conversionFactor, price: u.effectiveSellingPrice
+                })));
+
             if (presetQuantity != null) {
                 if (presetQuantity > product.currentStock) { toast('الكمية تتجاوز المخزون المتاح', 'error'); return; }
                 cart.push({
                     productId: product.id, name: product.name, price, quantity: presetQuantity,
-                    discount: 0, stock: product.currentStock, isSoldByWeight: true
+                    discount: 0, stock: product.currentStock, isSoldByWeight: true,
+                    unitId: null, factor: 1, unitOptions
                 });
                 renderCart();
                 return;
             }
 
-            const existing = cart.find(i => i.productId === productId);
+            const existing = cart.find(i => i.productId === productId && i.unitId === null);
             if (existing) {
-                if (existing.quantity + 1 > product.currentStock) { toast('الكمية المطلوبة تتجاوز المخزون المتاح', 'error'); return; }
+                if ((existing.quantity + 1) * existing.factor > product.currentStock) { toast('الكمية المطلوبة تتجاوز المخزون المتاح', 'error'); return; }
                 existing.quantity++;
             } else {
                 if (product.currentStock <= 0) { toast('هذا المنتج غير متوفر في المخزون', 'error'); return; }
                 cart.push({
                     productId: product.id, name: product.name, price, quantity: 1,
-                    discount: 0, stock: product.currentStock, isSoldByWeight: !!product.isSoldByWeight
+                    discount: 0, stock: product.currentStock, isSoldByWeight: !!product.isSoldByWeight,
+                    unitId: null, factor: 1, unitOptions
                 });
             }
             renderCart();
@@ -232,21 +257,48 @@
 
         function renderCart() {
             const body = document.getElementById('cartBody');
-            body.innerHTML = cart.map((item, idx) => `
+            body.innerHTML = cart.map((item, idx) => {
+                const unitPicker = item.unitOptions && item.unitOptions.length > 1
+                    ? `<select class="form-select form-select-sm mt-1" style="width:100px" onchange="updateUnit(${idx}, this.value)">
+                        ${item.unitOptions.map(u => `<option value="${u.unitId ?? ''}" ${String(item.unitId ?? '') === String(u.unitId ?? '') ? 'selected' : ''}>${u.name}</option>`).join('')}
+                       </select>`
+                    : '';
+                return `
                 <tr>
-                    <td>${item.name}${item.isSoldByWeight ? ' <span class="badge bg-info text-dark">كجم</span>' : ''}</td>
+                    <td>${item.name}${item.isSoldByWeight ? ' <span class="badge bg-info text-dark">كجم</span>' : ''}${unitPicker}</td>
                     <td><input type="number" min="0.001" step="0.001" value="${item.quantity}" class="form-control form-control-sm" style="width:70px" onchange="updateQty(${idx}, this.value)" /></td>
                     <td>${(item.price * item.quantity - item.discount).toFixed(2)}</td>
                     <td><button class="btn btn-sm btn-outline-danger" onclick="removeItem(${idx})"><i class="bi bi-x"></i></button></td>
                 </tr>
-            `).join('');
+            `;
+            }).join('');
             updateTotal();
+        }
+
+        // Switches a cart line between the base unit and one of the product's extra units (e.g.
+        // "Carton"): updates its price and re-validates stock against the base-unit equivalent.
+        function updateUnit(idx, unitIdRaw) {
+            const item = cart[idx];
+            const unitId = unitIdRaw === '' ? null : parseInt(unitIdRaw);
+            const option = item.unitOptions.find(u => String(u.unitId ?? '') === String(unitId ?? ''));
+            if (!option) return;
+
+            if (item.quantity * option.factor > item.stock) {
+                toast('الكمية الحالية تتجاوز المخزون المتاح بهذه الوحدة', 'error');
+                return;
+            }
+
+            item.unitId = option.unitId;
+            item.factor = option.factor;
+            item.price = option.price;
+            renderCart();
         }
 
         function updateQty(idx, value) {
             const qty = parseFloat(value) || 0;
-            if (qty > cart[idx].stock) { toast('الكمية تتجاوز المخزون المتاح', 'error'); renderCart(); return; }
-            cart[idx].quantity = qty;
+            const item = cart[idx];
+            if (qty * item.factor > item.stock) { toast('الكمية تتجاوز المخزون المتاح', 'error'); renderCart(); return; }
+            item.quantity = qty;
             renderCart();
         }
 
@@ -254,11 +306,22 @@
 
         document.getElementById('clearCartBtn').addEventListener('click', () => { cart = []; renderCart(); });
 
+        let loyaltyInfo = null; // { enabled, isEnrolled, pointsBalance, currencyPerPoint, minimumPointsToRedeem }
+
+        function loyaltyDiscount() {
+            if (!loyaltyInfo || !loyaltyInfo.isEnrolled) return 0;
+            const points = parseFloat(document.getElementById('loyaltyPointsInput').value) || 0;
+            return points > 0 ? points * loyaltyInfo.currencyPerPoint : 0;
+        }
+
         function updateTotal() {
             const subTotal = cart.reduce((sum, i) => sum + i.price * i.quantity - i.discount, 0);
             const discount = parseFloat(document.getElementById('discountInput').value) || 0;
-            const total = Math.max(0, subTotal - discount);
+            const total = Math.max(0, subTotal - discount - loyaltyDiscount());
             document.getElementById('totalDisplay').textContent = total.toFixed(2);
+
+            const preview = document.getElementById('loyaltyDiscountPreview');
+            if (preview) preview.textContent = `خصم: ${loyaltyDiscount().toFixed(2)}`;
 
             const paymentMethod = document.getElementById('paymentMethodSelect').value;
             const paidInput = document.getElementById('paidAmountInput');
@@ -268,6 +331,36 @@
 
         document.getElementById('discountInput').addEventListener('input', updateTotal);
         document.getElementById('paymentMethodSelect').addEventListener('change', updateTotal);
+        document.getElementById('loyaltyPointsInput').addEventListener('input', updateTotal);
+
+        async function refreshLoyaltyBox(customerId) {
+            const loyaltyBox = document.getElementById('loyaltyBox');
+            const notEnrolledBox = document.getElementById('loyaltyNotEnrolledBox');
+            loyaltyInfo = null;
+            loyaltyBox.classList.add('d-none');
+            notEnrolledBox.classList.add('d-none');
+            document.getElementById('loyaltyPointsInput').value = 0;
+
+            if (!customerId) { updateTotal(); return; }
+
+            const res = await fetch(`/POS/GetCustomerLoyalty?customerId=${customerId}`);
+            if (!res.ok) { updateTotal(); return; }
+            loyaltyInfo = await res.json();
+
+            if (!loyaltyInfo.enabled) { updateTotal(); return; }
+
+            if (!loyaltyInfo.isEnrolled) {
+                notEnrolledBox.classList.remove('d-none');
+            } else {
+                document.getElementById('loyaltyBalanceDisplay').textContent = loyaltyInfo.pointsBalance;
+                loyaltyBox.classList.remove('d-none');
+            }
+            updateTotal();
+        }
+
+        document.getElementById('customerSelect').addEventListener('change', (e) => {
+            refreshLoyaltyBox(e.target.value || null);
+        });
 
         let scanTimeout;
         let barcodeBuffer = '';
@@ -352,9 +445,10 @@
             const payload = {
                 customerId: customerId ? parseInt(customerId) : null,
                 discount: parseFloat(document.getElementById('discountInput').value) || 0,
+                loyaltyPointsRedeemed: parseFloat(document.getElementById('loyaltyPointsInput').value) || 0,
                 paidAmount: paidAmount,
                 paymentMethod: paymentMethod,
-                items: cart.map(i => ({ productId: i.productId, quantity: i.quantity, discount: i.discount }))
+                items: cart.map(i => ({ productId: i.productId, unitId: i.unitId, quantity: i.quantity, discount: i.discount }))
             };
 
             const token = document.querySelector('input[name="__RequestVerificationToken"]')?.value;
@@ -374,6 +468,9 @@
             const data = await res.json();
             cart = [];
             renderCart();
+            document.getElementById('loyaltyPointsInput').value = 0;
+            const custIdAfterSale = document.getElementById('customerSelect').value || null;
+            if (custIdAfterSale) refreshLoyaltyBox(custIdAfterSale);
             window.open(data.receiptUrl, '_blank');
             if (data.whatsAppSent === true) {
                 toast('تم إتمام عملية البيع وإرسال الفاتورة عبر واتساب');

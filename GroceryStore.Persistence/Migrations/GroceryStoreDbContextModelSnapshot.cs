@@ -753,6 +753,43 @@ namespace GroceryStore.Persistence.Migrations
                     b.ToTable("ProductDiscounts", (string)null);
                 });
 
+            modelBuilder.Entity("GroceryStore.Domain.Entities.ProductUnit", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<decimal>("ConversionFactor")
+                        .HasColumnType("decimal(18,3)");
+
+                    b.Property<bool>("IsDefaultForPurchase")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("IsDefaultForSale")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("ProductId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<decimal?>("PurchasePrice")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal?>("SellingPrice")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<int>("UnitId")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UnitId");
+
+                    b.HasIndex("ProductId", "UnitId")
+                        .IsUnique();
+
+                    b.ToTable("ProductUnits", (string)null);
+                });
+
             modelBuilder.Entity("GroceryStore.Domain.Entities.PurchaseInvoice", b =>
                 {
                     b.Property<int>("Id")
@@ -821,6 +858,11 @@ namespace GroceryStore.Persistence.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER");
 
+                    b.Property<decimal>("ConversionFactor")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("decimal(18,3)")
+                        .HasDefaultValue(1m);
+
                     b.Property<int>("ProductId")
                         .HasColumnType("INTEGER");
 
@@ -830,6 +872,9 @@ namespace GroceryStore.Persistence.Migrations
                     b.Property<decimal>("Quantity")
                         .HasColumnType("decimal(18,3)");
 
+                    b.Property<int?>("UnitId")
+                        .HasColumnType("INTEGER");
+
                     b.Property<decimal>("UnitPrice")
                         .HasColumnType("decimal(18,2)");
 
@@ -838,6 +883,8 @@ namespace GroceryStore.Persistence.Migrations
                     b.HasIndex("ProductId");
 
                     b.HasIndex("PurchaseInvoiceId");
+
+                    b.HasIndex("UnitId");
 
                     b.ToTable("PurchaseInvoiceItems", (string)null);
                 });
@@ -1023,6 +1070,11 @@ namespace GroceryStore.Persistence.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER");
 
+                    b.Property<decimal>("ConversionFactor")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("decimal(18,3)")
+                        .HasDefaultValue(1m);
+
                     b.Property<decimal>("Discount")
                         .HasColumnType("decimal(18,2)");
 
@@ -1038,11 +1090,16 @@ namespace GroceryStore.Persistence.Migrations
                     b.Property<int>("SalesInvoiceId")
                         .HasColumnType("INTEGER");
 
+                    b.Property<int?>("UnitId")
+                        .HasColumnType("INTEGER");
+
                     b.HasKey("Id");
 
                     b.HasIndex("ProductId");
 
                     b.HasIndex("SalesInvoiceId");
+
+                    b.HasIndex("UnitId");
 
                     b.ToTable("SalesInvoiceItems", (string)null);
                 });
@@ -1649,6 +1706,25 @@ namespace GroceryStore.Persistence.Migrations
                     b.Navigation("Product");
                 });
 
+            modelBuilder.Entity("GroceryStore.Domain.Entities.ProductUnit", b =>
+                {
+                    b.HasOne("GroceryStore.Domain.Entities.Product", "Product")
+                        .WithMany("ProductUnits")
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("GroceryStore.Domain.Entities.UnitOfMeasure", "Unit")
+                        .WithMany()
+                        .HasForeignKey("UnitId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Product");
+
+                    b.Navigation("Unit");
+                });
+
             modelBuilder.Entity("GroceryStore.Domain.Entities.PurchaseInvoice", b =>
                 {
                     b.HasOne("GroceryStore.Domain.Entities.Supplier", "Supplier")
@@ -1674,9 +1750,16 @@ namespace GroceryStore.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.HasOne("GroceryStore.Domain.Entities.UnitOfMeasure", "Unit")
+                        .WithMany()
+                        .HasForeignKey("UnitId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.Navigation("Product");
 
                     b.Navigation("PurchaseInvoice");
+
+                    b.Navigation("Unit");
                 });
 
             modelBuilder.Entity("GroceryStore.Domain.Entities.PurchaseReturn", b =>
@@ -1740,9 +1823,16 @@ namespace GroceryStore.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.HasOne("GroceryStore.Domain.Entities.UnitOfMeasure", "Unit")
+                        .WithMany()
+                        .HasForeignKey("UnitId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.Navigation("Product");
 
                     b.Navigation("SalesInvoice");
+
+                    b.Navigation("Unit");
                 });
 
             modelBuilder.Entity("GroceryStore.Domain.Entities.SalesReturn", b =>
@@ -1889,6 +1979,8 @@ namespace GroceryStore.Persistence.Migrations
                     b.Navigation("Discounts");
 
                     b.Navigation("InventoryTransactions");
+
+                    b.Navigation("ProductUnits");
 
                     b.Navigation("PurchaseInvoiceItems");
 

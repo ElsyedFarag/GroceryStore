@@ -28,6 +28,7 @@ public class PurchaseReturnService : IPurchaseReturnService
 
         var invoice = await _uow.PurchaseInvoices.Query()
             .Include(p => p.Items)
+            .Include(p => p.Returns).ThenInclude(r => r.Items)
             .FirstOrDefaultAsync(p => p.Id == dto.PurchaseInvoiceId, ct);
 
         if (invoice is null)
@@ -36,18 +37,64 @@ public class PurchaseReturnService : IPurchaseReturnService
         if (invoice.Status != InvoiceStatus.Approved)
             return Result<PurchaseReturnDto>.Failure("يمكن إرجاع أصناف من فاتورة معتمدة فقط.");
 
-        // Validate each returned line doesn't exceed what was purchased on that invoice.
+        // Base-unit quantity already returned in *previous* returns of this invoice, per product.
+        // PurchaseReturnItem.Quantity is always stored in the product's base unit (it's what
+        // actually moves Product.CurrentStock), so this is directly comparable to BaseQuantity.
+        var alreadyReturnedBaseQtyByProduct = invoice.Returns
+            .SelectMany(r => r.Items)
+            .GroupBy(i => i.ProductId)
+            .ToDictionary(g => g.Key, g => g.Sum(i => i.Quantity));
+
+        // Resolve each requested return line against the specific invoice line it corresponds to
+        // (same product AND same unit it was actually purchased in), instead of blindly matching
+        // by ProductId — a product can legitimately appear on more than one line of the same
+        // invoice (e.g. bought once by the piece and once by the carton).
+        var resolved = new List<(int ProductId, decimal BaseQuantity, decimal LockedUnitPrice)>();
         foreach (var line in dto.Items)
         {
             if (line.Quantity <= 0)
                 return Result<PurchaseReturnDto>.Failure($"كمية إرجاع المنتج {line.ProductId} يجب أن تكون أكبر من صفر.");
 
-            var purchasedQty = invoice.Items.Where(i => i.ProductId == line.ProductId).Sum(i => i.Quantity);
-            if (line.Quantity > purchasedQty)
-                return Result<PurchaseReturnDto>.Failure($"لا يمكن إرجاع {line.Quantity} من المنتج {line.ProductId}؛ تم شراء {purchasedQty} فقط في هذه الفاتورة.");
+            var candidateLines = invoice.Items.Where(i => i.ProductId == line.ProductId).ToList();
+            if (candidateLines.Count == 0)
+                return Result<PurchaseReturnDto>.Failure($"المنتج {line.ProductId} غير موجود في هذه الفاتورة.");
+
+            var invoiceLine = candidateLines.Count == 1
+                ? candidateLines[0]
+                : candidateLines.FirstOrDefault(i => i.UnitId == line.UnitId);
+
+            if (invoiceLine is null)
+                return Result<PurchaseReturnDto>.Failure($"لم يُشترَ المنتج {line.ProductId} بهذه الوحدة في هذه الفاتورة؛ الرجاء اختيار نفس الوحدة التي اشتُري بها.");
+
+            // Refund/credit at the price actually paid on the original invoice line — never
+            // trust a client-supplied price, same principle already applied to sales returns.
+            // UnitPrice on the invoice line is per purchased unit (e.g. per carton); convert it
+            // to a per-base-unit price since Quantity is being converted to base units below.
+            var pricePerBaseUnit = invoiceLine.ConversionFactor == 0 ? invoiceLine.UnitPrice : invoiceLine.UnitPrice / invoiceLine.ConversionFactor;
+            resolved.Add((invoiceLine.ProductId, line.Quantity * invoiceLine.ConversionFactor, pricePerBaseUnit));
         }
 
-        var total = dto.Items.Sum(i => i.Quantity * i.UnitPrice);
+        // Validate against remaining (base-unit) quantity: purchased minus already returned minus
+        // what's being returned across this same request (in case the same line is split twice).
+        var requestedBaseQtyByProduct = new Dictionary<int, decimal>();
+        foreach (var r in resolved)
+        {
+            var purchasedBaseQty = invoice.Items.Where(i => i.ProductId == r.ProductId).Sum(i => i.BaseQuantity);
+            var alreadyReturned = alreadyReturnedBaseQtyByProduct.GetValueOrDefault(r.ProductId);
+            requestedBaseQtyByProduct.TryGetValue(r.ProductId, out var requestedSoFar);
+            var remaining = purchasedBaseQty - alreadyReturned - requestedSoFar;
+
+            if (r.BaseQuantity > remaining)
+                return Result<PurchaseReturnDto>.Failure($"لا يمكن إرجاع هذه الكمية من المنتج {r.ProductId}؛ المتبقي القابل للإرجاع هو {remaining} (بالوحدة الأساسية) فقط بعد خصم أي مرتجعات سابقة.");
+
+            requestedBaseQtyByProduct[r.ProductId] = requestedSoFar + r.BaseQuantity;
+
+            var product = await _uow.Products.GetByIdAsync(r.ProductId, ct);
+            if (product is not null && product.CurrentStock < r.BaseQuantity)
+                return Result<PurchaseReturnDto>.Failure($"لا يمكن إرجاع هذه الكمية من المنتج '{product.Name}'؛ المتوفر بالمخزون حاليًا ({product.CurrentStock}) أقل من الكمية المطلوب إرجاعها ({r.BaseQuantity}) — على الأرجح جزء منها تم بيعه بالفعل.");
+        }
+
+        var total = resolved.Sum(r => r.BaseQuantity * r.LockedUnitPrice);
 
         await _uow.BeginTransactionAsync(ct);
         try
@@ -59,30 +106,32 @@ public class PurchaseReturnService : IPurchaseReturnService
                 Date = dto.Date,
                 Notes = dto.Notes,
                 TotalAmount = total,
-                Items = dto.Items.Select(i => new PurchaseReturnItem
+                // Quantity/UnitPrice are stored in the product's base unit (matches
+                // Product.CurrentStock), converted from whatever unit was actually purchased in.
+                Items = resolved.Select(r => new PurchaseReturnItem
                 {
-                    ProductId = i.ProductId,
-                    Quantity = i.Quantity,
-                    UnitPrice = i.UnitPrice
+                    ProductId = r.ProductId,
+                    Quantity = r.BaseQuantity,
+                    UnitPrice = r.LockedUnitPrice
                 }).ToList()
             };
 
             await _uow.PurchaseReturns.AddAsync(purchaseReturn, ct);
             await _uow.SaveChangesAsync(ct); // flush so purchaseReturn.Id is available for ledger references
 
-            foreach (var line in dto.Items)
+            foreach (var r in resolved)
             {
-                var product = await _uow.Products.GetByIdAsync(line.ProductId, ct)
-                    ?? throw new InvalidOperationException($"المنتج {line.ProductId} غير موجود أثناء تنفيذ المرتجع.");
+                var product = await _uow.Products.GetByIdAsync(r.ProductId, ct)
+                    ?? throw new InvalidOperationException($"المنتج {r.ProductId} غير موجود أثناء تنفيذ المرتجع.");
 
-                product.CurrentStock -= line.Quantity;
+                product.CurrentStock -= r.BaseQuantity;
                 _uow.Products.Update(product);
 
                 await _uow.InventoryTransactions.AddAsync(new InventoryTransaction
                 {
                     ProductId = product.Id,
                     Type = InventoryTransactionType.PurchaseReturn,
-                    QuantityChange = -line.Quantity,
+                    QuantityChange = -r.BaseQuantity,
                     StockBalanceAfter = product.CurrentStock,
                     ReferenceType = nameof(PurchaseReturn),
                     ReferenceId = purchaseReturn.Id,

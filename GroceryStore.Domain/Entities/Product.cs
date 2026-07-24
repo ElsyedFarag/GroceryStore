@@ -39,6 +39,9 @@ public class Product : BaseAuditableEntity
     public int? PreferredSupplierId { get; set; }
     public Supplier? PreferredSupplier { get; set; }
 
+    /// <summary>Extra units this product can be bought/sold in (e.g. "Carton" alongside the base "Piece"), each with its own conversion factor. Stock (CurrentStock) is always kept in the base Unit above.</summary>
+    public ICollection<ProductUnit> ProductUnits { get; set; } = new List<ProductUnit>();
+
     public ICollection<PurchaseInvoiceItem> PurchaseInvoiceItems { get; set; } = new List<PurchaseInvoiceItem>();
     public ICollection<SalesInvoiceItem> SalesInvoiceItems { get; set; } = new List<SalesInvoiceItem>();
     public ICollection<InventoryTransaction> InventoryTransactions { get; set; } = new List<InventoryTransaction>();

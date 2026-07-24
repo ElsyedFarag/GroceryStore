@@ -37,6 +37,11 @@
                             <i class="bi bi-whatsapp"></i> واتساب
                         </button>
                     </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link" id="network-tab" data-bs-toggle="tab" data-bs-target="#network" type="button" role="tab" aria-controls="network" aria-selected="false">
+                            <i class="bi bi-wifi"></i> الشبكة
+                        </button>
+                    </li>
                 </ul>
             </div>
             <div class="card-body">
@@ -397,6 +402,66 @@
                             <input type="text" name="testPhoneNumber" class="form-control" placeholder="01012345678" style="max-width:260px" />
                             <button type="submit" class="btn btn-outline-success"><i class="bi bi-send"></i> إرسال اختبار</button>
                         </form>
+                    </div>
+
+                    <!-- Network Tab -->
+                    <div class="tab-pane fade" id="network" role="tabpanel" aria-labelledby="network-tab">
+                        <p class="text-muted">
+                            هذا الجهاز يعمل كـ "سيرفر". أي جهاز آخر متصل بنفس شبكة المحل (واي فاي أو كابل)
+                            يقدر يفتح النظام من متصفحه بدون تثبيت أي برنامج، إما بكتابة الرابط يدوياً أو
+                            بمسح كود QR بالكاميرا.
+                        </p>
+
+                        @if (!Model.NetworkAddresses.Any())
+                        {
+                            <div class="alert alert-warning mb-0">
+                                <i class="bi bi-exclamation-triangle"></i>
+                                لم يتم العثور على اتصال شبكة نشط على هذا الجهاز حالياً. تأكد إن الجهاز
+                                متصل بشبكة واي فاي أو كابل شبكة، ثم أعد فتح هذه الصفحة.
+                            </div>
+                        }
+                        else
+                        {
+                            <div class="row g-3">
+                                @foreach (var address in Model.NetworkAddresses)
+                                {
+                                    <div class="col-md-6 col-lg-4">
+                                        <div class="card h-100 text-center">
+                                            <div class="card-body">
+                                                <img src="@address.QrCodeDataUri" alt="QR code" style="width:100%;max-width:180px;height:auto;" />
+                                                <div class="mt-2">
+                                                    <span class="badge bg-secondary mb-1">@address.AdapterName</span>
+                                                    <div class="input-group input-group-sm mt-1">
+                                                        <input type="text" class="form-control text-center" value="@address.Url" readonly onclick="this.select()" />
+                                                        <button class="btn btn-outline-secondary" type="button" onclick="navigator.clipboard.writeText('@address.Url')" title="نسخ الرابط">
+                                                            <i class="bi bi-clipboard"></i>
+                                                        </button>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                }
+                            </div>
+
+                            <hr />
+
+                            <h6 class="mb-2"><i class="bi bi-info-circle"></i> خطوات التشغيل على أجهزة أخرى</h6>
+                            <ol class="text-muted small mb-0">
+                                <li>تأكد إن هذا الجهاز وباقي الأجهزة متصلين بنفس الشبكة (نفس الراوتر).</li>
+                                <li>من جهاز الكاشير أو أي جهاز آخر، افتح الكاميرا وامسح كود QR، أو افتح المتصفح واكتب الرابط الظاهر بالأعلى.</li>
+                                <li>لو ظهرت رسالة حظر من جدار حماية ويندوز (Windows Firewall) أول مرة، اضغط "Allow access".</li>
+                                <li>سجّل الدخول بنفس بيانات المستخدم الخاصة بك على الجهاز الجديد.</li>
+                            </ol>
+
+                            <div class="alert alert-secondary small mt-3 mb-0">
+                                <i class="bi bi-shield-lock"></i>
+                                للوصول من خارج الشبكة (عن بعد) باستخدام Tailscale مع شهادة HTTPS موثوقة،
+                                البرنامج جاهز لذلك تلقائياً على المنفذ <code>8443</code> بمجرد وضع ملفات الشهادة
+                                (<code>tailscale.crt</code> و<code>tailscale.key</code>) داخل مجلد
+                                <code>%LOCALAPPDATA%\GroceryStorePOS\certs</code> وإعادة تشغيل البرنامج.
+                            </div>
+                        }
                     </div>
                 </div>
             </div>

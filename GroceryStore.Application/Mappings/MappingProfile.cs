@@ -14,15 +14,24 @@ public class MappingProfile : Profile
         CreateMap<UnitOfMeasure, UnitDto>()
             .ConstructUsing(u => new UnitDto(u.Id, u.Name, u.Symbol));
 
+        CreateMap<ProductUnit, ProductUnitDto>()
+            .ConstructUsing(pu => new ProductUnitDto(
+                pu.Id, pu.ProductId, pu.UnitId, pu.Unit.Name, pu.Unit.Symbol,
+                pu.ConversionFactor, pu.PurchasePrice, pu.SellingPrice,
+                pu.PurchasePrice ?? pu.Product.PurchasePrice * pu.ConversionFactor,
+                pu.SellingPrice ?? pu.Product.SellingPrice * pu.ConversionFactor,
+                pu.IsDefaultForPurchase, pu.IsDefaultForSale));
+
         CreateMap<Product, ProductDto>()
-            .ConstructUsing(p => new ProductDto(
+            .ConstructUsing((p, ctx) => new ProductDto(
                 p.Id, p.Name, p.Barcode, p.Description,
                 p.CategoryId, p.Category.Name,
                 p.UnitId, p.Unit.Name,
                 p.PurchasePrice, p.SellingPrice,
                 p.CurrentStock, p.MinimumStock, p.ExpiryDate,
                 p.ImagePath, p.IsActive, p.IsLowStock, p.IsExpired, p.IsNearExpiry,
-                p.IsSoldByWeight, p.PreferredSupplierId, p.PreferredSupplier != null ? p.PreferredSupplier.Name : null));
+                p.IsSoldByWeight, p.PreferredSupplierId, p.PreferredSupplier != null ? p.PreferredSupplier.Name : null,
+                ctx.Mapper.Map<List<ProductUnitDto>>(p.ProductUnits)));
 
         CreateMap<Product, ProductLookupDto>()
             .ConstructUsing(p => new ProductLookupDto(p.Id, p.ImagePath, p.Name, p.Barcode, p.SellingPrice, p.CurrentStock, p.Unit.Name, p.IsSoldByWeight));
@@ -45,7 +54,10 @@ public class MappingProfile : Profile
             .ConstructUsing(c => new CustomerDto(c.Id, c.Name, c.Phone, c.Address, c.CurrentBalance));
 
         CreateMap<PurchaseInvoiceItem, PurchaseInvoiceItemDto>()
-            .ConstructUsing(i => new PurchaseInvoiceItemDto(i.ProductId, i.Product.Name, i.Quantity, i.UnitPrice, i.Total));
+            .ConstructUsing(i => new PurchaseInvoiceItemDto(
+                i.ProductId, i.Product.Name, i.Quantity, i.UnitPrice, i.Total,
+                i.UnitId, i.Unit != null ? i.Unit.Name : i.Product.Unit.Name,
+                i.ConversionFactor, i.BaseQuantity));
 
         CreateMap<PurchaseInvoice, PurchaseInvoiceDto>()
             .ConstructUsing((p, ctx) => new PurchaseInvoiceDto(
@@ -62,7 +74,10 @@ public class MappingProfile : Profile
                 r.TotalAmount, ctx.Mapper.Map<List<PurchaseReturnItemDto>>(r.Items)));
 
         CreateMap<SalesInvoiceItem, SalesInvoiceItemDto>()
-            .ConstructUsing(i => new SalesInvoiceItemDto(i.ProductId, i.Product.Name, i.Quantity, i.Price, i.Discount, i.Total));
+            .ConstructUsing(i => new SalesInvoiceItemDto(
+                i.ProductId, i.Product.Name, i.Quantity, i.Price, i.Discount, i.Total,
+                i.UnitId, i.Unit != null ? i.Unit.Name : i.Product.Unit.Name,
+                i.ConversionFactor, i.BaseQuantity));
 
         CreateMap<SalesInvoice, SalesInvoiceDto>()
             .ConstructUsing((s, ctx) => new SalesInvoiceDto(

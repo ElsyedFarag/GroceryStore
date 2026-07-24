@@ -1,0 +1,200 @@
+﻿@model ProductDto
+@{
+    ViewData["Title"] = "تفاصيل المنتج";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h3 class="mb-0"><i class="bi bi-box-seam"></i> تفاصيل المنتج</h3>
+    <div class="d-flex gap-2">
+        <a asp-controller="BarcodeLabels" asp-action="Prepare" asp-route-ids="@Model.Id" class="btn btn-outline-secondary btn-sm">
+            <i class="bi bi-upc-scan"></i> طباعة باركود
+        </a>
+        <a asp-controller="ProductDiscounts" asp-action="Index" asp-route-productId="@Model.Id" class="btn btn-outline-success btn-sm">
+            <i class="bi bi-percent"></i> العروض والخصومات
+        </a>
+        <a asp-action="Edit" asp-route-id="@Model.Id" class="btn btn-primary btn-sm">
+            <i class="bi bi-pencil"></i> تعديل
+        </a>
+        <a asp-action="Index" class="btn btn-outline-secondary btn-sm">رجوع</a>
+    </div>
+</div>
+
+<div style="max-width: 900px;">
+
+    <!-- ========== المعلومات الأساسية ========== -->
+    <div class="card mb-3">
+        <div class="card-header bg-white fw-semibold d-flex justify-content-between align-items-center">
+            <span><i class="bi bi-info-circle text-secondary"></i> المعلومات الأساسية</span>
+            <div class="d-flex gap-1">
+                @if (!Model.IsActive)
+                {
+                    <span class="badge bg-secondary">غير نشط</span>
+                }
+                @if (Model.IsExpired)
+                {
+                    <span class="badge bg-danger">منتهي الصلاحية</span>
+                }
+                else if (Model.IsNearExpiry)
+                {
+                    <span class="badge bg-warning text-dark">قارب على الانتهاء</span>
+                }
+                @if (Model.IsLowStock)
+                {
+                    <span class="badge bg-danger"><i class="bi bi-exclamation-triangle-fill"></i> مخزون منخفض</span>
+                }
+            </div>
+        </div>
+        <div class="card-body">
+            <div class="row g-3">
+                <div class="col-12 col-md-2 text-center">
+                    @if (!string.IsNullOrEmpty(Model.ImagePath))
+                    {
+                        <img src="@Model.ImagePath" style="width:96px;height:96px;object-fit:cover;border-radius:8px;border:1px solid #dee2e6;" />
+                    }
+                    else
+                    {
+                        <div class="d-flex align-items-center justify-content-center bg-light text-muted"
+                             style="width:96px;height:96px;border-radius:8px;border:1px solid #dee2e6;">
+                            <i class="bi bi-image fs-3"></i>
+                        </div>
+                    }
+                </div>
+                <div class="col-6 col-md-5">
+                    <div class="text-muted small">اسم المنتج</div>
+                    <div class="fw-semibold">@Model.Name</div>
+                </div>
+                <div class="col-6 col-md-5">
+                    <div class="text-muted small">الباركود</div>
+                    <div><code>@Model.Barcode</code></div>
+                </div>
+
+                <div class="col-6 col-md-4 offset-md-2">
+                    <div class="text-muted small">الصنف</div>
+                    <div>@Model.CategoryName</div>
+                </div>
+                <div class="col-6 col-md-3">
+                    <div class="text-muted small">الوحدة الأساسية</div>
+                    <div>@Model.UnitName</div>
+                </div>
+                <div class="col-6 col-md-3">
+                    <div class="text-muted small">طريقة البيع</div>
+                    <div>@(Model.IsSoldByWeight ? "بالوزن (كيلو/جرام)" : "بالقطعة")</div>
+                </div>
+
+                @if (!string.IsNullOrEmpty(Model.PreferredSupplierName))
+                {
+                    <div class="col-6 col-md-4 offset-md-2">
+                        <div class="text-muted small">المورد المفضل</div>
+                        <div>@Model.PreferredSupplierName</div>
+                    </div>
+                }
+
+                @if (!string.IsNullOrEmpty(Model.Description))
+                {
+                    <div class="col-12">
+                        <div class="text-muted small">الوصف</div>
+                        <div>@Model.Description</div>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+
+    <!-- ========== التسعير والمخزون ========== -->
+    <div class="card mb-3">
+        <div class="card-header bg-white fw-semibold">
+            <i class="bi bi-cash-coin text-secondary"></i> التسعير والمخزون
+        </div>
+        <div class="card-body">
+            <div class="row g-3 text-center">
+                <div class="col-6 col-md-3">
+                    <div class="text-muted small">سعر الشراء</div>
+                    <div class="fs-5">@Model.PurchasePrice.ToString("C")</div>
+                </div>
+                <div class="col-6 col-md-3">
+                    <div class="text-muted small">سعر البيع</div>
+                    <div class="fs-5">@Model.SellingPrice.ToString("C")</div>
+                </div>
+                <div class="col-6 col-md-3">
+                    <div class="text-muted small">المخزون الحالي</div>
+                    <div class="fs-5 @(Model.IsLowStock ? "text-danger" : "")">
+                        @Model.CurrentStock @Model.UnitName
+                        @if (Model.IsLowStock)
+                        {
+                            <i class="bi bi-exclamation-triangle-fill text-danger" title="مخزون منخفض"></i>
+                        }
+                    </div>
+                </div>
+                <div class="col-6 col-md-3">
+                    <div class="text-muted small">الحد الأدنى للمخزون</div>
+                    <div class="fs-5">@Model.MinimumStock @Model.UnitName</div>
+                </div>
+            </div>
+            @if (Model.ExpiryDate.HasValue)
+            {
+                <hr />
+                <div class="d-flex align-items-center gap-2">
+                    <span class="text-muted small">تاريخ الصلاحية:</span>
+                    <span>@Model.ExpiryDate.Value.ToString("yyyy-MM-dd")</span>
+                    @if (Model.IsExpired)
+                    {
+                        <span class="badge bg-danger">منتهي الصلاحية</span>
+                    }
+                    else if (Model.IsNearExpiry)
+                    {
+                        <span class="badge bg-warning text-dark">قارب على الانتهاء</span>
+                    }
+                </div>
+            }
+        </div>
+    </div>
+
+    <!-- ========== وحدات إضافية ========== -->
+    @if (Model.ProductUnits is { Count: > 0 })
+    {
+        <div class="card mb-4">
+            <div class="card-header bg-white fw-semibold">
+                <i class="bi bi-boxes text-secondary"></i> وحدات إضافية
+            </div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle mb-0">
+                        <thead>
+                            <tr>
+                                <th>الوحدة</th>
+                                <th>تعادل (بالوحدة الأساسية)</th>
+                                <th>سعر الشراء</th>
+                                <th>سعر البيع</th>
+                                <th class="text-center">افتراضية للشراء</th>
+                                <th class="text-center">افتراضية للبيع</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var u in Model.ProductUnits)
+                            {
+                                <tr>
+                                    <td>@u.UnitName @(!string.IsNullOrEmpty(u.UnitSymbol) ? $"({u.UnitSymbol})" : "")</td>
+                                    <td>@u.ConversionFactor</td>
+                                    <td>@u.EffectivePurchasePrice.ToString("C")</td>
+                                    <td>@u.EffectiveSellingPrice.ToString("C")</td>
+                                    <td class="text-center">
+                                        @if (u.IsDefaultForPurchase)
+                                        {
+                                            <i class="bi bi-check-lg text-success"></i>
+                                        }
+                                    </td>
+                                    <td class="text-center">
+                                        @if (u.IsDefaultForSale)
+                                        {
+                                            <i class="bi bi-check-lg text-success"></i>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    }
+</div>

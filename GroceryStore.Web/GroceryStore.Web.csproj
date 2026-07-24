@@ -38,6 +38,10 @@
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>
     <PackageReference Include="Serilog.AspNetCore" Version="8.0.2" />
+    <!-- Renders the "scan to connect" QR code on the Settings > Network tab. Uses PngByteQRCode,
+         which encodes PNG bytes itself (no System.Drawing.Common dependency), so it works the
+         same whether the app is running via Electron or plain `dotnet run`. -->
+    <PackageReference Include="QRCoder" Version="1.6.0" />
   </ItemGroup>
 
   <ItemGroup>

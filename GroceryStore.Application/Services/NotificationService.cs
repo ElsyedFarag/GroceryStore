@@ -202,8 +202,8 @@ public class NotificationService : INotificationService
         foreach (var product in expiringProducts.Where(p => !AlreadyFlagged(NotificationType.NearExpiry, p.Id)))
         {
             var message = product.IsExpired
-                ? $"'{product.Name}' expired on {product.ExpiryDate:yyyy-MM-dd}."
-                : $"'{product.Name}' expires soon ({product.ExpiryDate:yyyy-MM-dd}).";
+               ? $"انتهت صلاحية المنتج '{product.Name}' بتاريخ {product.ExpiryDate:yyyy-MM-dd}."
+               : $"ستنتهي صلاحية المنتج '{product.Name}' قريبًا بتاريخ {product.ExpiryDate:yyyy-MM-dd}.";
 
             newNotifications.Add(new Notification
             {

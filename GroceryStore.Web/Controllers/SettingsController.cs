@@ -3,6 +3,7 @@ using GroceryStore.Application.Interfaces;
 using GroceryStore.Application.Settings;
 using GroceryStore.Persistence.Identity;
 using GroceryStore.Web.Models;
+using GroceryStore.Web.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Options;
@@ -17,19 +18,22 @@ public class SettingsController : Controller
     private readonly IOptionsMonitor<BackupOptions> _backupOptions;
     private readonly IFileStorageService _fileStorage;
     private readonly IThermalPrinterService _thermalPrinterService;
+    private readonly INetworkAccessInfoProvider _networkAccessInfoProvider;
 
     public SettingsController(
         IAppSettingsService settingsService,
         IDatabaseBackupService backupService,
         IOptionsMonitor<BackupOptions> backupOptions,
         IFileStorageService fileStorage,
-        IThermalPrinterService thermalPrinterService)
+        IThermalPrinterService thermalPrinterService,
+        INetworkAccessInfoProvider networkAccessInfoProvider)
     {
         _settingsService = settingsService;
         _backupService = backupService;
         _backupOptions = backupOptions;
         _fileStorage = fileStorage;
         _thermalPrinterService = thermalPrinterService;
+        _networkAccessInfoProvider = networkAccessInfoProvider;
     }
 
     public async Task<IActionResult> Index(CancellationToken ct)
@@ -465,6 +469,7 @@ public class SettingsController : Controller
     {
         Store = await _settingsService.GetAsync(ct),
         Backups = await _backupService.ListBackupDetailsAsync(ct),
-        BackupDirectory = _backupOptions.CurrentValue.Directory
+        BackupDirectory = _backupOptions.CurrentValue.Directory,
+        NetworkAddresses = _networkAccessInfoProvider.GetLanAddresses()
     };
 }

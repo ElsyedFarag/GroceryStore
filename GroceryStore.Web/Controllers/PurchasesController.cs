@@ -98,5 +98,12 @@ public class PurchasesController : Controller
 
         var products = await _productService.SearchAsync(new PagedRequest { PageSize = 500 }, ct: ct);
         ViewBag.Products = products.Items.Select(p => new SelectListItem($"{p.Name} ({p.Barcode})", p.Id.ToString()));
+
+        // Base unit (factor 1) + any extra purchase units (e.g. "Carton"), per product, for the item-row unit picker.
+        ViewBag.ProductUnitsMap = products.Items.ToDictionary(
+            p => p.Id,
+            p => new[] { new { unitId = p.UnitId, name = p.UnitName, factor = 1m } }
+                .Concat(p.ProductUnits.Select(pu => new { unitId = pu.UnitId, name = pu.UnitName, factor = pu.ConversionFactor }))
+                .ToArray());
     }
 }

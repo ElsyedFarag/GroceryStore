@@ -25,7 +25,7 @@ public class WhatsAppCloudApiService : IWhatsAppService
     private readonly WhatsAppOptions _options;
     private readonly ILogger<WhatsAppCloudApiService> _logger;
 
-    public WhatsAppCloudApiService(IHttpClientFactory httpClientFactory, IOptions<WhatsAppOptions> options, ILogger<WhatsAppCloudApiService> logger)
+    public WhatsAppCloudApiService(IHttpClientFactory httpClientFactory, IOptionsSnapshot<WhatsAppOptions> options, ILogger<WhatsAppCloudApiService> logger)
     {
         _http = httpClientFactory.CreateClient(nameof(WhatsAppCloudApiService));
         _options = options.Value;

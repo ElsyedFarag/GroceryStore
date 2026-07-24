@@ -16,7 +16,13 @@ public record PurchaseInvoiceDto(
     InvoiceStatus Status,
     IReadOnlyList<PurchaseInvoiceItemDto> Items);
 
-public record PurchaseInvoiceItemDto(int ProductId, string ProductName, decimal Quantity, decimal UnitPrice, decimal Total);
+public record PurchaseInvoiceItemDto(
+    int ProductId, string ProductName, decimal Quantity, decimal UnitPrice, decimal Total,
+    /// <summary>Unit this line was purchased in (e.g. "Carton"). Null/base-unit name when no ProductUnit was used.</summary>
+    int? UnitId, string UnitName,
+    decimal ConversionFactor,
+    /// <summary>Quantity converted to the product's base unit (what was actually added to stock).</summary>
+    decimal BaseQuantity);
 
 /// <summary>
 /// Create is always a Draft. Approving (a separate action) is what triggers the
@@ -36,6 +42,9 @@ public class CreatePurchaseInvoiceDto
 public class PurchaseInvoiceItemInputDto
 {
     public int ProductId { get; set; }
+
+    /// <summary>Which unit Quantity/UnitPrice are expressed in. Null (or the product's base UnitId) means the base unit, e.g. "Piece". Pass a ProductUnit's UnitId (e.g. "Carton") to purchase in that unit instead.</summary>
+    public int? UnitId { get; set; }
     public decimal Quantity { get; set; }
     public decimal UnitPrice { get; set; }
 }

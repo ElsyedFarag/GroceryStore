@@ -7,6 +7,7 @@ public interface IUnitOfWork : IDisposable
     IGenericRepository<Category> Categories { get; }
     IGenericRepository<UnitOfMeasure> Units { get; }
     IGenericRepository<Product> Products { get; }
+    IGenericRepository<ProductUnit> ProductUnits { get; }
     IGenericRepository<Supplier> Suppliers { get; }
     IGenericRepository<Customer> Customers { get; }
     IGenericRepository<PurchaseInvoice> PurchaseInvoices { get; }

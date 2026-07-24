@@ -143,6 +143,7 @@ public class ProductService : IProductService
             .Include(p => p.Category)
             .Include(p => p.Unit)
             .Include(p => p.PreferredSupplier)
+            .Include(p => p.ProductUnits).ThenInclude(pu => pu.Unit)
             .FirstOrDefaultAsync(p => p.Id == id, ct);
 
         return product is null ? null : _mapper.Map<ProductDto>(product);
@@ -154,6 +155,7 @@ public class ProductService : IProductService
 
         var product = await _uow.Products.Query()
             .Include(p => p.Unit)
+            .Include(p => p.ProductUnits).ThenInclude(pu => pu.Unit)
             .FirstOrDefaultAsync(p => p.Barcode == barcode && p.IsActive, ct);
 
         if (product is not null)
@@ -164,6 +166,7 @@ public class ProductService : IProductService
         {
             var weightProduct = await _uow.Products.Query()
                 .Include(p => p.Unit)
+                .Include(p => p.ProductUnits).ThenInclude(pu => pu.Unit)
                 .FirstOrDefaultAsync(p => p.Barcode == itemCode && p.IsSoldByWeight && p.IsActive, ct);
 
             if (weightProduct is not null)
@@ -185,7 +188,7 @@ public class ProductService : IProductService
                 return new[] { byBarcode };
         }
 
-        var query = _uow.Products.Query().Include(p => p.Unit).Where(p => p.IsActive);
+        var query = _uow.Products.Query().Include(p => p.Unit).Include(p => p.ProductUnits).ThenInclude(pu => pu.Unit).Where(p => p.IsActive);
 
         if (!string.IsNullOrWhiteSpace(term))
             query = query.Where(p => p.Name.Contains(term) || p.Barcode.Contains(term));
@@ -214,7 +217,8 @@ public class ProductService : IProductService
 
     public async Task<PagedResult<ProductDto>> SearchAsync(PagedRequest request, int? categoryId = null, bool nearExpiryOnly = false, CancellationToken ct = default)
     {
-        var query = _uow.Products.Query().Include(p => p.Category).Include(p => p.Unit).Include(p => p.PreferredSupplier).AsQueryable();
+        var query = _uow.Products.Query().Include(p => p.Category).Include(p => p.Unit).Include(p => p.PreferredSupplier)
+            .Include(p => p.ProductUnits).ThenInclude(pu => pu.Unit).AsQueryable();
 
         if (categoryId.HasValue)
             query = query.Where(p => p.CategoryId == categoryId.Value);
@@ -250,6 +254,7 @@ public class ProductService : IProductService
             .Include(p => p.Category)
             .Include(p => p.Unit)
             .Include(p => p.PreferredSupplier)
+            .Include(p => p.ProductUnits).ThenInclude(pu => pu.Unit)
             .FirstAsync(p => p.Id == id, ct);
 
         return _mapper.Map<ProductDto>(product);
@@ -259,16 +264,31 @@ public class ProductService : IProductService
     private async Task<ProductLookupDto> BuildLookupDtoAsync(Product product, decimal? presetQuantity, CancellationToken ct)
     {
         var today = DateTime.Today;
-        var discount = await _uow.ProductDiscounts.Query()
+        var candidateDiscounts = await _uow.ProductDiscounts.Query()
             .Where(d => d.ProductId == product.Id && d.IsActive && d.StartDate.Date <= today && d.EndDate.Date >= today)
-            .OrderByDescending(d => d.Value) // best-effort tie-break when more than one offer overlaps
-            .FirstOrDefaultAsync(ct);
+            .ToListAsync(ct);
+
+        // Pick whichever offer actually yields the lower price — Value alone isn't comparable
+        // across discount types (a 20% offer isn't necessarily bigger than a flat 15 EGP off).
+        var discount = candidateDiscounts
+            .OrderBy(d => d.Apply(product.SellingPrice))
+            .FirstOrDefault();
 
         var effectivePrice = discount?.Apply(product.SellingPrice);
+
+        var saleUnits = product.ProductUnits
+            .Select(pu => new ProductUnitDto(
+                pu.Id, pu.ProductId, pu.UnitId, pu.Unit.Name, pu.Unit.Symbol,
+                pu.ConversionFactor, pu.PurchasePrice, pu.SellingPrice,
+                pu.PurchasePrice ?? product.PurchasePrice * pu.ConversionFactor,
+                pu.SellingPrice ?? product.SellingPrice * pu.ConversionFactor,
+                pu.IsDefaultForPurchase, pu.IsDefaultForSale))
+            .ToList();
 
         return new ProductLookupDto(
             product.Id, product.ImagePath, product.Name, product.Barcode,
             product.SellingPrice, product.CurrentStock, product.Unit.Name,
-            product.IsSoldByWeight, presetQuantity, effectivePrice, discount is not null);
+            product.IsSoldByWeight, presetQuantity, effectivePrice, discount is not null,
+            saleUnits);
     }
 }

@@ -7,7 +7,7 @@ public class PagedRequest
     public int PageSize
     {
         get => _pageSize;
-        set => _pageSize = value is > 0 and <= 200 ? value : 20;
+        set => _pageSize = value is > 0 and <= 2000 ? value : 20;
     }
     public string? SearchTerm { get; set; }
     public string? SortBy { get; set; }

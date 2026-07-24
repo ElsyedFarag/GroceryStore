@@ -42,13 +42,20 @@ public class PurchaseInvoiceItemConfiguration : IEntityTypeConfiguration<Purchas
 
         builder.Property(i => i.Quantity).HasColumnType("decimal(18,3)");
         builder.Property(i => i.UnitPrice).HasColumnType("decimal(18,2)");
+        builder.Property(i => i.ConversionFactor).HasColumnType("decimal(18,3)").HasDefaultValue(1m);
 
         builder.HasOne(i => i.Product)
             .WithMany(p => p.PurchaseInvoiceItems)
             .HasForeignKey(i => i.ProductId)
             .OnDelete(DeleteBehavior.Restrict);
 
+        builder.HasOne(i => i.Unit)
+            .WithMany()
+            .HasForeignKey(i => i.UnitId)
+            .OnDelete(DeleteBehavior.Restrict);
+
         builder.Ignore(i => i.Total);
+        builder.Ignore(i => i.BaseQuantity);
     }
 }
 

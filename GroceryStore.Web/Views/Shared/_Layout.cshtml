@@ -15,8 +15,18 @@
 <html lang="ar" dir="rtl">
 <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>@ViewData["Title"] - @storeName</title>
+
+    <!-- PWA: lets the browser offer "Add to Home Screen" / install as an app -->
+    <link rel="manifest" href="~/manifest.webmanifest" />
+    <meta name="theme-color" content="#0d6efd" />
+    <link rel="icon" type="image/png" sizes="192x192" href="~/icons/icon-192.png" />
+    <!-- iOS Safari doesn't read manifest.json for home-screen behavior - needs its own tags -->
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Rawaj" />
+    <link rel="apple-touch-icon" href="~/icons/icon-192.png" />
 
     <!-- Arabic typeface -->
     <link rel="stylesheet" href="~/css/fonts.css" asp-append-version="true" />
@@ -209,5 +219,18 @@
     <script src="~/sweetalert2/sweetalert2.min.js"></script>
     <script src="~/js/site.js" asp-append-version="true"></script>
     @await RenderSectionAsync("Scripts", required: false)
+
+    <script>
+        // Registering a service worker requires a "secure context" (HTTPS, or exactly
+        // "localhost") - browsers silently refuse it over plain http on a LAN/Tailscale IP.
+        // The try/catch + feature check means this simply does nothing on those setups
+        // instead of throwing errors; the app keeps working normally either way, it just
+        // won't offer the full native "install" prompt until served over HTTPS.
+        if ('serviceWorker' in navigator && window.isSecureContext) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('/sw.js').catch(() => { });
+            });
+        }
+    </script>
 </body>
 </html>

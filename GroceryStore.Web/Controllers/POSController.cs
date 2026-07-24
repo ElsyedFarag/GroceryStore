@@ -2,12 +2,14 @@ using GroceryStore.Persistence.Identity;
 using GroceryStore.Application.Common;
 using GroceryStore.Application.DTOs;
 using GroceryStore.Application.Interfaces;
+using GroceryStore.Application.Settings;
 using GroceryStore.Domain.Enums;
 using GroceryStore.Web.Models;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.Extensions.Options;
 using System.Security.Claims;
 
 namespace GroceryStore.Web.Controllers;
@@ -24,6 +26,8 @@ public class POSController : Controller
     private readonly IThermalPrinterService _thermalPrinterService;
     private readonly IInvoiceWhatsAppSender _whatsAppSender;
     private readonly IOutboxService _outboxService;
+    private readonly ILoyaltyService _loyaltyService;
+    private readonly LoyaltyOptions _loyaltyOptions;
     private readonly UserManager<ApplicationUser> _userManager;
     private readonly ILogger<POSController> _logger;
     public POSController(
@@ -36,6 +40,8 @@ public class POSController : Controller
         IThermalPrinterService thermalPrinterService,
         IInvoiceWhatsAppSender whatsAppSender,
         IOutboxService outboxService,
+        ILoyaltyService loyaltyService,
+        IOptionsSnapshot<LoyaltyOptions> loyaltyOptions,
         UserManager<ApplicationUser> userManager,
         ILogger<POSController> logger)
     {
@@ -48,6 +54,8 @@ public class POSController : Controller
         _thermalPrinterService = thermalPrinterService;
         _whatsAppSender = whatsAppSender;
         _outboxService = outboxService;
+        _loyaltyService = loyaltyService;
+        _loyaltyOptions = loyaltyOptions.Value;
         _userManager = userManager;
         _logger = logger;
     }
@@ -98,6 +106,29 @@ public class POSController : Controller
     {
         var result = await _customerService.SearchAsync(new PagedRequest { PageSize = 20, SearchTerm = term }, ct);
         return Json(result.Items.Select(c => new { c.Id, c.Name, c.CurrentBalance }));
+    }
+
+    /// <summary>Loyalty snapshot for the customer picked in the POS cart — balance, whether they're
+    /// enrolled, and the program's current redemption rules — so the cashier can offer a points
+    /// discount at checkout. Called via fetch() whenever the customer dropdown changes.</summary>
+    [HttpGet]
+    public async Task<IActionResult> GetCustomerLoyalty(int customerId, CancellationToken ct)
+    {
+        if (!_loyaltyOptions.Enabled)
+            return Json(new { enabled = false });
+
+        var account = await _loyaltyService.GetAccountAsync(customerId, ct);
+        if (account is null || !account.IsActive)
+            return Json(new { enabled = true, isEnrolled = false });
+
+        return Json(new
+        {
+            enabled = true,
+            isEnrolled = true,
+            pointsBalance = account.PointsBalance,
+            currencyPerPoint = _loyaltyOptions.CurrencyPerPoint,
+            minimumPointsToRedeem = _loyaltyOptions.MinimumPointsToRedeem
+        });
     }
 
     [HttpPost]

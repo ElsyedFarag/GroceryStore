@@ -95,25 +95,40 @@ public class CustomerService : ICustomerService
 
         var invoicesQuery = _uow.SalesInvoices.Query().Where(s => s.CustomerId == customerId && s.Status == InvoiceStatus.Approved);
         var paymentsQuery = _uow.CustomerPayments.Query().Where(p => p.CustomerId == customerId);
+        // SalesReturnService reduces Customer.CurrentBalance when a return is processed against a
+        // customer's account, so returns must appear here too or the statement won't reconcile
+        // with CurrentBalance and will misrepresent why the balance changed.
+        var returnsQuery = _uow.SalesReturns.Query().Where(r => r.SalesInvoice.CustomerId == customerId);
 
         if (range is not null)
         {
             invoicesQuery = invoicesQuery.Where(s => s.Date >= range.From && s.Date <= range.To);
             paymentsQuery = paymentsQuery.Where(p => p.Date >= range.From && p.Date <= range.To);
+            returnsQuery = returnsQuery.Where(r => r.Date >= range.From && r.Date <= range.To);
         }
 
         var invoices = await invoicesQuery.ToListAsync(ct);
         var payments = await paymentsQuery.ToListAsync(ct);
+        var returns = await returnsQuery.ToListAsync(ct);
 
-        // Debit = sale increases what the customer owes us; Credit = payment reduces it.
+        // Debit = sale increases what the customer owes us; Credit = payment or return reduces it.
         var lines = invoices
-            .Select(i => new StatementLineDto(i.Date, "Sales Invoice", i.InvoiceNumber, i.TotalAmount, 0, 0))
-            .Concat(payments.Select(p => new StatementLineDto(p.Date, "Payment", null, 0, p.Amount, 0)))
+            .Select(i => new StatementLineDto(i.Date, "فاتورة مبيعات", i.InvoiceNumber, i.TotalAmount, 0, 0))
+            .Concat(payments.Select(p => new StatementLineDto(p.Date, "سداد", null, 0, p.Amount, 0)))
+            .Concat(returns.Select(r => new StatementLineDto(r.Date, "مرتجع مبيعات", r.ReturnNumber, 0, r.TotalAmount, 0)))
             .OrderBy(l => l.Date)
             .ToList();
 
         decimal running = 0;
-        var withRunningBalance = lines.Select(l => new StatementLineDto(l.Date, l.TransactionType, l.Reference, l.Debit, l.Credit, running += l.Debit - l.Credit)).ToList();
+        var withRunningBalance = new List<StatementLineDto>();
+        foreach (var l in lines)
+        {
+            // A return's credit to the account is capped at what's currently owed — any excess
+            // was paid out as cash by SalesReturnService, not credited against the balance.
+            var credit = l.TransactionType == "مرتجع مبيعات" ? Math.Min(l.Credit, Math.Max(0, running)) : l.Credit;
+            running += l.Debit - credit;
+            withRunningBalance.Add(new StatementLineDto(l.Date, l.TransactionType, l.Reference, l.Debit, credit, running));
+        }
 
         return new CustomerStatementDto(customer.Id, customer.Name, customer.CurrentBalance, withRunningBalance);
     }

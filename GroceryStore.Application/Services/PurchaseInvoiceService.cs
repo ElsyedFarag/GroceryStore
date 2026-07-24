@@ -31,14 +31,36 @@ public class PurchaseInvoiceService : IPurchaseInvoiceService
             return Result<PurchaseInvoiceDto>.Failure("المورد غير موجود.");
 
         var productIds = dto.Items.Select(i => i.ProductId).Distinct().ToList();
-        var productCount = await _uow.Products.Query().CountAsync(p => productIds.Contains(p.Id), ct);
-        if (productCount != productIds.Count)
+        var products = await _uow.Products.Query()
+            .Include(p => p.ProductUnits)
+            .Where(p => productIds.Contains(p.Id))
+            .ToDictionaryAsync(p => p.Id, ct);
+        if (products.Count != productIds.Count)
             return Result<PurchaseInvoiceDto>.Failure("واحد أو أكثر من المنتجات في الفاتورة غير موجود.");
 
         if (dto.Items.Any(i => i.Quantity <= 0 || i.UnitPrice < 0))
             return Result<PurchaseInvoiceDto>.Failure("يجب أن يكون لكل صنف كمية موجبة وسعر وحدة غير سالب.");
 
-        var total = dto.Items.Sum(i => i.Quantity * i.UnitPrice);
+        // Resolve the unit each line was entered in: null/base UnitId → base unit (factor 1);
+        // otherwise it must match one of the product's configured extra units (e.g. "Carton").
+        var resolvedItems = new List<(int ProductId, int? UnitId, decimal Factor, decimal Quantity, decimal UnitPrice)>();
+        foreach (var item in dto.Items)
+        {
+            var product = products[item.ProductId];
+            if (item.UnitId is null || item.UnitId == product.UnitId)
+            {
+                resolvedItems.Add((item.ProductId, null, 1m, item.Quantity, item.UnitPrice));
+                continue;
+            }
+
+            var productUnit = product.ProductUnits.FirstOrDefault(pu => pu.UnitId == item.UnitId);
+            if (productUnit is null)
+                return Result<PurchaseInvoiceDto>.Failure($"الوحدة المختارة غير معرّفة لهذا المنتج: '{product.Name}'.");
+
+            resolvedItems.Add((item.ProductId, item.UnitId, productUnit.ConversionFactor, item.Quantity, item.UnitPrice));
+        }
+
+        var total = resolvedItems.Sum(i => i.Quantity * i.UnitPrice);
         if (dto.PaidAmount < 0)
             return Result<PurchaseInvoiceDto>.Failure("المبلغ المدفوع لا يمكن أن يكون سالباً.");
         if (dto.PaidAmount > total)
@@ -54,9 +76,11 @@ public class PurchaseInvoiceService : IPurchaseInvoiceService
             PaidAmount = dto.PaidAmount,
             PaymentMethod = dto.PaymentMethod,
             Status = InvoiceStatus.Draft,
-            Items = dto.Items.Select(i => new PurchaseInvoiceItem
+            Items = resolvedItems.Select(i => new PurchaseInvoiceItem
             {
                 ProductId = i.ProductId,
+                UnitId = i.UnitId,
+                ConversionFactor = i.Factor,
                 Quantity = i.Quantity,
                 UnitPrice = i.UnitPrice
             }).ToList()
@@ -93,14 +117,14 @@ public class PurchaseInvoiceService : IPurchaseInvoiceService
                 var product = await _uow.Products.GetByIdAsync(item.ProductId, ct)
                     ?? throw new InvalidOperationException($"المنتج {item.ProductId} غير موجود أثناء الاعتماد.");
 
-                product.CurrentStock += item.Quantity;
+                product.CurrentStock += item.BaseQuantity;
                 _uow.Products.Update(product);
 
                 await _uow.InventoryTransactions.AddAsync(new InventoryTransaction
                 {
                     ProductId = product.Id,
                     Type = InventoryTransactionType.Purchase,
-                    QuantityChange = item.Quantity,
+                    QuantityChange = item.BaseQuantity,
                     StockBalanceAfter = product.CurrentStock,
                     ReferenceType = nameof(PurchaseInvoice),
                     ReferenceId = invoice.Id,
@@ -167,7 +191,8 @@ public class PurchaseInvoiceService : IPurchaseInvoiceService
     {
         var invoice = await _uow.PurchaseInvoices.Query()
             .Include(p => p.Supplier)
-            .Include(p => p.Items).ThenInclude(i => i.Product)
+            .Include(p => p.Items).ThenInclude(i => i.Product).ThenInclude(pr => pr.Unit)
+            .Include(p => p.Items).ThenInclude(i => i.Unit)
             .FirstOrDefaultAsync(p => p.Id == id, ct);
 
         return invoice is null ? null : _mapper.Map<PurchaseInvoiceDto>(invoice);
@@ -177,7 +202,8 @@ public class PurchaseInvoiceService : IPurchaseInvoiceService
     {
         var query = _uow.PurchaseInvoices.Query()
             .Include(p => p.Supplier)
-            .Include(p => p.Items).ThenInclude(i => i.Product)
+            .Include(p => p.Items).ThenInclude(i => i.Product).ThenInclude(pr => pr.Unit)
+            .Include(p => p.Items).ThenInclude(i => i.Unit)
             .AsQueryable();
 
         if (supplierId.HasValue)
@@ -206,7 +232,8 @@ public class PurchaseInvoiceService : IPurchaseInvoiceService
     {
         var invoice = await _uow.PurchaseInvoices.Query()
             .Include(p => p.Supplier)
-            .Include(p => p.Items).ThenInclude(i => i.Product)
+            .Include(p => p.Items).ThenInclude(i => i.Product).ThenInclude(pr => pr.Unit)
+            .Include(p => p.Items).ThenInclude(i => i.Unit)
             .FirstAsync(p => p.Id == id, ct);
 
         return _mapper.Map<PurchaseInvoiceDto>(invoice);

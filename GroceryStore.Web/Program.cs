@@ -11,9 +11,13 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Localization;
 using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.AspNetCore.Server.Kestrel.Core;
+using Microsoft.AspNetCore.StaticFiles;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.FileProviders;
 using Serilog;
 using System.Globalization;
+using System.Security.Cryptography.X509Certificates;
 using System.Threading.RateLimiting;
 
 // Ensure the default thread culture is invariant (decimal separator '.', not ',') before
@@ -44,12 +48,93 @@ Directory.CreateDirectory(appDataDirectory);
 var dbPath = Path.Combine(appDataDirectory, "GroceryStoreDb.db");
 builder.Configuration["ConnectionStrings:DefaultConnection"] = $"Data Source={dbPath}";
 
+// ---- Settings saved from the Settings screen (Store/Backup/Email/Printer/Loyalty/WhatsApp)
+// are written by AppSettingsService to store-settings.json in this same per-user folder — NOT
+// into appsettings.json. Layer that file on top of the built-in configuration (optional, since
+// it won't exist until the first save) so IOptions<T>/IOptionsMonitor<T>/IOptionsSnapshot<T>
+// consumers actually see values saved from the UI instead of only ever seeing appsettings.json's
+// shipped defaults. reloadOnChange lets IOptionsMonitor<T> react immediately after a save;
+// IOptionsSnapshot<T> consumers pick it up on their next request/scope. ----
+var storeSettingsPath = Path.Combine(appDataDirectory, "store-settings.json");
+builder.Configuration.AddJsonFile(storeSettingsPath, optional: true, reloadOnChange: true);
+
 // ---- Electron.NET: run this ASP.NET Core app inside a native desktop window ----
 // When launched normally with `dotnet run`/IIS it behaves exactly like a web app;
 // when launched via `electronize start`/the packaged .exe, HybridSupport.IsElectronActive
 // becomes true and a native window opens automatically pointing at this same app.
 builder.Services.AddElectron();
 builder.WebHost.UseElectron(args);
+
+// ---- Allow other devices on the same local network (cashier terminals, manager's
+// laptop/phone, etc.) to reach THIS SAME running instance over the LAN via a plain web
+// browser, instead of each device needing its own separate install/database.
+//
+// UseElectron (above) already bound Kestrel to a port, but only on the loopback address
+// (127.0.0.1/localhost) - reachable from this machine only. Re-binding to 0.0.0.0 on that
+// same port makes Kestrel accept connections from any network interface, while the
+// Electron desktop window on THIS machine keeps working exactly as before, since it loads
+// "http://localhost:<port>" and 0.0.0.0 still answers on localhost too.
+//
+// This machine becomes the "server": it keeps running the app + the SQLite database.
+// Other devices don't install anything - they just open a browser and go to
+// http://<this-machine's-LAN-IP>:<port> (e.g. http://192.168.1.5:8000). Find the LAN IP
+// via `ipconfig` (Windows) on this machine, and make sure Windows Firewall allows inbound
+// connections on that port for other devices to reach it.
+if (HybridSupport.IsElectronActive)
+{
+    if (!int.TryParse(BridgeSettings.WebPort, out var electronPort))
+    {
+        electronPort = 8000; 
+    }
+    // ---- OPTIONAL: trusted HTTPS for remote access (e.g. via Tailscale) ----
+    // Entirely optional and non-breaking: if no certificate is found here, this does
+    // nothing and the app keeps working exactly as before over plain HTTP. To enable it
+    // (after turning on "HTTPS Certificates" for your tailnet in the Tailscale admin
+    // console):
+    //   1) On this machine, run: tailscale cert <this-machine>.<your-tailnet>.ts.net
+    //   2) Rename the two files it creates to "tailscale.crt" and "tailscale.key"
+    //   3) Copy both into: %LOCALAPPDATA%\GroceryStorePOS\certs\
+    //   4) Restart Rawaj - it will then ALSO listen on https://<tailscale-address>:8443
+    //      with a real, browser-trusted certificate (no security warnings), which is also
+    //      what lets browsers offer the full "Install app" prompt for the PWA.
+    var certDirectory = Path.Combine(appDataDirectory, "certs");
+    var certPath = Path.Combine(certDirectory, "tailscale.crt");
+    var keyPath = Path.Combine(certDirectory, "tailscale.key");
+    const int remoteHttpsPort = 8443;
+
+    X509Certificate2? tailscaleCertificate = null;
+    if (File.Exists(certPath) && File.Exists(keyPath))
+    {
+        try
+        {
+            var pemCertificate = X509Certificate2.CreateFromPemFile(certPath, keyPath);
+
+            tailscaleCertificate = new X509Certificate2(
+                pemCertificate.Export(X509ContentType.Pkcs12));
+
+            Console.WriteLine(
+                $"[Tailscale HTTPS] Loaded: {tailscaleCertificate.Subject}");
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine(
+                $"[Tailscale HTTPS] Could not load certificate: {ex.Message}");
+        }
+    }
+
+    // NOTE: once any endpoint is configured explicitly here, UseUrls/ASPNETCORE_URLS would be
+    // ignored for this host - so both the plain-HTTP and (optional) HTTPS endpoints are always
+    // both declared together in this one place.
+    builder.WebHost.ConfigureKestrel(options =>
+    {
+        options.ListenAnyIP(electronPort);
+
+        if (tailscaleCertificate is not null)
+        {
+            options.ListenAnyIP(remoteHttpsPort, listenOptions => listenOptions.UseHttps(tailscaleCertificate));
+        }
+    });
+}
 
 // ---- Logging (Serilog replaces the default provider) ----
 builder.Host.UseSerilog((context, loggerConfig) =>
@@ -67,6 +152,9 @@ builder.Services.AddScoped<IUserClaimsPrincipalFactory<ApplicationUser>, AppUser
 
 // ---- MVC ----
 builder.Services.AddControllersWithViews();
+
+// Powers the "Settings > Network" tab (LAN IP list + scan-to-connect QR codes).
+builder.Services.AddSingleton<GroceryStore.Web.Services.INetworkAccessInfoProvider, GroceryStore.Web.Services.NetworkAccessInfoProvider>();
 
 // ---- Rate limiting: a second line of defense alongside Identity's account lockout.
 // Lockout only kicks in per-account after failed *password* attempts; these policies limit
@@ -215,7 +303,26 @@ else if (!HybridSupport.IsElectronActive)
     app.UseHttpsRedirection();
 }
 
-app.UseStaticFiles();
+app.UseStaticFiles(new StaticFileOptions
+{
+    ContentTypeProvider = new FileExtensionContentTypeProvider
+    {
+        Mappings = { [".webmanifest"] = "application/manifest+json" }
+    }
+});
+
+// Product images (and any other uploaded files) are saved under appDataDirectory (a writable
+// per-user folder), not under wwwroot — see the comment in DependencyInjection.AddInfrastructure.
+// Serve that folder at the same "/uploads/..." URL the app already generates and stores in the
+// database (Product.ImagePath etc.), so nothing else in the code needs to change.
+var uploadsPhysicalPath = Path.Combine(appDataDirectory, "uploads");
+Directory.CreateDirectory(uploadsPhysicalPath);
+app.UseStaticFiles(new StaticFileOptions
+{
+    FileProvider = new PhysicalFileProvider(uploadsPhysicalPath),
+    RequestPath = "/uploads"
+});
+
 app.UseRequestLocalization();
 
 // Must run before routing/auth: an unlicensed machine is redirected to /Activation no matter
