@@ -1,0 +1,46 @@
+@model LoginWith2faViewModel
+@{
+    ViewData["Title"] = "التحقق بخطوتين";
+    Layout = "_Layout";
+}
+
+<div class="auth-page">
+    <div class="auth-card">
+        <div class="text-center mb-4">
+            <span class="sidebar-brand-icon d-inline-flex mb-2" style="font-size:1.4rem;width:56px;height:56px;">
+                <i class="bi bi-whatsapp"></i>
+            </span>
+            <h4 class="mb-1">التحقق بخطوتين</h4>
+            <p class="text-muted small mb-0">تم إرسال كود التحقق إلى رقم الواتساب المسجّل على حسابك</p>
+        </div>
+
+        <form asp-action="LoginWith2fa" method="post">
+            <input type="hidden" asp-for="ReturnUrl" />
+            <input type="hidden" asp-for="RememberMe" />
+            <div asp-validation-summary="ModelOnly" class="text-danger small mb-2"></div>
+
+            <div class="mb-3">
+                <label asp-for="Code" class="form-label"></label>
+                <input asp-for="Code" class="form-control text-center" style="letter-spacing:.3em;font-size:1.3rem;" autofocus autocomplete="one-time-code" inputmode="numeric" />
+                <span asp-validation-for="Code" class="text-danger small"></span>
+            </div>
+
+            <button type="submit" class="btn btn-primary w-100 mb-2">
+                <i class="bi bi-check-circle"></i> تأكيد
+            </button>
+        </form>
+
+        <form asp-action="ResendTwoFactorCode" method="post">
+            <input type="hidden" name="returnUrl" value="@Model.ReturnUrl" />
+            <input type="hidden" name="rememberMe" value="@Model.RememberMe" />
+            <button type="submit" class="btn btn-link w-100 small">لم يصلك الكود؟ إعادة الإرسال</button>
+        </form>
+
+        <div class="text-center mt-2">
+            <a asp-action="Login" class="small text-muted">العودة لتسجيل الدخول</a>
+        </div>
+    </div>
+</div>
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

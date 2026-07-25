@@ -87,6 +87,13 @@
                     </div>
 
                     <div class="col-12">
+                        <div class="form-check">
+                            <input asp-for="IsTaxable" id="IsTaxable" class="form-check-input" />
+                            <label asp-for="IsTaxable" class="form-check-label">خاضع للضريبة (عطّله لو المنتج معفى من ضريبة القيمة المضافة)</label>
+                        </div>
+                    </div>
+
+                    <div class="col-12">
                         <label asp-for="Description" class="form-label">الوصف</label>
                         <textarea asp-for="Description" class="form-control" rows="2" maxlength="1000"></textarea>
                     </div>

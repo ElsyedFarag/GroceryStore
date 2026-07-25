@@ -47,7 +47,7 @@
                     <tr>
                         <td>@item.ProductName</td>
                         <td>
-                            @item.UnitName
+                            @(string.IsNullOrWhiteSpace(item.UnitName) ? "-" : item.UnitName)
                             @if (item.ConversionFactor > 1)
                             {
                                 <span class="text-muted small d-block">(@item.BaseQuantity بالوحدة الأساسية)</span>
@@ -61,6 +61,31 @@
                 }
             </tbody>
         </table>
+
+        <div class="row justify-content-end">
+            <div class="col-md-4">
+                <table class="table table-sm mb-0">
+                    <tbody>
+                        <tr><td>المجموع الفرعي</td><td class="text-end">@Model.SubTotal.ToString("C")</td></tr>
+                        @if (Model.Discount > 0)
+                        {
+                            <tr><td>الخصم</td><td class="text-end text-danger">- @Model.Discount.ToString("C")</td></tr>
+                        }
+                        @if (Model.TaxAmount > 0)
+                        {
+                            <tr>
+                                <td>
+                                    الضريبة (شاملة في الأسعار)
+                                    <i class="bi bi-info-circle text-muted" title="السعر المعروض على المنتج شامل الضريبة بالفعل — هذا فقط توضيح لمقدارها ضمن المبلغ."></i>
+                                </td>
+                                <td class="text-end">@Model.TaxAmount.ToString("C")</td>
+                            </tr>
+                        }
+                        <tr class="fw-bold border-top"><td>الإجمالي</td><td class="text-end">@Model.TotalAmount.ToString("C")</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
     </div>
 </div>
 

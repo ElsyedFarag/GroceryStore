@@ -1,3 +1,4 @@
+using GroceryStore.Application.Interfaces;
 using GroceryStore.Persistence.Identity;
 using GroceryStore.Web.Models;
 using Microsoft.AspNetCore.Authorization;
@@ -11,11 +12,13 @@ public class AccountController : Controller
 {
     private readonly SignInManager<ApplicationUser> _signInManager;
     private readonly UserManager<ApplicationUser> _userManager;
+    private readonly IWhatsAppService _whatsAppService;
 
-    public AccountController(SignInManager<ApplicationUser> signInManager, UserManager<ApplicationUser> userManager)
+    public AccountController(SignInManager<ApplicationUser> signInManager, UserManager<ApplicationUser> userManager, IWhatsAppService whatsAppService)
     {
         _signInManager = signInManager;
         _userManager = userManager;
+        _whatsAppService = whatsAppService;
     }
 
     [HttpGet]
@@ -49,12 +52,87 @@ public class AccountController : Controller
         if (result.Succeeded)
             return LocalRedirectOrHome(model.ReturnUrl);
 
+        if (result.RequiresTwoFactor)
+        {
+            if (!_whatsAppService.IsEnabled)
+            {
+                // Safety valve: if the store's WhatsApp integration got disabled after this user
+                // turned 2FA on, there'd be no way to ever deliver a code — fail loudly here
+                // instead of silently stranding them at the login screen, and point at the fix
+                // (an Admin can reset 2FA for this account from Users management).
+                ModelState.AddModelError(string.Empty, "تكامل واتساب غير مفعّل حالياً، فلا يمكن إرسال كود التحقق. من فضلك تواصل مع المدير لإعادة ضبط التحقق بخطوتين لحسابك.");
+                return View(model);
+            }
+
+            var code = await _userManager.GenerateTwoFactorTokenAsync(user, "Phone");
+            await _whatsAppService.SendTextAsync(user.PhoneNumber!, $"كود الدخول إلى Rawaj: {code}\nصالح لمدة قصيرة، ولا تشاركه مع أحد.", HttpContext.RequestAborted);
+
+            return RedirectToAction(nameof(LoginWith2fa), new { model.ReturnUrl, model.RememberMe });
+        }
+
         if (result.IsLockedOut)
             ModelState.AddModelError(string.Empty, "الحساب مقفل مؤقتاً بسبب محاولات دخول فاشلة متكررة.");
         else
             ModelState.AddModelError(string.Empty, "بيانات الدخول غير صحيحة.");
 
         return View(model);
+    }
+
+    // ---- WhatsApp two-factor sign-in (second step, only reached when the account has 2FA
+    // enabled — see RequestEnableTwoFactor/ConfirmEnableTwoFactor below for how that's turned
+    // on). Relies entirely on Identity's built-in two-factor cookie/flow: PasswordSignInAsync
+    // above already recorded which user this is for us via GetTwoFactorAuthenticationUserAsync,
+    // so nothing sensitive needs to travel through the URL/query string. ----
+
+    [HttpGet]
+    public async Task<IActionResult> LoginWith2fa(string? returnUrl = null, bool rememberMe = false)
+    {
+        var user = await _signInManager.GetTwoFactorAuthenticationUserAsync();
+        if (user is null) return RedirectToAction(nameof(Login));
+
+        return View(new LoginWith2faViewModel { ReturnUrl = returnUrl, RememberMe = rememberMe });
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    [EnableRateLimiting("auth")]
+    public async Task<IActionResult> LoginWith2fa(LoginWith2faViewModel model)
+    {
+        var user = await _signInManager.GetTwoFactorAuthenticationUserAsync();
+        if (user is null) return RedirectToAction(nameof(Login));
+
+        if (!ModelState.IsValid) return View(model);
+
+        var code = model.Code.Replace(" ", string.Empty);
+        var result = await _signInManager.TwoFactorSignInAsync("Phone", code, model.RememberMe, rememberClient: false);
+
+        if (result.Succeeded)
+            return LocalRedirectOrHome(model.ReturnUrl);
+
+        if (result.IsLockedOut)
+            ModelState.AddModelError(string.Empty, "الحساب مقفل مؤقتاً بسبب محاولات دخول فاشلة متكررة.");
+        else
+            ModelState.AddModelError(string.Empty, "كود التحقق غير صحيح أو منتهي الصلاحية.");
+
+        return View(model);
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    [EnableRateLimiting("auth")]
+    public async Task<IActionResult> ResendTwoFactorCode(string? returnUrl = null, bool rememberMe = false)
+    {
+        var user = await _signInManager.GetTwoFactorAuthenticationUserAsync();
+        if (user is null) return RedirectToAction(nameof(Login));
+
+        if (_whatsAppService.IsEnabled && !string.IsNullOrWhiteSpace(user.PhoneNumber))
+        {
+            var code = await _userManager.GenerateTwoFactorTokenAsync(user, "Phone");
+            await _whatsAppService.SendTextAsync(user.PhoneNumber, $"كود الدخول إلى Rawaj: {code}\nصالح لمدة قصيرة، ولا تشاركه مع أحد.", HttpContext.RequestAborted);
+            TempData["Success"] = "تم إرسال كود جديد على واتساب.";
+        }
+
+        return RedirectToAction(nameof(LoginWith2fa), new { returnUrl, rememberMe });
     }
 
     // ---- Forced password change (seeded default Admin account, or any user an Admin has
@@ -220,6 +298,8 @@ public class AccountController : Controller
             FullName = user.FullName,
             UserName = user.UserName ?? string.Empty,
             Email = user.Email,
+            PhoneNumber = user.PhoneNumber,
+            TwoFactorEnabled = user.TwoFactorEnabled,
             Roles = roles.ToList()
         };
         return View(model);
@@ -237,6 +317,7 @@ public class AccountController : Controller
         // against any attempt to smuggle a Role value in since the model has none to bind).
         model.Id = user.Id;
         model.Roles = (await _userManager.GetRolesAsync(user)).ToList();
+        model.TwoFactorEnabled = user.TwoFactorEnabled;
 
         if (!ModelState.IsValid)
             return View(model);
@@ -277,6 +358,18 @@ public class AccountController : Controller
             return View(model);
         }
 
+        // SetPhoneNumberAsync resets PhoneNumberConfirmed to false whenever the number actually
+        // changes. If 2FA was on, that would leave it "enabled" but pointing at an unverified
+        // number — so turn 2FA off too in that case rather than risk a silent lockout at the
+        // next login. RequestEnableTwoFactor below re-verifies (and re-enables) it properly.
+        var phoneChanged = !string.Equals(user.PhoneNumber, model.PhoneNumber, StringComparison.Ordinal);
+        await _userManager.SetPhoneNumberAsync(user, model.PhoneNumber);
+        if (phoneChanged && user.TwoFactorEnabled)
+        {
+            user.TwoFactorEnabled = false;
+            TempData["Warning"] = "تم تحديث رقم الواتساب، وتم إيقاف التحقق بخطوتين مؤقتاً — من فضلك فعّله من جديد بالأسفل للتأكد من الرقم.";
+        }
+
         user.EmailConfirmed = true;
         await _userManager.UpdateAsync(user);
 
@@ -284,6 +377,90 @@ public class AccountController : Controller
         await _signInManager.RefreshSignInAsync(user);
 
         TempData["Success"] = "تم تحديث بياناتك بنجاح.";
+        return RedirectToAction(nameof(Profile));
+    }
+
+    // ---- Turning WhatsApp 2FA on/off from the Profile page. Enabling requires proving the
+    // stored phone number actually works by receiving and entering a real code first — this is
+    // what sets PhoneNumberConfirmed, which login-time 2FA implicitly relies on being accurate. ----
+
+    [Authorize]
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> RequestEnableTwoFactor()
+    {
+        var user = await _userManager.GetUserAsync(User);
+        if (user is null) return RedirectToAction(nameof(Login));
+
+        if (string.IsNullOrWhiteSpace(user.PhoneNumber))
+        {
+            TempData["Error"] = "من فضلك أدخل رقم الواتساب في بياناتك أولاً ثم احفظه، وبعدها فعّل التحقق بخطوتين.";
+            return RedirectToAction(nameof(Profile));
+        }
+
+        if (!_whatsAppService.IsEnabled)
+        {
+            TempData["Error"] = "تكامل واتساب غير مفعّل حالياً في إعدادات البرنامج، فلا يمكن إرسال أكواد التحقق. تواصل مع المدير لتفعيله أولاً.";
+            return RedirectToAction(nameof(Profile));
+        }
+
+        var code = await _userManager.GenerateTwoFactorTokenAsync(user, "Phone");
+        var sendResult = await _whatsAppService.SendTextAsync(user.PhoneNumber, $"كود تفعيل التحقق بخطوتين: {code}", HttpContext.RequestAborted);
+
+        if (!sendResult.Succeeded)
+        {
+            TempData["Error"] = $"تعذّر إرسال كود التحقق: {string.Join("؛ ", sendResult.Errors)}";
+            return RedirectToAction(nameof(Profile));
+        }
+
+        return RedirectToAction(nameof(ConfirmEnableTwoFactor));
+    }
+
+    [Authorize]
+    [HttpGet]
+    public IActionResult ConfirmEnableTwoFactor() => View(new ConfirmEnableTwoFactorViewModel());
+
+    [Authorize]
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    [EnableRateLimiting("auth")]
+    public async Task<IActionResult> ConfirmEnableTwoFactor(ConfirmEnableTwoFactorViewModel model)
+    {
+        var user = await _userManager.GetUserAsync(User);
+        if (user is null) return RedirectToAction(nameof(Login));
+
+        if (!ModelState.IsValid) return View(model);
+
+        var code = model.Code.Replace(" ", string.Empty);
+        var isValid = await _userManager.VerifyTwoFactorTokenAsync(user, "Phone", code);
+        if (!isValid)
+        {
+            ModelState.AddModelError(string.Empty, "كود التحقق غير صحيح أو منتهي الصلاحية.");
+            return View(model);
+        }
+
+        user.PhoneNumberConfirmed = true;
+        user.TwoFactorEnabled = true;
+        await _userManager.UpdateAsync(user);
+        await _signInManager.RefreshSignInAsync(user);
+
+        TempData["Success"] = "تم تفعيل التحقق بخطوتين عبر واتساب بنجاح.";
+        return RedirectToAction(nameof(Profile));
+    }
+
+    [Authorize]
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> DisableTwoFactor()
+    {
+        var user = await _userManager.GetUserAsync(User);
+        if (user is null) return RedirectToAction(nameof(Login));
+
+        user.TwoFactorEnabled = false;
+        await _userManager.UpdateAsync(user);
+        await _signInManager.RefreshSignInAsync(user);
+
+        TempData["Success"] = "تم إيقاف التحقق بخطوتين.";
         return RedirectToAction(nameof(Profile));
     }
 

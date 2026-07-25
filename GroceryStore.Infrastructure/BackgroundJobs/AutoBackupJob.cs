@@ -58,6 +58,20 @@ public class AutoBackupJob : BackgroundService
 
                         _lastBackupUtc = DateTime.UtcNow;
                         _logger.LogInformation("Automatic backup created at {Path}", result.FilePath);
+
+                        // Best-effort: a cloud upload failure (offline, expired auth, etc.) should
+                        // never mark the whole backup as failed — the local file is already safe.
+                        try
+                        {
+                            var cloudBackupService = scope.ServiceProvider.GetRequiredService<ICloudBackupService>();
+                            var uploadResult = await cloudBackupService.UploadBackupAsync(result.FilePath, stoppingToken);
+                            if (!uploadResult.Succeeded)
+                                _logger.LogWarning("Google Drive backup upload skipped/failed: {Errors}", string.Join("; ", uploadResult.Errors));
+                        }
+                        catch (Exception cloudEx) when (cloudEx is not OperationCanceledException)
+                        {
+                            _logger.LogWarning(cloudEx, "Google Drive backup upload threw unexpectedly.");
+                        }
                     }
                     catch (Exception backupEx) when (backupEx is not OperationCanceledException)
                     {

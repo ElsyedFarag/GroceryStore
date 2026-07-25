@@ -14,12 +14,14 @@ public class SalesInvoiceService : ISalesInvoiceService
     private readonly IUnitOfWork _uow;
     private readonly IMapper _mapper;
     private readonly ILoyaltyService _loyaltyService;
+    private readonly IAppSettingsService _settingsService;
 
-    public SalesInvoiceService(IUnitOfWork uow, IMapper mapper, ILoyaltyService loyaltyService)
+    public SalesInvoiceService(IUnitOfWork uow, IMapper mapper, ILoyaltyService loyaltyService, IAppSettingsService settingsService)
     {
         _uow = uow;
         _mapper = mapper;
         _loyaltyService = loyaltyService;
+        _settingsService = settingsService;
     }
 
     public async Task<Result<SalesInvoiceDto>> CheckoutAsync(CreateSalesInvoiceDto dto, CancellationToken ct = default)
@@ -138,6 +140,32 @@ public class SalesInvoiceService : ISalesInvoiceService
         var itemDiscounts = dto.Items.Sum(i => i.Discount) + scheduledDiscountsTotal;
         var total = subTotal - itemDiscounts - dto.Discount - loyaltyDiscountAmount;
 
+        // ---- VAT ----
+        // Selling prices are treated as VAT-inclusive (what the customer pays doesn't change),
+        // so TaxAmount here is just the tax portion of `total` extracted for the invoice's legal
+        // breakdown - not an extra charge. Only lines for taxable products count; the invoice-level
+        // discount/loyalty redemption (which isn't tied to a specific line) is spread proportionally
+        // across the taxable vs. non-taxable share of the sale.
+        var settings = await _settingsService.GetAsync(ct);
+        decimal taxAmount = 0m;
+        if (settings.VatEnabled && settings.VatRate > 0)
+        {
+            decimal LineNet(int index) =>
+                (lines[index].UnitPrice * lines[index].Input.Quantity)
+                - lines[index].Input.Discount
+                - ScheduledDiscountFor(lines[index].Product.Id, lines[index].Input.Quantity, lines[index].UnitId);
+
+            var taxableNet = Enumerable.Range(0, lines.Count).Where(i => lines[i].Product.IsTaxable).Sum(LineNet);
+            var totalNetAfterItemDiscounts = Enumerable.Range(0, lines.Count).Sum(LineNet);
+
+            var invoiceLevelDiscount = dto.Discount + loyaltyDiscountAmount;
+            var taxableProportion = totalNetAfterItemDiscounts > 0 ? taxableNet / totalNetAfterItemDiscounts : 0m;
+            var taxableNetFinal = Math.Max(0m, taxableNet - invoiceLevelDiscount * taxableProportion);
+
+            var vatFraction = settings.VatRate / 100m;
+            taxAmount = Math.Round(taxableNetFinal - taxableNetFinal / (1 + vatFraction), 2);
+        }
+
         if (total < 0)
             return Result<SalesInvoiceDto>.Failure("إجمالي الخصم لا يمكن أن يتجاوز المجموع الفرعي.");
 
@@ -160,6 +188,7 @@ public class SalesInvoiceService : ISalesInvoiceService
                 Date = DateTime.UtcNow,
                 SubTotal = subTotal,
                 Discount = itemDiscounts + dto.Discount + loyaltyDiscountAmount,
+                TaxAmount = taxAmount,
                 TotalAmount = total,
                 PaidAmount = dto.PaidAmount,
                 PaymentMethod = dto.PaymentMethod,

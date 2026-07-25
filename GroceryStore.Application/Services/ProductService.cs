@@ -61,6 +61,7 @@ public class ProductService : IProductService
             ImagePath = dto.ImagePath,
             IsActive = true,
             IsSoldByWeight = dto.IsSoldByWeight,
+            IsTaxable = dto.IsTaxable,
             PreferredSupplierId = dto.PreferredSupplierId
         };
 
@@ -105,6 +106,7 @@ public class ProductService : IProductService
         product.ImagePath = dto.ImagePath;
         product.IsActive = dto.IsActive;
         product.IsSoldByWeight = dto.IsSoldByWeight;
+        product.IsTaxable = dto.IsTaxable;
         product.PreferredSupplierId = dto.PreferredSupplierId;
 
         _uow.Products.Update(product);

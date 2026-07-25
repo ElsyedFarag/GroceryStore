@@ -19,6 +19,7 @@ public class SettingsController : Controller
     private readonly IFileStorageService _fileStorage;
     private readonly IThermalPrinterService _thermalPrinterService;
     private readonly INetworkAccessInfoProvider _networkAccessInfoProvider;
+    private readonly ICloudBackupService _cloudBackupService;
 
     public SettingsController(
         IAppSettingsService settingsService,
@@ -26,7 +27,8 @@ public class SettingsController : Controller
         IOptionsMonitor<BackupOptions> backupOptions,
         IFileStorageService fileStorage,
         IThermalPrinterService thermalPrinterService,
-        INetworkAccessInfoProvider networkAccessInfoProvider)
+        INetworkAccessInfoProvider networkAccessInfoProvider,
+        ICloudBackupService cloudBackupService)
     {
         _settingsService = settingsService;
         _backupService = backupService;
@@ -34,6 +36,7 @@ public class SettingsController : Controller
         _fileStorage = fileStorage;
         _thermalPrinterService = thermalPrinterService;
         _networkAccessInfoProvider = networkAccessInfoProvider;
+        _cloudBackupService = cloudBackupService;
     }
 
     public async Task<IActionResult> Index(CancellationToken ct)
@@ -48,6 +51,8 @@ public class SettingsController : Controller
         string storeName, string? storeAddress, string? storePhone, string? storeEmail,
         string? taxNumber, string? invoiceFooterNote, IFormFile? logoFile, bool removeLogo,
         bool autoBackupEnabled, int autoBackupIntervalHours, int backupRetentionCount,
+        bool vatEnabled, decimal vatRate,
+        bool googleDriveBackupEnabled, string? googleDriveClientId, string? googleDriveClientSecret,
         CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(storeName))
@@ -58,6 +63,13 @@ public class SettingsController : Controller
 
         var current = await _settingsService.GetAsync(ct);
         var logoPath = current.LogoPath;
+
+        // If the secret field is left blank when re-saving (e.g. because the UI only shows a
+        // masked placeholder for an already-connected account), keep the existing one instead of
+        // wiping it out.
+        var resolvedClientSecret = string.IsNullOrWhiteSpace(googleDriveClientSecret)
+            ? current.GoogleDriveClientSecret
+            : googleDriveClientSecret.Trim();
 
         if (logoFile is { Length: > 0 })
         {
@@ -109,7 +121,21 @@ public class SettingsController : Controller
             current.LoyaltyPointsPerCurrencyUnit,
             current.LoyaltyCurrencyPerPoint,
             current.LoyaltyMinimumPointsToRedeem,
-            current.LoyaltyPointsExpiryDays);
+            current.LoyaltyPointsExpiryDays,
+            // Preserve WhatsApp settings too — this form doesn't edit them either.
+            current.WhatsAppEnabled,
+            current.WhatsAppPhoneNumberId,
+            current.WhatsAppAccessToken,
+            current.WhatsAppBusinessAccountId,
+            current.WhatsAppApiVersion,
+            current.WhatsAppDefaultCountryCode,
+            current.WhatsAppSendOnCheckout,
+            vatEnabled,
+            vatRate <= 0 ? 14m : vatRate,
+            googleDriveBackupEnabled,
+            string.IsNullOrWhiteSpace(googleDriveClientId) ? null : googleDriveClientId.Trim(),
+            resolvedClientSecret,
+            current.WhatsAppOwnerNotificationNumber);
 
         await _settingsService.UpdateAsync(settings, ct);
         TempData["Success"] = "تم حفظ الإعدادات بنجاح.";
@@ -124,6 +150,18 @@ public class SettingsController : Controller
         {
             var result = await _backupService.CreateBackupAsync(ct);
             TempData["Success"] = $"تم إنشاء نسخة احتياطية بنجاح ({Path.GetFileName(result.FilePath)}).";
+
+            var uploadResult = await _cloudBackupService.UploadBackupAsync(result.FilePath, ct);
+            if (uploadResult.Succeeded)
+            {
+                var settings = await _settingsService.GetAsync(ct);
+                if (settings.GoogleDriveBackupEnabled)
+                    TempData["Success"] += " وتم رفعها إلى Google Drive.";
+            }
+            else
+            {
+                TempData["Warning"] = $"تم إنشاء النسخة الاحتياطية محلياً، لكن الرفع إلى Google Drive فشل: {string.Join("؛ ", uploadResult.Errors)}";
+            }
         }
         catch (Exception ex)
         {
@@ -192,7 +230,21 @@ public class SettingsController : Controller
             Math.Max(loyaltyPointsPerCurrencyUnit, 0),
             Math.Max(loyaltyCurrencyPerPoint, 0.1m),
             Math.Max(loyaltyMinimumPointsToRedeem, 0),
-            Math.Max(loyaltyPointsExpiryDays, 0));
+            Math.Max(loyaltyPointsExpiryDays, 0),
+            // Preserve WhatsApp + VAT settings — this form doesn't edit them.
+            current.WhatsAppEnabled,
+            current.WhatsAppPhoneNumberId,
+            current.WhatsAppAccessToken,
+            current.WhatsAppBusinessAccountId,
+            current.WhatsAppApiVersion,
+            current.WhatsAppDefaultCountryCode,
+            current.WhatsAppSendOnCheckout,
+            current.VatEnabled,
+            current.VatRate,
+            current.GoogleDriveBackupEnabled,
+            current.GoogleDriveClientId,
+            current.GoogleDriveClientSecret,
+            current.WhatsAppOwnerNotificationNumber);
 
         await _settingsService.UpdateAsync(settings, ct);
         TempData["Success"] = "تم حفظ إعدادات برنامج الولاء.";
@@ -262,7 +314,20 @@ public class SettingsController : Controller
             current.LoyaltyPointsPerCurrencyUnit,
             current.LoyaltyCurrencyPerPoint,
             current.LoyaltyMinimumPointsToRedeem,
-            current.LoyaltyPointsExpiryDays);
+            current.LoyaltyPointsExpiryDays,
+            current.WhatsAppEnabled,
+            current.WhatsAppPhoneNumberId,
+            current.WhatsAppAccessToken,
+            current.WhatsAppBusinessAccountId,
+            current.WhatsAppApiVersion,
+            current.WhatsAppDefaultCountryCode,
+            current.WhatsAppSendOnCheckout,
+            current.VatEnabled,
+            current.VatRate,
+            current.GoogleDriveBackupEnabled,
+            current.GoogleDriveClientId,
+            current.GoogleDriveClientSecret,
+            current.WhatsAppOwnerNotificationNumber);
 
         await _settingsService.UpdateAsync(settings, ct);
         TempData["Success"] = "تم حفظ إعدادات الطابعة الحرارية.";
@@ -340,7 +405,20 @@ public class SettingsController : Controller
             current.LoyaltyPointsPerCurrencyUnit,
             current.LoyaltyCurrencyPerPoint,
             current.LoyaltyMinimumPointsToRedeem,
-            current.LoyaltyPointsExpiryDays);
+            current.LoyaltyPointsExpiryDays,
+            current.WhatsAppEnabled,
+            current.WhatsAppPhoneNumberId,
+            current.WhatsAppAccessToken,
+            current.WhatsAppBusinessAccountId,
+            current.WhatsAppApiVersion,
+            current.WhatsAppDefaultCountryCode,
+            current.WhatsAppSendOnCheckout,
+            current.VatEnabled,
+            current.VatRate,
+            current.GoogleDriveBackupEnabled,
+            current.GoogleDriveClientId,
+            current.GoogleDriveClientSecret,
+            current.WhatsAppOwnerNotificationNumber);
 
         await _settingsService.UpdateAsync(settings, ct);
         TempData["Success"] = "تم حفظ إعدادات البريد الإلكتروني.";
@@ -352,7 +430,7 @@ public class SettingsController : Controller
     public async Task<IActionResult> UpdateWhatsApp(
         bool whatsAppEnabled, string? whatsAppPhoneNumberId, string? whatsAppAccessToken,
         string? whatsAppBusinessAccountId, string? whatsAppApiVersion, string? whatsAppDefaultCountryCode,
-        bool whatsAppSendOnCheckout,
+        bool whatsAppSendOnCheckout, string? whatsAppOwnerNotificationNumber,
         CancellationToken ct)
     {
         var current = await _settingsService.GetAsync(ct);
@@ -405,7 +483,13 @@ public class SettingsController : Controller
             string.IsNullOrWhiteSpace(whatsAppBusinessAccountId) ? null : whatsAppBusinessAccountId.Trim(),
             string.IsNullOrWhiteSpace(whatsAppApiVersion) ? "v20.0" : whatsAppApiVersion.Trim(),
             string.IsNullOrWhiteSpace(whatsAppDefaultCountryCode) ? null : whatsAppDefaultCountryCode.Trim(),
-            whatsAppSendOnCheckout);
+            whatsAppSendOnCheckout,
+            current.VatEnabled,
+            current.VatRate,
+            current.GoogleDriveBackupEnabled,
+            current.GoogleDriveClientId,
+            current.GoogleDriveClientSecret,
+            string.IsNullOrWhiteSpace(whatsAppOwnerNotificationNumber) ? null : whatsAppOwnerNotificationNumber.Trim());
 
         await _settingsService.UpdateAsync(settings, ct);
         TempData["Success"] = "تم حفظ إعدادات تكامل واتساب.";
@@ -465,11 +549,65 @@ public class SettingsController : Controller
         return RedirectToAction(nameof(Index));
     }
 
+    /// <summary>
+    /// Saves the Client ID/Secret (if provided) then runs the one-time Google sign-in flow -
+    /// this opens the system's default browser ON THIS MACHINE for the consent screen and blocks
+    /// until the person finishes there, so it can take a few seconds to redirect back.
+    /// </summary>
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ConnectGoogleDrive(string googleDriveClientId, string? googleDriveClientSecret, CancellationToken ct)
+    {
+        var current = await _settingsService.GetAsync(ct);
+        var clientSecret = string.IsNullOrWhiteSpace(googleDriveClientSecret) ? current.GoogleDriveClientSecret : googleDriveClientSecret.Trim();
+
+        if (string.IsNullOrWhiteSpace(googleDriveClientId) || string.IsNullOrWhiteSpace(clientSecret))
+        {
+            TempData["Error"] = "من فضلك أدخل Client ID و Client Secret أولاً.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        var result = await _cloudBackupService.ConnectAsync(googleDriveClientId.Trim(), clientSecret, ct);
+        if (result.Succeeded)
+        {
+            // Persist the (possibly newly entered) credentials and turn the feature on now that
+            // we've confirmed they work.
+            var updated = current with
+            {
+                GoogleDriveClientId = googleDriveClientId.Trim(),
+                GoogleDriveClientSecret = clientSecret,
+                GoogleDriveBackupEnabled = true
+            };
+            await _settingsService.UpdateAsync(updated, ct);
+            TempData["Success"] = "تم الاتصال بحساب Google Drive بنجاح.";
+        }
+        else
+        {
+            TempData["Error"] = string.Join("؛ ", result.Errors);
+        }
+
+        return RedirectToAction(nameof(Index));
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> DisconnectGoogleDrive(CancellationToken ct)
+    {
+        await _cloudBackupService.DisconnectAsync(ct);
+
+        var current = await _settingsService.GetAsync(ct);
+        await _settingsService.UpdateAsync(current with { GoogleDriveBackupEnabled = false }, ct);
+
+        TempData["Success"] = "تم فصل حساب Google Drive.";
+        return RedirectToAction(nameof(Index));
+    }
+
     private async Task<SettingsViewModel> BuildViewModelAsync(CancellationToken ct) => new()
     {
         Store = await _settingsService.GetAsync(ct),
         Backups = await _backupService.ListBackupDetailsAsync(ct),
         BackupDirectory = _backupOptions.CurrentValue.Directory,
-        NetworkAddresses = _networkAccessInfoProvider.GetLanAddresses()
+        NetworkAddresses = _networkAccessInfoProvider.GetLanAddresses(),
+        GoogleDriveConnected = await _cloudBackupService.IsConnectedAsync(ct)
     };
 }

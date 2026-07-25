@@ -30,6 +30,11 @@ public static class DependencyInjection
             new LocalFileStorageService(appDataDirectory, sp.GetRequiredService<ILogger<LocalFileStorageService>>()));
 
         services.AddScoped<IDatabaseBackupService, SqliteBackupService>();
+        services.AddScoped<ICloudBackupService>(sp =>
+            new GoogleDriveBackupService(
+                sp.GetRequiredService<IAppSettingsService>(),
+                appDataDirectory,
+                sp.GetRequiredService<ILogger<GoogleDriveBackupService>>()));
         services.AddScoped<IReportExportService, ReportExportService>();
         services.AddScoped<IInvoicePdfService, InvoicePdfService>();
         services.AddScoped<IAppSettingsService>(sp =>

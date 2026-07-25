@@ -57,6 +57,23 @@ public record StoreSettingsDto(
     string? WhatsAppBusinessAccountId = null,
     string WhatsAppApiVersion = "v20.0",
     string? WhatsAppDefaultCountryCode = null,
-    bool WhatsAppSendOnCheckout = false);
+    bool WhatsAppSendOnCheckout = false,
+    // VAT: selling prices are treated as VAT-inclusive - enabling this doesn't change what the
+    // customer pays, it just makes the tax portion show up as its own line on invoices/reports
+    // (and is a step toward e-invoice/ETA compliance, which also needs TaxNumber above filled in).
+    bool VatEnabled = false,
+    decimal VatRate = 14m,
+    // Cloud backup: uploads each backup to the store owner's own Google Drive (their own
+    // Google Cloud OAuth app - see GoogleDriveBackupService). ClientSecret is stored here the
+    // same way SMTP/WhatsApp secrets already are; the actual access/refresh tokens after
+    // connecting live separately in google-drive-credentials/ (see GoogleDriveBackupService).
+    bool GoogleDriveBackupEnabled = false,
+    string? GoogleDriveClientId = null,
+    string? GoogleDriveClientSecret = null,
+    // The store owner's own WhatsApp number (with country code, e.g. 201012345678) to receive
+    // low-stock and near-expiry alerts directly on WhatsApp, in addition to (or instead of) the
+    // email digest above. Separate from WhatsAppDefaultCountryCode, which is used for
+    // customer-facing messages, not this owner-alert channel.
+    string? WhatsAppOwnerNotificationNumber = null);
 
 public record BackupFileDto(string FileName, string FullPath, long SizeBytes, DateTime CreatedAtUtc);

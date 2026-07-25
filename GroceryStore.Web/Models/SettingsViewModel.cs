@@ -10,4 +10,7 @@ public class SettingsViewModel
 
     /// <summary>LAN addresses (with QR codes) other devices on the same network can use to reach this instance.</summary>
     public required IReadOnlyList<NetworkAddressInfo> NetworkAddresses { get; set; }
+
+    /// <summary>Whether a Google Drive account is currently connected for cloud backup.</summary>
+    public bool GoogleDriveConnected { get; set; }
 }

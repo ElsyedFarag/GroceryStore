@@ -70,6 +70,26 @@ public class ReportService : IReportService
             .ToList();
     }
 
+    public async Task<IReadOnlyList<CashierPerformanceRowDto>> GetCashierPerformanceAsync(ReportDateRangeDto range, CancellationToken ct = default)
+    {
+        var invoices = await _uow.SalesInvoices.Query()
+            .Where(s => s.Status == InvoiceStatus.Approved && s.CashierId != null && s.Date >= range.From && s.Date <= range.To)
+            .Select(s => new { s.CashierId, s.TotalAmount, s.Discount })
+            .ToListAsync(ct);
+
+        return invoices
+            .GroupBy(s => s.CashierId!)
+            .Select(g => new CashierPerformanceRowDto(
+                g.Key,
+                CashierName: g.Key, // resolved to a real display name by ReportsController via UserManager
+                g.Count(),
+                g.Sum(s => s.TotalAmount),
+                g.Count() > 0 ? Math.Round(g.Sum(s => s.TotalAmount) / g.Count(), 2) : 0,
+                g.Sum(s => s.Discount)))
+            .OrderByDescending(r => r.TotalSales)
+            .ToList();
+    }
+
     public async Task<IReadOnlyList<PurchasesBySupplierRowDto>> GetPurchasesBySupplierAsync(ReportDateRangeDto range, CancellationToken ct = default)
     {
         var invoices = await _uow.PurchaseInvoices.Query()

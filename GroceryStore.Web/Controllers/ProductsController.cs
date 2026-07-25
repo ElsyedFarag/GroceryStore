@@ -105,6 +105,7 @@ public class ProductsController : Controller
             ImagePath = product.ImagePath,
             IsActive = product.IsActive,
             IsSoldByWeight = product.IsSoldByWeight,
+            IsTaxable = product.IsTaxable,
             PreferredSupplierId = product.PreferredSupplierId
         });
     }

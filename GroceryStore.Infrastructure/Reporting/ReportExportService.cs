@@ -63,6 +63,17 @@ public class ReportExportService : IReportExportService
                         new[] { "العميل", "عدد الفواتير", "الإجمالي" },
                         data.SalesByCustomer.Select(r => new[] { r.CustomerName, r.InvoiceCount.ToString(), r.TotalPurchased.ToString("N2") })));
 
+                    if (data.CashierPerformance is { Count: > 0 })
+                    {
+                        col.Item().Element(c => Table(c, "أداء الكاشيرات",
+                            new[] { "الكاشير", "عدد الفواتير", "إجمالي المبيعات", "متوسط الفاتورة", "إجمالي الخصومات" },
+                            data.CashierPerformance.Select(r => new[]
+                            {
+                                r.CashierName, r.InvoiceCount.ToString(), r.TotalSales.ToString("N2"),
+                                r.AverageInvoiceValue.ToString("N2"), r.TotalDiscountGiven.ToString("N2")
+                            })));
+                    }
+
                     col.Item().Element(c => Table(c, "المشتريات حسب المورد",
                         new[] { "المورد", "عدد الفواتير", "الإجمالي" },
                         data.PurchasesBySupplier.Select(r => new[] { r.SupplierName, r.InvoiceCount.ToString(), r.TotalPurchased.ToString("N2") })));
@@ -169,6 +180,11 @@ public class ReportExportService : IReportExportService
             data.SalesByProduct.Select(r => new object[] { r.ProductName, r.QuantitySold, r.TotalRevenue }));
         AddSheet(workbook, "المبيعات حسب العميل", new[] { "العميل", "عدد الفواتير", "الإجمالي" },
             data.SalesByCustomer.Select(r => new object[] { r.CustomerName, r.InvoiceCount, r.TotalPurchased }));
+        if (data.CashierPerformance is { Count: > 0 })
+        {
+            AddSheet(workbook, "أداء الكاشيرات", new[] { "الكاشير", "عدد الفواتير", "إجمالي المبيعات", "متوسط الفاتورة", "إجمالي الخصومات" },
+                data.CashierPerformance.Select(r => new object[] { r.CashierName, r.InvoiceCount, r.TotalSales, r.AverageInvoiceValue, r.TotalDiscountGiven }));
+        }
         AddSheet(workbook, "المشتريات حسب المورد", new[] { "المورد", "عدد الفواتير", "الإجمالي" },
             data.PurchasesBySupplier.Select(r => new object[] { r.SupplierName, r.InvoiceCount, r.TotalPurchased }));
         AddSheet(workbook, "المشتريات حسب التاريخ", new[] { "التاريخ", "عدد الفواتير", "الإجمالي" },

@@ -18,7 +18,10 @@ public record SalesInvoiceDto(
     InvoiceStatus Status,
     string? CashierId,
     int? ShiftId,
-    IReadOnlyList<SalesInvoiceItemDto> Items);
+    IReadOnlyList<SalesInvoiceItemDto> Items,
+    /// <summary>VAT portion of TotalAmount (prices are VAT-inclusive). Zero when VAT is disabled.</summary>
+    decimal TaxAmount = 0,
+    EInvoiceStatus EInvoiceStatus = EInvoiceStatus.NotSubmitted);
 
 public record SalesInvoiceItemDto(
     int ProductId, string ProductName, decimal Quantity, decimal Price, decimal Discount, decimal Total,

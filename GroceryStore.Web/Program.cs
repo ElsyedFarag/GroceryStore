@@ -84,7 +84,7 @@ if (HybridSupport.IsElectronActive)
 {
     if (!int.TryParse(BridgeSettings.WebPort, out var electronPort))
     {
-        electronPort = 8000; 
+        electronPort = 8000;
     }
     // ---- OPTIONAL: trusted HTTPS for remote access (e.g. via Tailscale) ----
     // Entirely optional and non-breaking: if no certificate is found here, this does

@@ -37,6 +37,9 @@ public interface IReportService
     Task<IReadOnlyList<SalesByProductRowDto>> GetSalesByProductAsync(ReportDateRangeDto range, CancellationToken ct = default);
     Task<IReadOnlyList<SalesByCustomerRowDto>> GetSalesByCustomerAsync(ReportDateRangeDto range, CancellationToken ct = default);
 
+    /// <summary>Per-cashier invoice count/totals/averages/discounts for the range - see CashierPerformanceRowDto.</summary>
+    Task<IReadOnlyList<CashierPerformanceRowDto>> GetCashierPerformanceAsync(ReportDateRangeDto range, CancellationToken ct = default);
+
     Task<IReadOnlyList<PurchasesBySupplierRowDto>> GetPurchasesBySupplierAsync(ReportDateRangeDto range, CancellationToken ct = default);
     Task<IReadOnlyList<PurchasesByDateRowDto>> GetPurchasesByDateAsync(ReportDateRangeDto range, CancellationToken ct = default);
 

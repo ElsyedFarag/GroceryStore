@@ -88,7 +88,13 @@ public class AppSettingsService : IAppSettingsService
             WhatsAppBusinessAccountId: whatsApp?["BusinessAccountId"]?.GetValue<string>(),
             WhatsAppApiVersion: whatsApp?["ApiVersion"]?.GetValue<string>() ?? "v20.0",
             WhatsAppDefaultCountryCode: whatsApp?["DefaultCountryCode"]?.GetValue<string>(),
-            WhatsAppSendOnCheckout: whatsApp?["SendOnCheckout"]?.GetValue<bool>() ?? false);
+            WhatsAppSendOnCheckout: whatsApp?["SendOnCheckout"]?.GetValue<bool>() ?? false,
+            VatEnabled: store?["VatEnabled"]?.GetValue<bool>() ?? false,
+            VatRate: store?["VatRate"]?.GetValue<decimal>() ?? 14m,
+            GoogleDriveBackupEnabled: backup?["GoogleDriveBackupEnabled"]?.GetValue<bool>() ?? false,
+            GoogleDriveClientId: backup?["GoogleDriveClientId"]?.GetValue<string>(),
+            GoogleDriveClientSecret: backup?["GoogleDriveClientSecret"]?.GetValue<string>(),
+            WhatsAppOwnerNotificationNumber: whatsApp?["OwnerNotificationNumber"]?.GetValue<string>());
     }
 
     public async Task UpdateAsync(StoreSettingsDto settings, CancellationToken ct = default)
@@ -106,12 +112,17 @@ public class AppSettingsService : IAppSettingsService
             store["TaxNumber"] = settings.TaxNumber;
             store["LogoPath"] = settings.LogoPath;
             store["InvoiceFooterNote"] = settings.InvoiceFooterNote;
+            store["VatEnabled"] = settings.VatEnabled;
+            store["VatRate"] = settings.VatRate;
             root["Store"] = store;
 
             var backup = root["Backup"]?.AsObject() ?? new JsonObject();
             backup["AutoBackupEnabled"] = settings.AutoBackupEnabled;
             backup["AutoBackupIntervalHours"] = settings.AutoBackupIntervalHours;
             backup["RetentionCount"] = settings.BackupRetentionCount;
+            backup["GoogleDriveBackupEnabled"] = settings.GoogleDriveBackupEnabled;
+            backup["GoogleDriveClientId"] = settings.GoogleDriveClientId ?? "";
+            backup["GoogleDriveClientSecret"] = settings.GoogleDriveClientSecret ?? "";
             root["Backup"] = backup;
 
             var email = root["Email"]?.AsObject() ?? new JsonObject();
@@ -160,6 +171,7 @@ public class AppSettingsService : IAppSettingsService
             whatsApp["ApiVersion"] = string.IsNullOrWhiteSpace(settings.WhatsAppApiVersion) ? "v20.0" : settings.WhatsAppApiVersion;
             whatsApp["DefaultCountryCode"] = settings.WhatsAppDefaultCountryCode ?? "";
             whatsApp["SendOnCheckout"] = settings.WhatsAppSendOnCheckout;
+            whatsApp["OwnerNotificationNumber"] = settings.WhatsAppOwnerNotificationNumber ?? "";
             root["WhatsApp"] = whatsApp;
 
             var json = root.ToJsonString(new JsonSerializerOptions { WriteIndented = true });

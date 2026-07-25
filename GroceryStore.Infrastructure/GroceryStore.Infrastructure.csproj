@@ -10,6 +10,10 @@
 
 	<ItemGroup>
 		<PackageReference Include="ClosedXML" Version="0.105.0" />
+		<!-- Cloud backup: uploads backup files to the store owner's own Google Drive using the
+		     narrow "drive.file" scope (only touches files this app itself created) — this scope
+		     doesn't require Google's app-verification review, unlike broader Drive scopes. -->
+		<PackageReference Include="Google.Apis.Drive.v3" Version="1.74.0.4135" />
 		<PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.10" />
 		<PackageReference Include="Microsoft.Extensions.Http" Version="10.0.0" />
 		<PackageReference Include="QuestPDF" Version="2026.7.1" />

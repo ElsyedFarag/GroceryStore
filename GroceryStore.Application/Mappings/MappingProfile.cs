@@ -31,7 +31,7 @@ public class MappingProfile : Profile
                 p.CurrentStock, p.MinimumStock, p.ExpiryDate,
                 p.ImagePath, p.IsActive, p.IsLowStock, p.IsExpired, p.IsNearExpiry,
                 p.IsSoldByWeight, p.PreferredSupplierId, p.PreferredSupplier != null ? p.PreferredSupplier.Name : null,
-                ctx.Mapper.Map<List<ProductUnitDto>>(p.ProductUnits)));
+                ctx.Mapper.Map<List<ProductUnitDto>>(p.ProductUnits), p.IsTaxable));
 
         CreateMap<Product, ProductLookupDto>()
             .ConstructUsing(p => new ProductLookupDto(p.Id, p.ImagePath, p.Name, p.Barcode, p.SellingPrice, p.CurrentStock, p.Unit.Name, p.IsSoldByWeight));
@@ -76,7 +76,7 @@ public class MappingProfile : Profile
         CreateMap<SalesInvoiceItem, SalesInvoiceItemDto>()
             .ConstructUsing(i => new SalesInvoiceItemDto(
                 i.ProductId, i.Product.Name, i.Quantity, i.Price, i.Discount, i.Total,
-                i.UnitId, i.Unit != null ? i.Unit.Name : i.Product.Unit.Name,
+                i.UnitId, i.Unit != null ? i.Unit.Name : (i.Product.Unit != null ? i.Product.Unit.Name : "-"),
                 i.ConversionFactor, i.BaseQuantity));
 
         CreateMap<SalesInvoice, SalesInvoiceDto>()
@@ -85,7 +85,7 @@ public class MappingProfile : Profile
                 s.Customer != null ? s.Customer.Phone : null, s.Date,
                 s.SubTotal, s.Discount, s.TotalAmount, s.PaidAmount, s.RemainingAmount,
                 s.PaymentMethod, s.Status, s.CashierId, s.ShiftId,
-                ctx.Mapper.Map<List<SalesInvoiceItemDto>>(s.Items)));
+                ctx.Mapper.Map<List<SalesInvoiceItemDto>>(s.Items), s.TaxAmount, s.EInvoiceStatus));
 
         CreateMap<SalesReturnItem, SalesReturnItemDto>()
             .ConstructUsing(i => new SalesReturnItemDto(i.ProductId, i.Product.Name, i.Quantity, i.Price, i.Total));

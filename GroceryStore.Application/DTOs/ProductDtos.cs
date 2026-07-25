@@ -23,7 +23,9 @@ public record ProductDto(
     int? PreferredSupplierId,
     string? PreferredSupplierName,
     /// <summary>Extra units this product can be bought/sold in besides its base Unit above (e.g. "Carton").</summary>
-    IReadOnlyList<ProductUnitDto> ProductUnits);
+    IReadOnlyList<ProductUnitDto> ProductUnits,
+    /// <summary>Whether this product is subject to VAT (false = tax-exempt item).</summary>
+    bool IsTaxable = true);
 
 public class CreateProductDto
 {
@@ -39,6 +41,7 @@ public class CreateProductDto
     public string? ImagePath { get; set; }
     public bool IsSoldByWeight { get; set; }
     public int? PreferredSupplierId { get; set; }
+    public bool IsTaxable { get; set; } = true;
 }
 
 public class UpdateProductDto
@@ -57,6 +60,7 @@ public class UpdateProductDto
     public bool IsActive { get; set; }
     public bool IsSoldByWeight { get; set; }
     public int? PreferredSupplierId { get; set; }
+    public bool IsTaxable { get; set; } = true;
 }
 
 /// <summary>Lightweight shape used by the POS barcode/product search endpoint.</summary>

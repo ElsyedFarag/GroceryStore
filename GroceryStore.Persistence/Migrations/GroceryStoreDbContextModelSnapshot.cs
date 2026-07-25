@@ -656,6 +656,9 @@ namespace GroceryStore.Persistence.Migrations
                     b.Property<bool>("IsSoldByWeight")
                         .HasColumnType("INTEGER");
 
+                    b.Property<bool>("IsTaxable")
+                        .HasColumnType("INTEGER");
+
                     b.Property<decimal>("MinimumStock")
                         .HasColumnType("decimal(18,3)");
 
@@ -1014,6 +1017,12 @@ namespace GroceryStore.Persistence.Migrations
                     b.Property<decimal>("Discount")
                         .HasColumnType("decimal(18,2)");
 
+                    b.Property<int>("EInvoiceStatus")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("EInvoiceUuid")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("InvoiceNumber")
                         .IsRequired()
                         .HasMaxLength(50)
@@ -1040,6 +1049,9 @@ namespace GroceryStore.Persistence.Migrations
 
                     b.Property<decimal>("SubTotal")
                         .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal>("TaxAmount")
+                        .HasColumnType("TEXT");
 
                     b.Property<decimal>("TotalAmount")
                         .HasColumnType("decimal(18,2)");

@@ -101,6 +101,8 @@ internal static class ThermalReceiptRenderer
         y = DrawTotalRow(g, fonts.Label, fonts.LabelBold, "المجموع الفرعي", invoice.SubTotal.ToString("0.00"), contentX, contentWidth, y, big: false);
         if (invoice.Discount > 0)
             y = DrawTotalRow(g, fonts.Label, fonts.LabelBold, "الخصم", "-" + invoice.Discount.ToString("0.00"), contentX, contentWidth, y, big: false);
+        if (invoice.TaxAmount > 0)
+            y = DrawTotalRow(g, fonts.Label, fonts.LabelBold, "شامل ضريبة ق.م.", invoice.TaxAmount.ToString("0.00"), contentX, contentWidth, y, big: false);
 
         y += 4;
         y = DrawDivider(g, widthPx, y, solid: true);

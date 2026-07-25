@@ -27,6 +27,13 @@ public class Product : BaseAuditableEntity
     public bool IsActive { get; set; } = true;
 
     /// <summary>
+    /// Whether this product is subject to VAT. Defaults to true; set to false for items that are
+    /// VAT-exempt or zero-rated under Egyptian tax rules (e.g. certain basic foodstuffs). Used by
+    /// SalesInvoiceService to work out how much of an invoice's (VAT-inclusive) total is tax.
+    /// </summary>
+    public bool IsTaxable { get; set; } = true;
+
+    /// <summary>
     /// True for products sold by weight (produce, cheese, meat, ...) rather than by the piece.
     /// When true, Barcode holds a short internal item code (typically 5 digits) instead of a
     /// full scannable code: the scale/POS embeds the weight into a generated EAN-13 barcode at

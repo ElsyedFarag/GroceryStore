@@ -45,12 +45,58 @@
                         <span asp-validation-for="Email" class="text-danger small"></span>
                     </div>
 
+                    <div class="mb-3">
+                        <label asp-for="PhoneNumber" class="form-label"></label>
+                        <input asp-for="PhoneNumber" class="form-control" dir="ltr" placeholder="201012345678" />
+                        <span asp-validation-for="PhoneNumber" class="text-danger small"></span>
+                        <div class="form-text">بصيغة دولية بدون علامة + (مثال: 201012345678) — تُستخدم لإرسال كود التحقق بخطوتين.</div>
+                    </div>
+
                     <button type="submit" class="btn btn-primary"><i class="bi bi-check-lg"></i> حفظ البيانات</button>
                 </form>
             </div>
         </div>
     </div>
 
+    <div class="col-12 col-lg-6">
+        <div class="card mb-4">
+            <div class="card-header">
+                <i class="bi bi-shield-lock"></i> التحقق بخطوتين (عبر واتساب)
+                @if (Model.TwoFactorEnabled)
+                {
+                    <span class="badge bg-success float-end">مفعّل</span>
+                }
+                else
+                {
+                    <span class="badge bg-secondary float-end">غير مفعّل</span>
+                }
+            </div>
+            <div class="card-body">
+                @if (Model.TwoFactorEnabled)
+                {
+                    <p class="text-muted small">
+                        هيتطلب منك إدخال كود يوصلك على واتساب في كل مرة تسجّل فيها الدخول، بالإضافة لكلمة المرور.
+                    </p>
+                    <form asp-controller="Account" asp-action="DisableTwoFactor" method="post" onsubmit="return confirm('هل تريد إيقاف التحقق بخطوتين؟');">
+                        <button type="submit" class="btn btn-outline-danger btn-sm"><i class="bi bi-x-circle"></i> إيقاف التحقق بخطوتين</button>
+                    </form>
+                }
+                else
+                {
+                    <p class="text-muted small">
+                        فعّلها عشان لو حد عرف كلمة مرورك، ميقدرش يدخل حسابك من غير ما يكون معاه موبايلك (واتساب) كمان.
+                        احفظ رقم الواتساب في الحقل بالأعلى أولاً.
+                    </p>
+                    <form asp-controller="Account" asp-action="RequestEnableTwoFactor" method="post">
+                        <button type="submit" class="btn btn-outline-primary btn-sm"><i class="bi bi-shield-check"></i> تفعيل التحقق بخطوتين</button>
+                    </form>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4">
     <div class="col-12 col-lg-6">
         <div class="card">
             <div class="card-header">تغيير كلمة المرور (الرقم السري)</div>

@@ -95,6 +95,29 @@
                     <tbody>@foreach (var r in Model.SalesByCustomer) { <tr><td>@r.CustomerName</td><td>@r.InvoiceCount</td><td>@r.TotalPurchased.ToString("N2")</td></tr> }</tbody></table>
                 </div></div>
             </div>
+            <div class="col-md-12">
+                <div class="card"><div class="card-header"><i class="bi bi-person-badge"></i> أداء الكاشيرات</div><div class="card-body">
+                    <table class="table table-sm">
+                        <thead><tr><th>الكاشير</th><th>عدد الفواتير</th><th>إجمالي المبيعات</th><th>متوسط الفاتورة</th><th>إجمالي الخصومات</th></tr></thead>
+                        <tbody>
+                        @foreach (var r in Model.CashierPerformance)
+                        {
+                            <tr>
+                                <td>@r.CashierName</td>
+                                <td>@r.InvoiceCount</td>
+                                <td>@r.TotalSales.ToString("N2")</td>
+                                <td>@r.AverageInvoiceValue.ToString("N2")</td>
+                                <td>@r.TotalDiscountGiven.ToString("N2")</td>
+                            </tr>
+                        }
+                        @if (!Model.CashierPerformance.Any())
+                        {
+                            <tr><td colspan="5" class="text-muted text-center">لا توجد بيانات في هذه الفترة</td></tr>
+                        }
+                        </tbody>
+                    </table>
+                </div></div>
+            </div>
         </div>
     </div>
 

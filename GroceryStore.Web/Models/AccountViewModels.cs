@@ -71,8 +71,34 @@ public class ProfileViewModel
     [Display(Name = "البريد الإلكتروني")]
     public string? Email { get; set; }
 
+    /// <summary>Destination for WhatsApp 2FA codes (and any other WhatsApp messages to this staff member).</summary>
+    [Display(Name = "رقم الواتساب")]
+    public string? PhoneNumber { get; set; }
+
+    /// <summary>Read-only — reflects ApplicationUser.TwoFactorEnabled. Changed only via the dedicated enable/disable actions, never through this form's Save.</summary>
+    public bool TwoFactorEnabled { get; set; }
+
     /// <summary>Read-only, shown for context only (not editable here — Admin-only via UsersController).</summary>
     public IReadOnlyList<string> Roles { get; set; } = Array.Empty<string>();
+}
+
+/// <summary>Code-entry step of the WhatsApp two-factor sign-in flow (Account/LoginWith2fa).</summary>
+public class LoginWith2faViewModel
+{
+    [Required(ErrorMessage = "كود التحقق مطلوب")]
+    [Display(Name = "كود التحقق")]
+    public string Code { get; set; } = string.Empty;
+
+    public bool RememberMe { get; set; }
+    public string? ReturnUrl { get; set; }
+}
+
+/// <summary>Code-entry step of turning 2FA ON from the Profile page (Account/ConfirmEnableTwoFactor).</summary>
+public class ConfirmEnableTwoFactorViewModel
+{
+    [Required(ErrorMessage = "كود التحقق مطلوب")]
+    [Display(Name = "كود التحقق")]
+    public string Code { get; set; } = string.Empty;
 }
 
 /// <summary>

@@ -261,6 +261,13 @@
                 <td class="t-value">- @inv.Discount.ToString("0.00")</td>
             </tr>
         }
+        @if (inv.TaxAmount > 0)
+        {
+            <tr>
+                <td class="t-label">شامل ضريبة ق.م.</td>
+                <td class="t-value">@inv.TaxAmount.ToString("0.00")</td>
+            </tr>
+        }
         <tr class="grand">
             <td>الإجمالي المستحق</td>
             <td class="t-value">@inv.TotalAmount.ToString("0.00")</td>

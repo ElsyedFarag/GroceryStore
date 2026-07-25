@@ -11,7 +11,7 @@
 <div class="card">
     <div class="card-body">
         <table class="table table-hover align-middle">
-            <thead><tr><th>الاسم الكامل</th><th>اسم المستخدم</th><th>البريد الإلكتروني</th><th>الدور</th><th>الحالة</th><th class="text-end">إجراءات</th></tr></thead>
+            <thead><tr><th>الاسم الكامل</th><th>اسم المستخدم</th><th>البريد الإلكتروني</th><th>الدور</th><th>الحالة</th><th>التحقق بخطوتين</th><th class="text-end">إجراءات</th></tr></thead>
             <tbody>
                 @foreach (var u in Model)
                 {
@@ -21,6 +21,19 @@
                         <td>@u.Email</td>
                         <td>@string.Join(", ", u.Roles.Select(r => r.ToArabicRoleName()))</td>
                         <td>@(u.IsActive ? Html.Raw("<span class='badge bg-success'>نشط</span>") : Html.Raw("<span class='badge bg-secondary'>معطل</span>"))</td>
+                        <td>
+                            @if (u.TwoFactorEnabled)
+                            {
+                                <span class="badge bg-success">مفعّل</span>
+                                <form asp-action="ResetTwoFactor" asp-route-id="@u.Id" method="post" class="d-inline" onsubmit="return confirm('سيتم إيقاف التحقق بخطوتين لهذا المستخدم. متابعة؟');">
+                                    <button type="submit" class="btn btn-sm btn-link text-danger p-0 ms-1" title="إيقاف التحقق بخطوتين (لو المستخدم فقد الوصول لواتسابه)">إعادة ضبط</button>
+                                </form>
+                            }
+                            else
+                            {
+                                <span class="badge bg-secondary">غير مفعّل</span>
+                            }
+                        </td>
                         <td class="text-end">
                             <form asp-action="ChangeRole" asp-route-id="@u.Id" method="post" class="d-inline-flex align-items-center gap-1 me-1">
                                 <select name="role" class="form-select form-select-sm" style="width: auto;" onchange="this.form.submit()">

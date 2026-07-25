@@ -135,6 +135,7 @@ public class NotificationService : INotificationService
 
         var newNotifications = new List<Notification>();
         var newLowStockProducts = new List<Product>();
+        var newNearExpiryProducts = new List<Product>();
 
         // Low stock products.
         var lowStockProducts = await _uow.Products.Query()
@@ -212,6 +213,7 @@ public class NotificationService : INotificationService
                 ReferenceType = nameof(Product),
                 ReferenceId = product.Id
             });
+            newNearExpiryProducts.Add(product);
         }
 
         if (newNotifications.Count == 0) return;
@@ -224,8 +226,60 @@ public class NotificationService : INotificationService
         if (newLowStockProducts.Count > 0 && _emailService.IsEnabled)
             await SendLowStockDigestEmailAsync(newLowStockProducts, ct);
 
+        if (newNearExpiryProducts.Count > 0 && _emailService.IsEnabled)
+            await SendNearExpiryDigestEmailAsync(newNearExpiryProducts, ct);
+
         if (newlyIndebtedCustomers.Count > 0 && _whatsAppService.IsEnabled)
             await SendCustomerDebtRemindersAsync(newlyIndebtedCustomers, ct);
+
+        if (newLowStockProducts.Count > 0 && _whatsAppService.IsEnabled)
+            await SendOwnerWhatsAppAlertAsync(BuildLowStockWhatsAppMessage(newLowStockProducts), ct);
+
+        if (newNearExpiryProducts.Count > 0 && _whatsAppService.IsEnabled)
+            await SendOwnerWhatsAppAlertAsync(BuildNearExpiryWhatsAppMessage(newNearExpiryProducts), ct);
+    }
+
+    /// <summary>
+    /// Sends a short WhatsApp message to the store owner's own number (Settings > WhatsApp >
+    /// "رقم واتساب المالك للتنبيهات") - separate from SendCustomerDebtRemindersAsync, which
+    /// messages customers themselves. Does nothing if that number hasn't been configured.
+    /// </summary>
+    private async Task SendOwnerWhatsAppAlertAsync(string message, CancellationToken ct)
+    {
+        var store = await _settingsService.GetAsync(ct);
+        if (string.IsNullOrWhiteSpace(store.WhatsAppOwnerNotificationNumber)) return;
+
+        try
+        {
+            await _whatsAppService.SendTextAsync(store.WhatsAppOwnerNotificationNumber, message, ct);
+        }
+        catch
+        {
+            // Never let a delivery failure block the rest of the scan; the in-app notification
+            // (and the email digest, if enabled) were already saved, so nothing is lost entirely.
+        }
+    }
+
+    private static string BuildLowStockWhatsAppMessage(IReadOnlyList<Product> products)
+    {
+        var lines = products.Take(20).Select(p => $"- {p.Name}: متبقي {p.CurrentStock} (الحد الأدنى {p.MinimumStock})");
+        var header = products.Count == 1
+            ? "⚠️ تنبيه نفاد مخزون:"
+            : $"⚠️ تنبيه نفاد مخزون: {products.Count} منتج وصلوا للحد الأدنى أو أقل:";
+        var suffix = products.Count > 20 ? $"\n...و{products.Count - 20} منتج آخر." : "";
+        return header + "\n" + string.Join("\n", lines) + suffix;
+    }
+
+    private static string BuildNearExpiryWhatsAppMessage(IReadOnlyList<Product> products)
+    {
+        var lines = products.Take(20).Select(p => p.IsExpired
+            ? $"- {p.Name}: انتهت الصلاحية بتاريخ {p.ExpiryDate:yyyy-MM-dd}"
+            : $"- {p.Name}: تنتهي الصلاحية بتاريخ {p.ExpiryDate:yyyy-MM-dd}");
+        var header = products.Count == 1
+            ? "⏰ تنبيه انتهاء صلاحية:"
+            : $"⏰ تنبيه انتهاء صلاحية: {products.Count} منتج قربوا على الانتهاء أو انتهوا بالفعل:";
+        var suffix = products.Count > 20 ? $"\n...و{products.Count - 20} منتج آخر." : "";
+        return header + "\n" + string.Join("\n", lines) + suffix;
     }
 
     /// <summary>
@@ -319,6 +373,36 @@ public class NotificationService : INotificationService
         {
             // Never let an email delivery failure block notification generation; the in-app
             // notification was already saved, so nothing is lost — just the extra email nudge.
+        }
+    }
+
+    /// <summary>Mirrors SendLowStockDigestEmailAsync above, but for products that are expired or about to expire.</summary>
+    private async Task SendNearExpiryDigestEmailAsync(IReadOnlyList<Product> products, CancellationToken ct)
+    {
+        var subject = products.Count == 1
+            ? $"تنبيه انتهاء صلاحية: {products[0].Name}"
+            : $"تنبيه انتهاء صلاحية: {products.Count} منتجات";
+
+        var rows = string.Join(string.Empty, products.Select(p =>
+            $"<tr><td style=\"padding:4px 10px;\">{p.Name}</td>" +
+            $"<td style=\"padding:4px 10px;\">{p.ExpiryDate:yyyy-MM-dd}</td>" +
+            $"<td style=\"padding:4px 10px;\">{(p.IsExpired ? "منتهية بالفعل" : "قريبة الانتهاء")}</td>" +
+            $"<td style=\"padding:4px 10px;\">{p.CurrentStock}</td></tr>"));
+
+        var body =
+            "<p>المنتجات التالية انتهت صلاحيتها أو على وشك الانتهاء:</p>" +
+            "<table style=\"border-collapse:collapse;\" border=\"1\" cellspacing=\"0\">" +
+            "<tr><th style=\"padding:4px 10px;\">المنتج</th><th style=\"padding:4px 10px;\">تاريخ الانتهاء</th><th style=\"padding:4px 10px;\">الحالة</th><th style=\"padding:4px 10px;\">الكمية المتوفرة</th></tr>" +
+            rows +
+            "</table>";
+
+        try
+        {
+            await _emailService.SendToAdminsAsync(subject, body, ct);
+        }
+        catch
+        {
+            // Same reasoning as SendLowStockDigestEmailAsync: never block the scan over an email failure.
         }
     }
 }

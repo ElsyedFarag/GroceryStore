@@ -6,6 +6,20 @@ public record SalesReportRowDto(DateTime Date, int InvoiceCount, decimal TotalSa
 public record SalesByProductRowDto(int ProductId, string ProductName, decimal QuantitySold, decimal TotalRevenue);
 public record SalesByCustomerRowDto(int CustomerId, string CustomerName, int InvoiceCount, decimal TotalPurchased);
 
+/// <summary>
+/// One cashier's performance over the report's date range. CashierName is left blank here
+/// (Application layer has no access to ASP.NET Identity) - ReportsController fills it in via
+/// UserManager after calling GetCashierPerformanceAsync, the same way ShiftsController already
+/// resolves cashier display names.
+/// </summary>
+public record CashierPerformanceRowDto(
+    string CashierId,
+    string CashierName,
+    int InvoiceCount,
+    decimal TotalSales,
+    decimal AverageInvoiceValue,
+    decimal TotalDiscountGiven);
+
 public record PurchasesBySupplierRowDto(int SupplierId, string SupplierName, int InvoiceCount, decimal TotalPurchased);
 public record PurchasesByDateRowDto(DateTime Date, int InvoiceCount, decimal TotalAmount);
 
@@ -36,6 +50,7 @@ public record ReportsExportDto(
     IReadOnlyList<PurchasesByDateRowDto> PurchasesByDate,
     IReadOnlyList<CurrentStockRowDto> CurrentStock,
     IReadOnlyList<LowStockRowDto> LowStock,
-    FinancialSummaryDto FinancialSummary);
+    FinancialSummaryDto FinancialSummary,
+    IReadOnlyList<CashierPerformanceRowDto>? CashierPerformance = null);
 
 public record NotificationDto(int Id, NotificationType Type, string Message, string? ReferenceType, int? ReferenceId, bool IsRead, DateTime CreatedAt);

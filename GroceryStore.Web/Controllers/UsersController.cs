@@ -32,6 +32,7 @@ public class UsersController : Controller
                 UserName = user.UserName,
                 Email = user.Email,
                 IsActive = user.IsActive,
+                TwoFactorEnabled = user.TwoFactorEnabled,
                 Roles = roles.ToList()
             });
         }
@@ -50,6 +51,26 @@ public class UsersController : Controller
         await _userManager.UpdateAsync(user);
 
         TempData["Success"] = $"تم {(user.IsActive ? "تفعيل" : "تعطيل")} الحساب.";
+        return RedirectToAction(nameof(Index));
+    }
+
+    /// <summary>
+    /// Account-recovery escape hatch: if a user is locked out because they lost access to the
+    /// WhatsApp number their 2FA codes go to (or the store's WhatsApp integration itself is
+    /// down), an Admin can force their 2FA off here so they can sign in with just their password
+    /// again — without needing that WhatsApp number at all.
+    /// </summary>
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ResetTwoFactor(string id)
+    {
+        var user = await _userManager.FindByIdAsync(id);
+        if (user is null) return NotFound();
+
+        user.TwoFactorEnabled = false;
+        await _userManager.UpdateAsync(user);
+
+        TempData["Success"] = $"تم إيقاف التحقق بخطوتين لحساب {user.FullName}. ينصح بإبلاغه بإعادة تفعيله برقم واتساب صحيح.";
         return RedirectToAction(nameof(Index));
     }
 

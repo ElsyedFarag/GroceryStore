@@ -94,3 +94,18 @@ public enum OutboxStatus
     Sent = 2,
     Abandoned = 3
 }
+
+/// <summary>
+/// Tracks whether a sales invoice has been submitted to the Egyptian Tax Authority's
+/// e-invoicing system (ETA). Nothing in this app currently calls the ETA API - this only
+/// prepares the data shape so a real submission can be plugged in later once you have
+/// your ETA API Client ID/Secret and signing certificate. Every invoice today stays at
+/// NotSubmitted.
+/// </summary>
+public enum EInvoiceStatus
+{
+    NotSubmitted = 0,
+    Submitted = 1,
+    Accepted = 2,
+    Rejected = 3
+}

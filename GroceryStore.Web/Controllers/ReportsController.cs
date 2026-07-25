@@ -3,6 +3,7 @@ using GroceryStore.Application.DTOs;
 using GroceryStore.Application.Interfaces;
 using GroceryStore.Web.Models;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 
 namespace GroceryStore.Web.Controllers;
@@ -13,12 +14,18 @@ public class ReportsController : Controller
     private readonly IReportService _reportService;
     private readonly IReportExportService _reportExportService;
     private readonly IAppSettingsService _settingsService;
+    private readonly UserManager<ApplicationUser> _userManager;
 
-    public ReportsController(IReportService reportService, IReportExportService reportExportService, IAppSettingsService settingsService)
+    public ReportsController(
+        IReportService reportService,
+        IReportExportService reportExportService,
+        IAppSettingsService settingsService,
+        UserManager<ApplicationUser> userManager)
     {
         _reportService = reportService;
         _reportExportService = reportExportService;
         _settingsService = settingsService;
+        _userManager = userManager;
     }
 
     public async Task<IActionResult> Index(DateTime? from, DateTime? to, CancellationToken ct)
@@ -49,6 +56,14 @@ public class ReportsController : Controller
             from ?? DateTime.UtcNow.Date.AddDays(-30),
             to ?? DateTime.UtcNow.Date.AddDays(1).AddTicks(-1));
 
+        var cashierPerformance = await _reportService.GetCashierPerformanceAsync(range, ct);
+        var cashierPerformanceWithNames = new List<CashierPerformanceRowDto>(cashierPerformance.Count);
+        foreach (var row in cashierPerformance)
+        {
+            var user = await _userManager.FindByIdAsync(row.CashierId);
+            cashierPerformanceWithNames.Add(row with { CashierName = user?.FullName ?? row.CashierId });
+        }
+
         return new ReportsViewModel
         {
             From = range.From,
@@ -56,6 +71,7 @@ public class ReportsController : Controller
             DailySales = await _reportService.GetDailySalesAsync(range, ct),
             SalesByProduct = await _reportService.GetSalesByProductAsync(range, ct),
             SalesByCustomer = await _reportService.GetSalesByCustomerAsync(range, ct),
+            CashierPerformance = cashierPerformanceWithNames,
             PurchasesBySupplier = await _reportService.GetPurchasesBySupplierAsync(range, ct),
             PurchasesByDate = await _reportService.GetPurchasesByDateAsync(range, ct),
             CurrentStock = await _reportService.GetCurrentStockAsync(ct),
@@ -70,6 +86,7 @@ public class ReportsController : Controller
 
         return new ReportsExportDto(
             storeName, m.From, m.To, m.DailySales, m.SalesByProduct, m.SalesByCustomer,
-            m.PurchasesBySupplier, m.PurchasesByDate, m.CurrentStock, m.LowStock, m.FinancialSummary);
+            m.PurchasesBySupplier, m.PurchasesByDate, m.CurrentStock, m.LowStock, m.FinancialSummary,
+            m.CashierPerformance);
     }
 }
