@@ -271,6 +271,11 @@ public class SalesInvoiceService : ISalesInvoiceService
 
             return Result<SalesInvoiceDto>.Success(await LoadDtoAsync(invoice.Id, ct));
         }
+        catch (DbUpdateConcurrencyException)
+        {
+            await _uow.RollbackTransactionAsync(ct);
+            return Result<SalesInvoiceDto>.Failure("تم تعديل كمية أحد المنتجات في نفس اللحظة من عملية بيع أخرى. الرجاء إعادة المحاولة.");
+        }
         catch
         {
             await _uow.RollbackTransactionAsync(ct);
@@ -281,6 +286,7 @@ public class SalesInvoiceService : ISalesInvoiceService
     public async Task<SalesInvoiceDto?> GetByIdAsync(int id, CancellationToken ct = default)
     {
         var invoice = await _uow.SalesInvoices.Query()
+            .IgnoreQueryFilters() // show the real historical Product/Unit/Customer even if later soft-deleted
             .Include(s => s.Customer)
             .Include(s => s.Items).ThenInclude(i => i.Product).ThenInclude(pr => pr.Unit)
             .Include(s => s.Items).ThenInclude(i => i.Unit)
@@ -292,6 +298,7 @@ public class SalesInvoiceService : ISalesInvoiceService
     public async Task<PagedResult<SalesInvoiceDto>> SearchAsync(PagedRequest request, int? customerId = null, CancellationToken ct = default)
     {
         var query = _uow.SalesInvoices.Query()
+            .IgnoreQueryFilters() // same reasoning as GetByIdAsync above
             .Include(s => s.Customer)
             .Include(s => s.Items).ThenInclude(i => i.Product).ThenInclude(pr => pr.Unit)
             .Include(s => s.Items).ThenInclude(i => i.Unit)
@@ -322,6 +329,7 @@ public class SalesInvoiceService : ISalesInvoiceService
     private async Task<SalesInvoiceDto> LoadDtoAsync(int id, CancellationToken ct)
     {
         var invoice = await _uow.SalesInvoices.Query()
+            .IgnoreQueryFilters()
             .Include(s => s.Customer)
             .Include(s => s.Items).ThenInclude(i => i.Product).ThenInclude(pr => pr.Unit)
             .Include(s => s.Items).ThenInclude(i => i.Unit)

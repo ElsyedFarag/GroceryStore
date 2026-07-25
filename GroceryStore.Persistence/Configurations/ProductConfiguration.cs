@@ -26,7 +26,9 @@ public class ProductConfiguration : IEntityTypeConfiguration<Product>
 
         builder.Property(p => p.PurchasePrice).HasColumnType("decimal(18,2)");
         builder.Property(p => p.SellingPrice).HasColumnType("decimal(18,2)");
-        builder.Property(p => p.CurrentStock).HasColumnType("decimal(18,3)");
+        builder.Property(p => p.CurrentStock)
+            .HasColumnType("decimal(18,3)")
+            .IsConcurrencyToken(); // see CreateAsync/ApproveAsync callers: catch DbUpdateConcurrencyException and surface a "quantity changed, retry" error instead of oversell
         builder.Property(p => p.MinimumStock).HasColumnType("decimal(18,3)");
 
         // Nullable: not every product expires (e.g. cleaning supplies, packaging).

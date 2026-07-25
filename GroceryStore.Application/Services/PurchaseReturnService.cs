@@ -148,6 +148,11 @@ public class PurchaseReturnService : IPurchaseReturnService
 
             return Result<PurchaseReturnDto>.Success(await LoadDtoAsync(purchaseReturn.Id, ct));
         }
+        catch (DbUpdateConcurrencyException)
+        {
+            await _uow.RollbackTransactionAsync(ct);
+            return Result<PurchaseReturnDto>.Failure("تم تعديل كمية أحد المنتجات في نفس اللحظة من عملية أخرى. الرجاء إعادة المحاولة.");
+        }
         catch
         {
             await _uow.RollbackTransactionAsync(ct);

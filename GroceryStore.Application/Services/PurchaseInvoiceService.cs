@@ -163,6 +163,11 @@ public class PurchaseInvoiceService : IPurchaseInvoiceService
 
             await _uow.CommitTransactionAsync(ct);
         }
+        catch (DbUpdateConcurrencyException)
+        {
+            await _uow.RollbackTransactionAsync(ct);
+            return Result<PurchaseInvoiceDto>.Failure("تم تعديل كمية أحد المنتجات في نفس اللحظة من عملية أخرى. الرجاء إعادة المحاولة.");
+        }
         catch
         {
             await _uow.RollbackTransactionAsync(ct);
@@ -190,6 +195,7 @@ public class PurchaseInvoiceService : IPurchaseInvoiceService
     public async Task<PurchaseInvoiceDto?> GetByIdAsync(int id, CancellationToken ct = default)
     {
         var invoice = await _uow.PurchaseInvoices.Query()
+            .IgnoreQueryFilters() // show the real historical Product/Unit/Supplier even if later soft-deleted
             .Include(p => p.Supplier)
             .Include(p => p.Items).ThenInclude(i => i.Product).ThenInclude(pr => pr.Unit)
             .Include(p => p.Items).ThenInclude(i => i.Unit)
@@ -201,6 +207,7 @@ public class PurchaseInvoiceService : IPurchaseInvoiceService
     public async Task<PagedResult<PurchaseInvoiceDto>> SearchAsync(PagedRequest request, int? supplierId = null, CancellationToken ct = default)
     {
         var query = _uow.PurchaseInvoices.Query()
+            .IgnoreQueryFilters() // same reasoning as GetByIdAsync above
             .Include(p => p.Supplier)
             .Include(p => p.Items).ThenInclude(i => i.Product).ThenInclude(pr => pr.Unit)
             .Include(p => p.Items).ThenInclude(i => i.Unit)
@@ -231,6 +238,7 @@ public class PurchaseInvoiceService : IPurchaseInvoiceService
     private async Task<PurchaseInvoiceDto> LoadDtoAsync(int id, CancellationToken ct)
     {
         var invoice = await _uow.PurchaseInvoices.Query()
+            .IgnoreQueryFilters()
             .Include(p => p.Supplier)
             .Include(p => p.Items).ThenInclude(i => i.Product).ThenInclude(pr => pr.Unit)
             .Include(p => p.Items).ThenInclude(i => i.Unit)

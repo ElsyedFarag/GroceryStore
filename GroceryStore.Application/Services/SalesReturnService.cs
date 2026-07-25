@@ -180,6 +180,11 @@ public class SalesReturnService : ISalesReturnService
 
             return Result<SalesReturnDto>.Success(await LoadDtoAsync(salesReturn.Id, ct));
         }
+        catch (DbUpdateConcurrencyException)
+        {
+            await _uow.RollbackTransactionAsync(ct);
+            return Result<SalesReturnDto>.Failure("تم تعديل كمية أحد المنتجات في نفس اللحظة من عملية أخرى. الرجاء إعادة المحاولة.");
+        }
         catch
         {
             await _uow.RollbackTransactionAsync(ct);

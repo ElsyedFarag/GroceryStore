@@ -88,7 +88,15 @@ public class InventoryService : IInventoryService
             CreatedBy = adjustedByUserId
         }, ct);
 
-        await _uow.SaveChangesAsync(ct);
+        try
+        {
+            await _uow.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return Result.Failure("تم تعديل كمية هذا المنتج في نفس اللحظة من عملية أخرى. الرجاء إعادة المحاولة.");
+        }
+
         return Result.Success();
     }
 
@@ -192,6 +200,11 @@ public class InventoryService : IInventoryService
 
             await _uow.CommitTransactionAsync(ct);
             return Result<InventoryCountDto>.Success(await LoadCountDtoAsync(count.Id, ct));
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            await _uow.RollbackTransactionAsync(ct);
+            return Result<InventoryCountDto>.Failure("تم تعديل كمية أحد المنتجات في نفس اللحظة من عملية أخرى منذ بدء الجرد. الرجاء مراجعة الفروقات وإعادة المحاولة.");
         }
         catch
         {
