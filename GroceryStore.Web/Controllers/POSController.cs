@@ -200,7 +200,7 @@ public class POSController : Controller
     [EnableRateLimiting("checkout")]
     public async Task<IActionResult> PrintThermal([FromBody] PrintRequest request, CancellationToken ct)
     {
-        if (request?.InvoiceId <= 0) return BadRequest("رقم الفاتورة غير صحيح.");
+        if (request is null || request.InvoiceId <= 0) return BadRequest("رقم الفاتورة غير صحيح.");
 
         var invoice = await _salesInvoiceService.GetByIdAsync(request.InvoiceId, ct);
         if (invoice is null) return NotFound();

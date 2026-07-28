@@ -137,7 +137,9 @@ public class ThermalPrinterService : IThermalPrinterService
             if (!OperatingSystem.IsWindows())
                 throw new InvalidOperationException("طباعة Windows المحلية غير مدعومة على هذا النظام.");
 
+#pragma warning disable CA1416 // guarded by OperatingSystem.IsWindows() check above; the analyzer can't see through this lambda
             await Task.Run(() => RawPrinterHelper.SendBytes(windowsPrinterName, payload), ct);
+#pragma warning restore CA1416
         }
     }
 }

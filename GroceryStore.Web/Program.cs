@@ -109,8 +109,8 @@ if (HybridSupport.IsElectronActive)
         {
             var pemCertificate = X509Certificate2.CreateFromPemFile(certPath, keyPath);
 
-            tailscaleCertificate = new X509Certificate2(
-                pemCertificate.Export(X509ContentType.Pkcs12));
+            tailscaleCertificate = X509CertificateLoader.LoadPkcs12(
+                pemCertificate.Export(X509ContentType.Pkcs12), password: null);
 
             Console.WriteLine(
                 $"[Tailscale HTTPS] Loaded: {tailscaleCertificate.Subject}");
