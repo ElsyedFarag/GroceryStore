@@ -1,0 +1,19 @@
+@model (bool IsTrial, int DaysLeft)
+
+@{
+    var daysText = Model.DaysLeft switch
+    {
+        0 => "اليوم",
+        1 => "غدًا",
+        _ => $"خلال {Model.DaysLeft} أيام"
+    };
+
+    var message = Model.IsTrial
+        ? $"فترتك التجريبية المجانية هتنتهي {daysText}. تواصل مع البائع لتفعيل اشتراك حتى لا يتوقف البرنامج."
+        : $"اشتراكك هينتهي {daysText}. تواصل مع البائع لتجديده حتى لا يتوقف البرنامج.";
+}
+
+<div class="alert alert-warning d-flex align-items-center gap-2 mb-3 py-2 px-3" role="alert">
+    <i class="bi bi-exclamation-triangle-fill"></i>
+    <span class="flex-grow-1">@message</span>
+</div>

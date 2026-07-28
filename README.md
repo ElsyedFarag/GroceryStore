@@ -246,6 +246,64 @@ On first run, `Program.cs` auto-applies migrations and seeds the three roles plu
 - Let me know if you'd like me to harden any specific area further (automated tests, exact NuGet lockfile,
   a CI pipeline, or a deeper pass over the remaining forms).
 
+## What this session added (round 3) — "التحليلات الذكية" (Smart Analytics)
+
+A new module, alongside the existing Reports and AI Inventory Assistant, adding the four requested
+AI/analytics features. Like the Inventory Assistant's reorder suggestions, everything here is
+computed offline from the store's own data with statistics — no external AI/LLM API key needed.
+
+- **`ISmartAnalyticsService` / `SmartAnalyticsService`** (`GroceryStore.Application`) — one service,
+  four methods:
+  - `GetDemandForecastAsync` — per-product demand forecast built from an 84-day sales history,
+    with a **day-of-week seasonality profile** (so a product that mostly sells on weekends isn't
+    flattened into a daily average) and a **recent-trend adjustment** (recent 42 days vs. older 42
+    days, clamped to ±75% so a short spike can't blow up the projection). Produces 7-day/30-day
+    forecasts, a "confidence" label based on how much history exists, and a recommended action.
+    This is a genuine upgrade over `InventoryAssistantService.GetReorderSuggestionsAsync`'s flat
+    30-day average — that method is left as-is (it still powers the Inventory Assistant widget),
+    this is the more advanced version for the Reports side.
+  - `GetPricingAlertsAsync` — flags any active product sold at a loss (selling price < purchase
+    price) or with a margin below a 10% threshold, and suggests a selling price using the
+    category's own median healthy margin (falling back to a flat 25% target when the category has
+    no other profitable reference point).
+  - `GetEmployeePerformanceAsync` — extends the existing cashier sales stats (invoice count,
+    totals, average ticket, discounts given) with **shift-closing speed** (time between a shift's
+    last sale and when it was actually closed), **cash variance** (counted vs. expected drawer
+    cash), and **inventory-discrepancy involvement** (manual stock adjustments recorded under that
+    user), combined into a single 0-100 score via min-max normalization across the cashiers in the
+    report — a relative ranking for the period, not an absolute rating.
+  - `GetMarketBasketAnalysisAsync` — classic market-basket analysis: for every pair of products
+    that ever appear together on the same approved sales invoice within the date range, computes
+    support/confidence/lift, so you can see which products are bought together more than chance
+    alone would predict — the actionable signal for shelf placement or bundle promotions.
+- **`SmartAnalyticsController` + `Views/SmartAnalytics/Index.cshtml`** (`GroceryStore.Web`) — a
+  tabbed page (same style as `Reports/Index.cshtml`) under a new sidebar link "التحليلات الذكية",
+  gated by the existing `Permissions.Reports` policy. The date-range filter only affects the
+  employee-performance and market-basket tabs; demand forecasting and pricing alerts always run
+  against the current data.
+- Not yet wired: a scheduled digest/notification for new pricing alerts or high-risk stockouts
+  (would follow the same `BackgroundService` pattern as `NotificationGenerationJob`), and a
+  per-product forecast panel on the Product details page (`GetDemandForecastForProductAsync` is
+  ready for that, just not called from a view yet).
+
+### Round 3b — hooked up the real AI provider (`IAiChatClient`) for a narrative summary
+
+The four features above are pure statistics and always work with zero configuration. On top of
+that, `SmartAnalyticsService.GetAiInsightsAsync` optionally sends the **already-computed** numbers
+(top stockout risks, pricing alerts, cashier scores, basket pairs — capped at 10 rows each to keep
+the prompt small) to whichever provider is configured in Settings → المساعد الذكي (the same
+`IAiChatClient` used by the Inventory Assistant chat), and asks it to write a short, prioritized
+Arabic summary with concrete recommendations. It's explicitly instructed not to invent figures —
+it only explains data it was given.
+
+- `ISmartAnalyticsService.IsAiEnabled` / `GetAiInsightsAsync(...)` — new members.
+- `SmartAnalyticsController.Index` calls it only when AI is enabled, and never blocks the page on
+  it failing — the tables render regardless; the AI panel just doesn't show.
+- The view shows one of three states above the tabs: the AI narrative card, a "enable it in
+  Settings" hint if it's off, or a warning if the call failed (e.g. bad API key, provider
+  timeout).
+
+
 ## What this session added
 
 - **Professional UI redesign**: new design system (`wwwroot/css/site.css`) — branded color palette,
@@ -283,4 +341,56 @@ On first run, `Program.cs` auto-applies migrations and seeds the three roles plu
   instead of the raw C# member name — this was a real gap before (e.g. purchase invoice badges were
   showing "Approved"/"Draft" in English). Also removed the remaining English parentheticals
   (role picker, "Daily Closing" heading).
+
+## Round 4 — customer-facing second-screen display
+
+Note: credit sales themselves (POS "آجل"/"دفع جزئي" buttons, `Customer.CurrentBalance`, the
+customer statement page, `CustomerService.RecordPaymentAsync`, and debt notifications/WhatsApp
+reminders via `NotificationService`) were **already fully built** before this round — see
+`SalesInvoiceService`, `CustomerService`, `CustomersController`/`Views/Customers/Statement.cshtml`,
+and the `CustomerDebt` notification type. This round only adds the one genuinely missing piece:
+a second-screen display facing the customer.
+
+- **`CustomerDisplayHub`** (`GroceryStore.Web/Hubs`) — a small SignalR hub that relays live cart
+  state from a cashier's POS tab to their customer display tab. Channels are keyed by cashierId so
+  multiple simultaneous registers in a multi-terminal store don't cross-talk.
+- **`CustomerDisplayController` / `Views/CustomerDisplay/Show.cshtml`** — `[AllowAnonymous]`
+  (a customer standing at the counter obviously isn't logged into the POS; the page only ever
+  shows what's already on the receipt). Full-screen, high-contrast, large-font layout with three
+  states: an idle/welcome screen (store logo + name + clock), a live cart mirror, and a brief
+  "شكرًا لتسوقكم معنا" thank-you screen after checkout (auto-reverts to idle after 8s).
+- **`POS/Index.cshtml`** — a new "فتح شاشة العميل" (display icon) button opens
+  `/CustomerDisplay/Show?cashierId=...` as a separate popup window (drag it to the second monitor,
+  press F11 for kiosk mode). The existing cart/total logic now also pushes a compact update over
+  SignalR on every change, and a `saleCompleted` event (paid amount, change, or "on credit") right
+  after a successful checkout.
+- **`Program.cs`** — registered SignalR (`AddSignalR()`) and mapped the hub at
+  `/hubs/customer-display`.
+- **`libman.json`** — added the `microsoft-signalr` client library (same restore mechanism as the
+  existing bootstrap/jquery/Chart.js entries). **Run "Restore Client-Side Libraries" in Visual
+  Studio (or `libman restore` from `GroceryStore.Web/`) once after pulling this** — there's no
+  network access in the sandbox this was built in, so `signalr.min.js` isn't physically in
+  `wwwroot/lib/signalr/` yet; the `<script>` reference in `Show.cshtml`/`POS/Index.cshtml` will
+  404 until that restore runs.
+- Not wired: nothing prompts the cashier to open the display — it's opt-in via the new button
+  whenever a terminal actually has a second monitor attached. A per-terminal "always open on
+  login" preference would be a natural follow-up if that's desirable.
+
+## Round 5 — automatic supplier price comparison
+
+A 5th tab in the same "التحليلات الذكية" page (`ISmartAnalyticsService.GetSupplierPriceComparisonAsync`):
+reads approved purchase invoices from the last 180 days, normalizes every line to a price-per-
+base-unit (so a supplier selling by the carton and another selling by the piece for the same
+product are still directly comparable), and groups by product → supplier.
+
+- **Comparison table**: every supplier who's sold you each product, with their last price, a
+  quantity-weighted average price, last purchase date, and the cheapest one marked with a ✅/green
+  row. The product's configured `PreferredSupplier` (from the Products screen) gets a ⭐ so you can
+  see at a glance whether your "preferred" choice is actually the cheapest one.
+- **Switch-opportunity table** (the automatic, actionable part): for every product where the
+  supplier you *most recently* bought from isn't the cheapest known option (by ≥2%, to filter out
+  rounding noise), it estimates what switching could have saved you, based on how much you've
+  actually bought from that supplier in the lookback window.
+- Products only ever bought from one supplier still show up in the comparison table (useful
+  context) but obviously can't generate a switch opportunity.
 

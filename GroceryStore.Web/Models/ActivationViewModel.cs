@@ -7,6 +7,7 @@ public class ActivationViewModel
     public string LicenseKey { get; set; } = "";
     public string HardwareId { get; set; } = "";
     public LicenseState State { get; set; }
+    public bool IsTrial { get; set; }
     public string? ErrorMessage { get; set; }
 
     /// <summary>Bound from the EULA checkbox on the Activation form. Not persisted as-is —

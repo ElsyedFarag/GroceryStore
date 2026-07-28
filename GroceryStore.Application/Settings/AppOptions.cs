@@ -92,6 +92,40 @@ public class WhatsAppOptions
 }
 
 /// <summary>
+/// Bound from the "Ai" section of appsettings.json. Configures the optional external AI/LLM
+/// connection used by the Inventory Assistant's chat (see IAiChatClient / AiChatClient). Disabled
+/// by default — set Enabled to true, pick a Provider and Model, and fill in an ApiKey to turn it on.
+/// When disabled (or on any call failure), the assistant falls back to its built-in offline,
+/// rule-based answers (see InventoryAssistantService), so the feature always keeps working even
+/// without an internet connection or API key.
+/// </summary>
+public class AiOptions
+{
+    public bool Enabled { get; set; } = false;
+
+    /// <summary>"OpenAI", "Anthropic", or "Custom" (any OpenAI-Chat-Completions-compatible endpoint,
+    /// e.g. a self-hosted Ollama/LM Studio server, or providers like Groq/DeepSeek/OpenRouter).</summary>
+    public string Provider { get; set; } = "OpenAI";
+
+    /// <summary>API key / bearer token for the selected provider. Not required for a local Custom
+    /// endpoint that doesn't enforce auth (e.g. Ollama), in which case it can be left empty.</summary>
+    public string? ApiKey { get; set; }
+
+    /// <summary>Model name to request, e.g. "gpt-4o-mini", "claude-sonnet-4-6", "llama3.1" (for a local server).</summary>
+    public string Model { get; set; } = "gpt-4o-mini";
+
+    /// <summary>
+    /// Only used when Provider = "Custom": the full base URL of an OpenAI-Chat-Completions-compatible
+    /// server, e.g. "http://localhost:11434/v1" for Ollama or "https://api.groq.com/openai/v1" for Groq.
+    /// Ignored for "OpenAI" and "Anthropic", which always call their own official endpoints.
+    /// </summary>
+    public string? BaseUrl { get; set; }
+
+    /// <summary>Caps the length of the model's reply so a single question can't run up an unexpectedly large bill.</summary>
+    public int MaxOutputTokens { get; set; } = 700;
+}
+
+/// <summary>
 /// Bound from the "Loyalty" section of appsettings.json. Configures the loyalty points program.
 /// </summary>
 public class LoyaltyOptions

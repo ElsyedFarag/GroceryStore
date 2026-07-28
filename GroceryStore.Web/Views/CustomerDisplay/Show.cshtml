@@ -1,0 +1,181 @@
+@model CustomerDisplayViewModel
+@{
+    Layout = null;
+}
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>@Model.Store.StoreName — شاشة العميل</title>
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.rtl.min.css" />
+    <link rel="stylesheet" href="~/lib/bootstrap-icons/font/bootstrap-icons.min.css" />
+    <style>
+        html, body {
+            height: 100%; margin: 0; overflow: hidden;
+            background: #0f172a; color: #fff; font-family: 'Segoe UI', Tahoma, sans-serif;
+        }
+        #idleScreen, #cartScreen, #thankYouScreen {
+            position: fixed; inset: 0; display: flex; flex-direction: column;
+        }
+        #idleScreen { align-items: center; justify-content: center; text-align: center; }
+        #idleScreen img { max-height: 140px; margin-bottom: 24px; }
+        #idleScreen h1 { font-size: 3rem; font-weight: 700; }
+        #idleScreen .clock { font-size: 1.5rem; color: #94a3b8; margin-top: 12px; }
+
+        #cartScreen { display: none; padding: 30px 40px; }
+        #cartScreen .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+        #cartScreen .header .store-name { font-size: 1.6rem; font-weight: 700; }
+        #cartScreen .items { flex: 1; overflow-y: auto; }
+        #cartScreen table { width: 100%; border-collapse: collapse; font-size: 1.4rem; }
+        #cartScreen th { text-align: right; color: #94a3b8; font-weight: 500; padding: 8px 10px; border-bottom: 2px solid #334155; }
+        #cartScreen td { padding: 12px 10px; border-bottom: 1px solid #1e293b; }
+        #cartScreen tr:last-child td { border-bottom: none; }
+        #cartScreen .totals { border-top: 3px solid #334155; padding-top: 16px; margin-top: 16px; }
+        #cartScreen .totals .row { display: flex; justify-content: space-between; font-size: 1.3rem; padding: 4px 0; color: #cbd5e1; }
+        #cartScreen .totals .grand { font-size: 2.6rem; font-weight: 800; color: #4ade80; padding-top: 10px; }
+
+        #thankYouScreen {
+            display: none; align-items: center; justify-content: center; text-align: center;
+            background: linear-gradient(135deg, #0f172a, #14532d);
+        }
+        #thankYouScreen i { font-size: 6rem; color: #4ade80; }
+        #thankYouScreen h1 { font-size: 3rem; font-weight: 800; margin: 16px 0 8px; }
+        #thankYouScreen .paid { font-size: 1.8rem; color: #e2e8f0; }
+        #thankYouScreen .change { font-size: 1.4rem; color: #facc15; margin-top: 8px; }
+
+        .connection-dot {
+            position: fixed; top: 14px; left: 14px; width: 10px; height: 10px; border-radius: 50%;
+            background: #ef4444; transition: background .3s;
+        }
+        .connection-dot.connected { background: #22c55e; }
+    </style>
+</head>
+<body>
+    <div class="connection-dot" id="connectionDot" title="حالة الاتصال"></div>
+
+    <!-- Idle / welcome screen: shown before any items are scanned. -->
+    <div id="idleScreen">
+        @if (!string.IsNullOrWhiteSpace(Model.Store.LogoPath))
+        {
+            <img src="@Model.Store.LogoPath" alt="@Model.Store.StoreName" />
+        }
+        <h1>مرحبًا بكم في @Model.Store.StoreName</h1>
+        <div class="clock" id="idleClock"></div>
+    </div>
+
+    <!-- Live cart screen: mirrors the cashier's cart in real time. -->
+    <div id="cartScreen">
+        <div class="header">
+            <div class="store-name"><i class="bi bi-shop"></i> @Model.Store.StoreName</div>
+            <div id="cartCustomerName" class="text-info"></div>
+        </div>
+        <div class="items">
+            <table>
+                <thead><tr><th>الصنف</th><th>الكمية</th><th>السعر</th><th>الإجمالي</th></tr></thead>
+                <tbody id="cartItemsBody"></tbody>
+            </table>
+        </div>
+        <div class="totals">
+            <div class="row"><span>الإجمالي الفرعي</span><span id="cartSubTotal">0.00</span></div>
+            <div class="row" id="cartDiscountRow" style="display:none;"><span>الخصم</span><span id="cartDiscount">0.00</span></div>
+            <div class="row grand"><span>الإجمالي</span><span id="cartGrandTotal">0.00</span></div>
+        </div>
+    </div>
+
+    <!-- Thank-you screen: shown briefly right after checkout completes, then it's back to idle. -->
+    <div id="thankYouScreen">
+        <div>
+            <i class="bi bi-check-circle"></i>
+            <h1>شكرًا لتسوقكم معنا!</h1>
+            <div class="paid" id="thankYouPaid"></div>
+            <div class="change" id="thankYouChange"></div>
+        </div>
+    </div>
+
+    <script src="~/lib/signalr/signalr.min.js"></script>
+    <script>
+        const cashierId = @Html.Raw(Json.Serialize(Model.CashierId));
+
+        // ---- Idle clock ----
+        function tickClock() {
+            const el = document.getElementById('idleClock');
+            if (el) el.textContent = new Date().toLocaleString('ar-EG', { dateStyle: 'full', timeStyle: 'short' });
+        }
+        tickClock();
+        setInterval(tickClock, 1000 * 30);
+
+        function showScreen(name) {
+            document.getElementById('idleScreen').style.display = name === 'idle' ? 'flex' : 'none';
+            document.getElementById('cartScreen').style.display = name === 'cart' ? 'flex' : 'none';
+            document.getElementById('thankYouScreen').style.display = name === 'thankyou' ? 'flex' : 'none';
+        }
+
+        const money = n => (Number(n) || 0).toFixed(2);
+
+        let showingThankYou = false;
+
+        function renderCartUpdate(data) {
+            if (showingThankYou) return; // the post-checkout empty-cart update shouldn't cut the thank-you screen short
+            if (!data || !data.items || data.items.length === 0) {
+                showScreen('idle');
+                return;
+            }
+            showScreen('cart');
+
+            document.getElementById('cartCustomerName').textContent = data.customerName ? ('👤 ' + data.customerName) : '';
+            document.getElementById('cartItemsBody').innerHTML = data.items.map(i => `
+                <tr>
+                    <td>${i.name}</td>
+                    <td>${i.quantity}</td>
+                    <td>${money(i.price)}</td>
+                    <td>${money(i.lineTotal)}</td>
+                </tr>
+            `).join('');
+
+            document.getElementById('cartSubTotal').textContent = money(data.subTotal);
+            const discountRow = document.getElementById('cartDiscountRow');
+            if (data.discount > 0) {
+                discountRow.style.display = 'flex';
+                document.getElementById('cartDiscount').textContent = money(data.discount);
+            } else {
+                discountRow.style.display = 'none';
+            }
+            document.getElementById('cartGrandTotal').textContent = money(data.grandTotal);
+        }
+
+        let thankYouTimer = null;
+        function renderSaleCompleted(data) {
+            showingThankYou = true;
+            showScreen('thankyou');
+            document.getElementById('thankYouPaid').textContent =
+                data.isCredit ? 'تم تسجيل المبلغ على حساب العميل (آجل)' : `المبلغ المدفوع: ${money(data.paidAmount)}`;
+            document.getElementById('thankYouChange').textContent =
+                data.changeAmount > 0 ? `الباقي: ${money(data.changeAmount)}` : '';
+
+            clearTimeout(thankYouTimer);
+            thankYouTimer = setTimeout(() => { showingThankYou = false; showScreen('idle'); }, 8000);
+        }
+
+        const connection = new signalR.HubConnectionBuilder()
+            .withUrl('/hubs/customer-display')
+            .withAutomaticReconnect()
+            .build();
+
+        connection.on('CartUpdated', payload => {
+            if (payload && payload.eventType === 'saleCompleted') renderSaleCompleted(payload);
+            else renderCartUpdate(payload);
+        });
+
+        const dot = document.getElementById('connectionDot');
+        connection.onreconnected(() => { dot.classList.add('connected'); connection.invoke('JoinChannel', cashierId); });
+        connection.onreconnecting(() => dot.classList.remove('connected'));
+
+        connection.start()
+            .then(() => { dot.classList.add('connected'); return connection.invoke('JoinChannel', cashierId); })
+            .catch(err => console.error('customer display connection failed', err));
+
+        showScreen('idle');
+    </script>
+</body>
+</html>

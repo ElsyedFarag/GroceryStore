@@ -59,7 +59,7 @@
   .conn-status{font-size:.75rem; color:var(--ink-500);}
 
   /* ---- Stat strip ---- */
-  .stats{display:grid; grid-template-columns:repeat(4,1fr); gap:14px; margin-bottom:22px;}
+  .stats{display:grid; grid-template-columns:repeat(5,1fr); gap:14px; margin-bottom:22px;}
   .stat{
     background:var(--surface); border:1px solid var(--border); border-radius:var(--radius);
     padding:16px 18px; box-shadow:var(--shadow-sm);
@@ -112,6 +112,8 @@
   .badge.active{background:var(--brand-50); color:var(--brand-700);}
   .badge.pending{background:var(--amber-50); color:var(--amber-600);}
   .badge.revoked{background:var(--red-50); color:var(--red-700);}
+  .badge.trial{background:#eef2ff; color:#4338ca;}
+  .badge.expiring{background:var(--amber-50); color:var(--amber-600);}
 
   .muted{color:var(--ink-500); font-size:.8rem;}
   .hw{font-family:var(--mono); font-size:.76rem; color:var(--ink-500); direction:ltr;}
@@ -170,19 +172,13 @@
       </div>
     </div>
 
-    <div class="conn">
-      <div>
-        <label>عنوان السيرفر</label>
-        <input id="serverUrl" placeholder="https://licenseserver.runasp.net" />
-      </div>
-      <div>
-        <label>مفتاح الأدمن</label>
-        <input id="adminKey" type="password" placeholder="X-Admin-Key" />
-      </div>
-      <div class="conn-row">
-        <span class="dot" id="connDot"></span>
-        <span class="conn-status" id="connStatus">لسه ما اتصلتش</span>
-        <button class="btn btn-ghost" style="margin-inline-start:auto; padding:6px 12px; font-size:.78rem;" onclick="loadLicenses()">اتصال / تحديث</button>
+    <div class="conn" style="min-width:200px;">
+      <div class="conn-row" style="justify-content:space-between;">
+        <span id="whoAmI" class="muted">…</span>
+        <div style="display:flex; gap:8px;">
+          <a href="#" class="btn-mini" onclick="openChangePasswordModal(); return false;">تغيير كلمة المرور</a>
+          <a href="#" class="btn-mini" onclick="logout(); return false;">تسجيل الخروج</a>
+        </div>
       </div>
     </div>
   </header>
@@ -190,7 +186,8 @@
   <section class="stats">
     <div class="stat"><div class="n" id="statTotal">—</div><div class="l">إجمالي التراخيص</div></div>
     <div class="stat brand"><div class="n" id="statActive">—</div><div class="l">مفعّلة على جهاز</div></div>
-    <div class="stat amber"><div class="n" id="statPending">—</div><div class="l">لسه ماتفعّلتش</div></div>
+    <div class="stat" style="border-color:#c7d2fe;"><div class="n" id="statTrial" style="color:#4338ca;">—</div><div class="l">فترة تجريبية</div></div>
+    <div class="stat amber"><div class="n" id="statExpiringSoon">—</div><div class="l">هتنتهي قريب (٥ أيام)</div></div>
     <div class="stat red"><div class="n" id="statRevoked">—</div><div class="l">ملغاة</div></div>
   </section>
 
@@ -315,51 +312,120 @@
   </div>
 </div>
 
+<!-- Renew subscription modal -->
+<div class="overlay" id="renewOverlay">
+  <div class="modal">
+    <h3>تجديد الاشتراك</h3>
+    <p class="hint">استخدمها بعد ما العميل يحوّل الفلوس. بتمدد تاريخ الانتهاء، بتشيل أي إلغاء سابق، ولو كانت نسخة تجريبية بتحوّلها لاشتراك حقيقي.</p>
+
+    <div class="field">
+      <label>مدة التجديد</label>
+      <select id="rDuration" style="width:100%; border:1px solid var(--border); border-radius:var(--radius-sm); padding:9px 12px; font-family:inherit; font-size:.88rem;" onchange="onRenewDurationChange()">
+        <option value="1">شهر</option>
+        <option value="3">3 شهور</option>
+        <option value="6">6 شهور</option>
+        <option value="12" selected>سنة</option>
+        <option value="custom">تاريخ مخصص</option>
+        <option value="forever">بدون انتهاء (دائم)</option>
+      </select>
+    </div>
+    <div class="field" id="rCustomDateField" style="display:none;">
+      <label>تاريخ الانتهاء الجديد</label>
+      <input id="rCustomDate" type="date" />
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeRenewModal()">إلغاء</button>
+      <button class="btn btn-brand" onclick="confirmRenew()">تجديد</button>
+    </div>
+  </div>
+</div>
+
+<!-- Change password modal -->
+<div class="overlay" id="passwordOverlay">
+  <div class="modal">
+    <h3>تغيير كلمة المرور</h3>
+    <div class="field">
+      <label>كلمة المرور الحالية</label>
+      <input id="pCurrent" type="password" />
+    </div>
+    <div class="field">
+      <label>كلمة المرور الجديدة (٨ أحرف على الأقل)</label>
+      <input id="pNew" type="password" />
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeChangePasswordModal()">إلغاء</button>
+      <button class="btn btn-brand" onclick="submitChangePassword()">حفظ</button>
+    </div>
+  </div>
+</div>
+
 <div class="toast" id="toast"></div>
 
 <script>
 let licenses = [];
 
-function loadConn(){
-  document.getElementById('serverUrl').value = sessionStorage.getItem('gs_license_server') || location.origin;
-  document.getElementById('adminKey').value = sessionStorage.getItem('gs_admin_key') || '';
-}
-function saveConn(){
-  sessionStorage.setItem('gs_license_server', document.getElementById('serverUrl').value.trim());
-  sessionStorage.setItem('gs_admin_key', document.getElementById('adminKey').value.trim());
-}
-function baseUrl(){ return document.getElementById('serverUrl').value.trim().replace(/\/$/, ''); }
-function adminKey(){ return document.getElementById('adminKey').value.trim(); }
-
 async function api(path, options={}){
-  const res = await fetch(baseUrl() + path, {
+  const res = await fetch(path, {
     ...options,
-    headers: { 'Content-Type':'application/json', 'X-Admin-Key': adminKey(), ...(options.headers||{}) }
+    headers: { 'Content-Type':'application/json', ...(options.headers||{}) }
   });
-  if (res.status === 401) throw new Error('مفتاح الأدمن غلط أو ناقص.');
+  if (res.status === 401){ location.href = '/login.html'; throw new Error('غير مسجل الدخول'); }
   if (!res.ok) throw new Error('السيرفر رد بخطأ (' + res.status + ')');
   const text = await res.text();
   return text ? JSON.parse(text) : null;
 }
 
-function setConn(ok, msg){
-  document.getElementById('connDot').className = 'dot ' + (ok ? 'ok' : 'err');
-  document.getElementById('connStatus').textContent = msg;
+async function checkAuth(){
+  try{
+    const me = await api('/api/auth/me');
+    document.getElementById('whoAmI').textContent = 'مرحبًا، ' + me.username;
+  }catch(e){ /* api() already redirected to /login.html on 401 */ }
+}
+
+async function logout(){
+  try{ await api('/api/auth/logout', { method:'POST' }); }catch(e){}
+  location.href = '/login.html';
+}
+
+function openChangePasswordModal(){
+  document.getElementById('pCurrent').value = '';
+  document.getElementById('pNew').value = '';
+  document.getElementById('passwordOverlay').classList.add('show');
+}
+function closeChangePasswordModal(){
+  document.getElementById('passwordOverlay').classList.remove('show');
+}
+async function submitChangePassword(){
+  const currentPassword = document.getElementById('pCurrent').value;
+  const newPassword = document.getElementById('pNew').value;
+  if (newPassword.length < 8){ showToast('كلمة المرور الجديدة لازم ٨ أحرف على الأقل'); return; }
+  try{
+    await api('/api/auth/change-password', { method:'POST', body: JSON.stringify({ currentPassword, newPassword }) });
+    showToast('اتغيرت كلمة المرور ✓');
+    closeChangePasswordModal();
+  }catch(e){ showToast('كلمة المرور الحالية غلط أو حصل خطأ'); }
 }
 
 async function loadLicenses(){
-  saveConn();
-  if (!baseUrl() || !adminKey()){ setConn(false, 'دخّل عنوان السيرفر والمفتاح الأول'); return; }
-  setConn(false, 'بيتصل…');
   try{
     licenses = await api('/api/admin/licenses');
-    setConn(true, 'متصل — ' + licenses.length + ' ترخيص');
     render();
     populateTargetDropdown();
     loadAnnouncements();
-  }catch(e){
-    setConn(false, e.message);
+  }catch(e){ /* redirected to login already if unauthenticated */ }
+}
+
+// A license's real-world status, beyond just "revoked or not" — used for both the badge and
+// the stat counters, so they can never disagree with each other.
+function licenseStatus(l){
+  if (l.isRevoked) return 'revoked';
+  if (!l.hardwareId) return 'pending';
+  if (l.expiresAtUtc){
+    const daysLeft = (new Date(l.expiresAtUtc) - new Date()) / 86400000;
+    if (daysLeft < 0) return 'expired';
+    if (daysLeft <= 5) return 'expiring';
   }
+  return l.isTrial ? 'trial' : 'active';
 }
 
 function render(){
@@ -369,8 +435,9 @@ function render(){
   );
 
   document.getElementById('statTotal').textContent = licenses.length;
-  document.getElementById('statActive').textContent = licenses.filter(l=>l.hardwareId && !l.isRevoked).length;
-  document.getElementById('statPending').textContent = licenses.filter(l=>!l.hardwareId && !l.isRevoked).length;
+  document.getElementById('statActive').textContent = licenses.filter(l=>l.hardwareId && !l.isRevoked && !l.isTrial).length;
+  document.getElementById('statTrial').textContent = licenses.filter(l=>l.isTrial && !l.isRevoked).length;
+  document.getElementById('statExpiringSoon').textContent = licenses.filter(l=>licenseStatus(l)==='expiring').length;
   document.getElementById('statRevoked').textContent = licenses.filter(l=>l.isRevoked).length;
 
   const rows = document.getElementById('rows');
@@ -383,10 +450,17 @@ function render(){
   }
   empty.style.display = 'none';
 
+  const badges = {
+    revoked: '<span class="badge revoked">ملغى</span>',
+    pending: '<span class="badge pending">لم يُفعّل</span>',
+    expired: '<span class="badge revoked">منتهي</span>',
+    expiring: '<span class="badge expiring">هينتهي قريب</span>',
+    trial: '<span class="badge trial">تجريبي</span>',
+    active: '<span class="badge active">مفعّل</span>'
+  };
+
   for (const l of filtered){
-    const status = l.isRevoked ? '<span class="badge revoked">ملغى</span>'
-      : l.hardwareId ? '<span class="badge active">مفعّل</span>'
-      : '<span class="badge pending">لم يُفعّل</span>';
+    const status = badges[licenseStatus(l)];
 
     const tr = document.createElement('tr');
     tr.innerHTML = `
@@ -404,6 +478,7 @@ function render(){
       <td class="muted">${formatDate(l.createdAtUtc)}</td>
       <td class="muted">${l.expiresAtUtc ? formatDate(l.expiresAtUtc) : 'دائم'}</td>
       <td>
+        <button class="btn-mini" onclick="openRenewModal('${l.licenseKey}')">تجديد</button>
         ${l.hardwareId ? `<button class="btn-mini" onclick="resetDevice('${l.licenseKey}')">فك الربط</button>` : ''}
         ${l.isRevoked
           ? `<span class="muted" style="font-size:.75rem;">—</span>`
@@ -480,8 +555,53 @@ async function resetDevice(key){
   }catch(e){ showToast(e.message); }
 }
 
-loadConn();
-if (adminKey() && baseUrl()) loadLicenses();
+let renewTargetKey = null;
+
+function openRenewModal(key){
+  renewTargetKey = key;
+  document.getElementById('rDuration').value = '12';
+  document.getElementById('rCustomDateField').style.display = 'none';
+  document.getElementById('renewOverlay').classList.add('show');
+}
+function closeRenewModal(){
+  document.getElementById('renewOverlay').classList.remove('show');
+  renewTargetKey = null;
+}
+function onRenewDurationChange(){
+  const isCustom = document.getElementById('rDuration').value === 'custom';
+  document.getElementById('rCustomDateField').style.display = isCustom ? 'block' : 'none';
+}
+async function confirmRenew(){
+  if (!renewTargetKey) return;
+  const duration = document.getElementById('rDuration').value;
+
+  let newExpiresAtUtc = null; // null = permanent/no-expiry license
+  if (duration === 'forever'){
+    newExpiresAtUtc = null;
+  } else if (duration === 'custom'){
+    const custom = document.getElementById('rCustomDate').value;
+    if (!custom){ showToast('اختار تاريخ الأول'); return; }
+    newExpiresAtUtc = new Date(custom + 'T00:00:00Z').toISOString();
+  } else {
+    const months = parseInt(duration, 10);
+    const d = new Date();
+    d.setUTCMonth(d.getUTCMonth() + months);
+    newExpiresAtUtc = d.toISOString();
+  }
+
+  try{
+    await api(`/api/admin/licenses/${encodeURIComponent(renewTargetKey)}/renew`, {
+      method:'POST',
+      body: JSON.stringify({ newExpiresAtUtc })
+    });
+    showToast('اتجدد الاشتراك ✓');
+    closeRenewModal();
+    loadLicenses();
+  }catch(e){ showToast(e.message); }
+}
+
+checkAuth();
+loadLicenses();
 
 /* ---- Announcements ---- */
 let announcements = [];

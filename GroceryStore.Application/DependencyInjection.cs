@@ -29,6 +29,7 @@ public static class DependencyInjection
         services.AddScoped<ICashBoxService, CashBoxService>();
         services.AddScoped<IExpenseService, ExpenseService>();
         services.AddScoped<IReportService, ReportService>();
+        services.AddScoped<ISmartAnalyticsService, SmartAnalyticsService>();
         services.AddScoped<INotificationService, NotificationService>();
         services.AddScoped<IShiftService, ShiftService>();
         services.AddScoped<ILoyaltyService, LoyaltyService>();

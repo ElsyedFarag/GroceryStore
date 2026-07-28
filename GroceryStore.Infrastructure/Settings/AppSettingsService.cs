@@ -40,6 +40,7 @@ public class AppSettingsService : IAppSettingsService
         var printer = root["Printer"]?.AsObject();
         var loyalty = root["Loyalty"]?.AsObject();
         var whatsApp = root["WhatsApp"]?.AsObject();
+        var ai = root["Ai"]?.AsObject();
 
         var emailAdminRecipients = email?["AdminRecipients"]?.AsArray()
             ?.Select(r => r?.GetValue<string>() ?? "")
@@ -94,7 +95,13 @@ public class AppSettingsService : IAppSettingsService
             GoogleDriveBackupEnabled: backup?["GoogleDriveBackupEnabled"]?.GetValue<bool>() ?? false,
             GoogleDriveClientId: backup?["GoogleDriveClientId"]?.GetValue<string>(),
             GoogleDriveClientSecret: backup?["GoogleDriveClientSecret"]?.GetValue<string>(),
-            WhatsAppOwnerNotificationNumber: whatsApp?["OwnerNotificationNumber"]?.GetValue<string>());
+            WhatsAppOwnerNotificationNumber: whatsApp?["OwnerNotificationNumber"]?.GetValue<string>(),
+            AiAssistantEnabled: ai?["Enabled"]?.GetValue<bool>() ?? false,
+            AiProvider: ai?["Provider"]?.GetValue<string>() ?? "OpenAI",
+            AiApiKey: ai?["ApiKey"]?.GetValue<string>(),
+            AiModel: ai?["Model"]?.GetValue<string>() ?? "gpt-4o-mini",
+            AiBaseUrl: ai?["BaseUrl"]?.GetValue<string>(),
+            AiMaxOutputTokens: ai?["MaxOutputTokens"]?.GetValue<int>() ?? 700);
     }
 
     public async Task UpdateAsync(StoreSettingsDto settings, CancellationToken ct = default)
@@ -173,6 +180,15 @@ public class AppSettingsService : IAppSettingsService
             whatsApp["SendOnCheckout"] = settings.WhatsAppSendOnCheckout;
             whatsApp["OwnerNotificationNumber"] = settings.WhatsAppOwnerNotificationNumber ?? "";
             root["WhatsApp"] = whatsApp;
+
+            var ai = root["Ai"]?.AsObject() ?? new JsonObject();
+            ai["Enabled"] = settings.AiAssistantEnabled;
+            ai["Provider"] = string.IsNullOrWhiteSpace(settings.AiProvider) ? "OpenAI" : settings.AiProvider;
+            ai["ApiKey"] = settings.AiApiKey ?? "";
+            ai["Model"] = string.IsNullOrWhiteSpace(settings.AiModel) ? "gpt-4o-mini" : settings.AiModel;
+            ai["BaseUrl"] = settings.AiBaseUrl ?? "";
+            ai["MaxOutputTokens"] = settings.AiMaxOutputTokens <= 0 ? 700 : settings.AiMaxOutputTokens;
+            root["Ai"] = ai;
 
             var json = root.ToJsonString(new JsonSerializerOptions { WriteIndented = true });
             await File.WriteAllTextAsync(_appSettingsPath, json, ct);

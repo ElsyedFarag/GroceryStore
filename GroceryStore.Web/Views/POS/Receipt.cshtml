@@ -165,6 +165,7 @@
     </style>
 </head>
 <body>
+    @Html.AntiForgeryToken()
     <div class="toolbar">
         <button class="primary" onclick="window.print()">🖨 طباعة</button>
         <button onclick="window.close()">إغلاق</button>
@@ -323,9 +324,10 @@
 
         function printToDirect() {
             // Send to thermal printer via server endpoint
+            const token = document.querySelector('input[name="__RequestVerificationToken"]')?.value;
             fetch('@Url.Action("PrintThermal", "POS")', {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: { 'Content-Type': 'application/json', 'RequestVerificationToken': token || '' },
                 body: JSON.stringify({ invoiceId: @inv.Id })
             })
             .then(r => {

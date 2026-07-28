@@ -152,6 +152,7 @@ builder.Services.AddScoped<IUserClaimsPrincipalFactory<ApplicationUser>, AppUser
 
 // ---- MVC ----
 builder.Services.AddControllersWithViews();
+builder.Services.AddSignalR();
 
 // Powers the "Settings > Network" tab (LAN IP list + scan-to-connect QR codes).
 builder.Services.AddSingleton<GroceryStore.Web.Services.INetworkAccessInfoProvider, GroceryStore.Web.Services.NetworkAccessInfoProvider>();
@@ -345,6 +346,8 @@ app.UseAuthorization();
 app.MapControllerRoute(
     name: "default",
     pattern: "{controller=Home}/{action=Index}/{id?}");
+
+app.MapHub<GroceryStore.Web.Hubs.CustomerDisplayHub>("/hubs/customer-display");
 
 app.Run();
 

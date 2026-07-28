@@ -58,6 +58,7 @@ public class ProductsController : Controller
 
     [HttpPost]
     [ValidateAntiForgeryToken]
+    [RequestSizeLimit(10_000_000)] // ~10 MB: comfortably covers a 5 MB image plus the rest of the form fields
     public async Task<IActionResult> Create(CreateProductDto dto, IFormFile? imageFile, CancellationToken ct)
     {
         if (!ModelState.IsValid)
@@ -68,8 +69,17 @@ public class ProductsController : Controller
 
         if (imageFile is { Length: > 0 })
         {
-            await using var stream = imageFile.OpenReadStream();
-            dto.ImagePath = await _fileStorage.SaveAsync(stream, imageFile.FileName, "products", ct);
+            try
+            {
+                await using var stream = imageFile.OpenReadStream();
+                dto.ImagePath = await _fileStorage.SaveAsync(stream, imageFile.FileName, "products", ct);
+            }
+            catch (InvalidOperationException ex)
+            {
+                ModelState.AddModelError(string.Empty, ex.Message);
+                await PopulateDropdownsAsync(ct);
+                return View(dto);
+            }
         }
 
         var result = await _productService.CreateAsync(dto, ct);
@@ -112,6 +122,7 @@ public class ProductsController : Controller
 
     [HttpPost]
     [ValidateAntiForgeryToken]
+    [RequestSizeLimit(10_000_000)]
     public async Task<IActionResult> Edit(UpdateProductDto dto, IFormFile? imageFile, CancellationToken ct)
     {
         if (!ModelState.IsValid)
@@ -142,8 +153,17 @@ public class ProductsController : Controller
 
         if (imageFile is { Length: > 0 })
         {
-            await using var stream = imageFile.OpenReadStream();
-            dto.ImagePath = await _fileStorage.SaveAsync(stream, imageFile.FileName, "products", ct);
+            try
+            {
+                await using var stream = imageFile.OpenReadStream();
+                dto.ImagePath = await _fileStorage.SaveAsync(stream, imageFile.FileName, "products", ct);
+            }
+            catch (InvalidOperationException ex)
+            {
+                ModelState.AddModelError(string.Empty, ex.Message);
+                await PopulateDropdownsAsync(ct);
+                return View(dto);
+            }
         }
 
         var result = await _productService.UpdateAsync(dto, ct);

@@ -96,6 +96,24 @@ public class PurchaseReturnService : IPurchaseReturnService
 
         var total = resolved.Sum(r => r.BaseQuantity * r.LockedUnitPrice);
 
+        var supplier = await _uow.Suppliers.GetByIdAsync(invoice.SupplierId, ct)
+            ?? throw new InvalidOperationException("المورد غير موجود أثناء تنفيذ المرتجع.");
+
+        // If we still owe the supplier money on this invoice (unpaid/partially paid), the return
+        // just reduces that debt. Only the excess - money we'd already paid beyond what we now
+        // owe - comes back to us as actual cash, mirroring how SalesReturnService refunds a
+        // customer only after first reducing any account balance they owed us.
+        var reduceDebt = Math.Min(total, supplier.CurrentBalance);
+        var cashRefund = total - reduceDebt;
+
+        CashBox? cashBox = null;
+        if (cashRefund > 0)
+        {
+            cashBox = await _uow.CashBoxes.Query().FirstOrDefaultAsync(ct);
+            if (cashBox is null)
+                return Result<PurchaseReturnDto>.Failure("لا يوجد درج مفتوح لتسجيل المبلغ النقدي المسترد من المورد. افتح الدرج قبل تنفيذ هذا المرتجع.");
+        }
+
         await _uow.BeginTransactionAsync(ct);
         try
         {
@@ -139,10 +157,25 @@ public class PurchaseReturnService : IPurchaseReturnService
                 }, ct);
             }
 
-            var supplier = await _uow.Suppliers.GetByIdAsync(invoice.SupplierId, ct)
-                ?? throw new InvalidOperationException("المورد غير موجود أثناء تنفيذ المرتجع.");
-            supplier.CurrentBalance -= total;
+            supplier.CurrentBalance -= reduceDebt;
             _uow.Suppliers.Update(supplier);
+
+            if (cashRefund > 0 && cashBox is not null)
+            {
+                cashBox.CurrentBalance += cashRefund;
+                _uow.CashBoxes.Update(cashBox);
+
+                await _uow.CashTransactions.AddAsync(new CashTransaction
+                {
+                    CashBoxId = cashBox.Id,
+                    Type = CashTransactionType.Income,
+                    Source = CashTransactionSource.PurchaseReturn,
+                    Amount = cashRefund,
+                    ReferenceType = nameof(PurchaseReturn),
+                    ReferenceId = purchaseReturn.Id,
+                    CreatedBy = createdByUserId
+                }, ct);
+            }
 
             await _uow.CommitTransactionAsync(ct);
 

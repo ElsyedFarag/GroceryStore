@@ -74,6 +74,21 @@ public record StoreSettingsDto(
     // low-stock and near-expiry alerts directly on WhatsApp, in addition to (or instead of) the
     // email digest above. Separate from WhatsAppDefaultCountryCode, which is used for
     // customer-facing messages, not this owner-alert channel.
-    string? WhatsAppOwnerNotificationNumber = null);
+    string? WhatsAppOwnerNotificationNumber = null,
+    // AI Inventory Assistant: optional connection to an external AI/LLM provider so the chat can
+    // answer in natural language grounded on the store's real data, instead of (or in addition to)
+    // the built-in offline rule-based matching (see IAiChatClient / AiChatClient / AiOptions).
+    // When disabled, or if the call fails for any reason, the assistant automatically falls back
+    // to its offline answers — the feature never stops working entirely.
+    bool AiAssistantEnabled = false,
+    // "OpenAI", "Anthropic", or "Custom" (any OpenAI-Chat-Completions-compatible endpoint, e.g. a
+    // local Ollama/LM Studio server, or providers like Groq/DeepSeek/OpenRouter).
+    string AiProvider = "OpenAI",
+    string? AiApiKey = null,
+    string AiModel = "gpt-4o-mini",
+    // Only used when AiProvider = "Custom": full base URL of the OpenAI-compatible server, e.g.
+    // "http://localhost:11434/v1" for Ollama.
+    string? AiBaseUrl = null,
+    int AiMaxOutputTokens = 700);
 
 public record BackupFileDto(string FileName, string FullPath, long SizeBytes, DateTime CreatedAtUtc);

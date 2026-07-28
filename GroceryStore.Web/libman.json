@@ -25,6 +25,12 @@
       "provider": "cdnjs",
       "library": "Chart.js@3.9.1",
       "destination": "wwwroot/lib/Chart.js/"
+    },
+    {
+      "provider": "cdnjs",
+      "library": "microsoft-signalr@8.0.0",
+      "destination": "wwwroot/lib/signalr/",
+      "files": [ "signalr.min.js" ]
     }
   ]
 }

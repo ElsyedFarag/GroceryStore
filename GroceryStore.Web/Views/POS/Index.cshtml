@@ -1,3 +1,4 @@
+@using System.Security.Claims
 @{
     ViewData["Title"] = "نقطة البيع";
     Layout = "_Layout";
@@ -16,6 +17,9 @@
                     </button>
                     <button class="btn btn-outline-secondary" type="button" id="openDrawerBtn" title="فتح درج النقدية">
                         <i class="bi bi-cash-coin"></i>
+                    </button>
+                    <button class="btn btn-outline-primary" type="button" id="openCustomerDisplayBtn" title="فتح شاشة العميل على الشاشة الثانية">
+                        <i class="bi bi-display"></i>
                     </button>
                 </div>
                 <small class="text-muted d-block mt-2">💡 اضغط Tab/Enter بعد الباركود | البحث التلقائي للنصوص | 📷 استخدم زر الكاميرا للمسح بدون جهاز سكانر</small>
@@ -163,7 +167,30 @@
 }
 
 @section Scripts {
+    <script src="~/lib/signalr/signalr.min.js"></script>
     <script>
+        // ---- Customer-facing display (second screen) ----
+        const cashierId = @Html.Raw(Json.Serialize(User.FindFirstValue(ClaimTypes.NameIdentifier) ?? ""));
+
+        document.getElementById('openCustomerDisplayBtn').addEventListener('click', () => {
+            const url = `/CustomerDisplay/Show?cashierId=${encodeURIComponent(cashierId)}`;
+            // Sized/positioned as a plain popup window so the cashier can drag it to the second
+            // monitor and maximize/fullscreen (F11) it there; a normal tab would stay tied to the
+            // main window's tab strip and get lost behind the POS screen.
+            window.open(url, 'customerDisplay', 'width=1000,height=700,menubar=no,toolbar=no,location=no');
+        });
+
+        const customerDisplayConnection = new signalR.HubConnectionBuilder()
+            .withUrl('/hubs/customer-display')
+            .withAutomaticReconnect()
+            .build();
+        customerDisplayConnection.start().catch(err => console.error('customer display connection failed', err));
+
+        function pushCustomerDisplayUpdate(payload) {
+            if (customerDisplayConnection.state !== signalR.HubConnectionState.Connected) return;
+            customerDisplayConnection.invoke('PushUpdate', cashierId, payload).catch(err => console.error(err));
+        }
+
         let cart = []; // { productId, name, price, quantity, discount, stock }
         let productsById = {}; // last-seen product data (grid + barcode lookups), keyed by id
 
@@ -326,6 +353,14 @@
             const paymentMethod = document.getElementById('paymentMethodSelect').value;
             const paidInput = document.getElementById('paidAmountInput');
             if (paymentMethod === '1') paidInput.value = total.toFixed(2); // cash = pay in full automatically
+
+            const customerSelect = document.getElementById('customerSelect');
+            const customerText = customerSelect.selectedIndex > 0 ? customerSelect.options[customerSelect.selectedIndex].text.replace(/\s*\(مستحق:.*\)$/, '') : '';
+            pushCustomerDisplayUpdate({
+                items: cart.map(i => ({ name: i.name, quantity: i.quantity, price: i.price, lineTotal: i.price * i.quantity - i.discount })),
+                subTotal, discount: discount + loyaltyDiscount(), grandTotal: total, customerName: customerText
+            });
+
             return total;
         }
 
@@ -466,6 +501,14 @@
             }
 
             const data = await res.json();
+
+            pushCustomerDisplayUpdate({
+                eventType: 'saleCompleted',
+                isCredit: paymentMethod === 2,
+                paidAmount: paidAmount,
+                changeAmount: Math.max(0, paidAmount - total)
+            });
+
             cart = [];
             renderCart();
             document.getElementById('loyaltyPointsInput').value = 0;

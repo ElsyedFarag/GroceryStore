@@ -1,4 +1,5 @@
 @model SettingsViewModel
+@using GroceryStore.Application.Interfaces
 @{
     ViewData["Title"] = "إعدادات النظام";
 }
@@ -38,8 +39,18 @@
                         </button>
                     </li>
                     <li class="nav-item" role="presentation">
+                        <button class="nav-link" id="ai-tab" data-bs-toggle="tab" data-bs-target="#ai" type="button" role="tab" aria-controls="ai" aria-selected="false">
+                            <i class="bi bi-robot"></i> المساعد الذكي (AI)
+                        </button>
+                    </li>
+                    <li class="nav-item" role="presentation">
                         <button class="nav-link" id="network-tab" data-bs-toggle="tab" data-bs-target="#network" type="button" role="tab" aria-controls="network" aria-selected="false">
                             <i class="bi bi-wifi"></i> الشبكة
+                        </button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link" id="subscription-tab" data-bs-toggle="tab" data-bs-target="#subscription" type="button" role="tab" aria-controls="subscription" aria-selected="false">
+                            <i class="bi bi-shield-check"></i> الاشتراك
                         </button>
                     </li>
                 </ul>
@@ -486,6 +497,69 @@
                         </form>
                     </div>
 
+                    <!-- AI Tab -->
+                    <div class="tab-pane fade" id="ai" role="tabpanel" aria-labelledby="ai-tab">
+                        <form asp-action="UpdateAi" method="post">
+                            <div class="alert alert-info">
+                                <i class="bi bi-info-circle"></i> بشكل افتراضي، يعمل "المساعد الذكي للمخزون" بالكامل محليًا (بدون إنترنت أو مفتاح API)
+                                بالاعتماد على قواعد وإحصائيات بسيطة من بيانات محلك. يمكنك هنا ربطه بمزوّد ذكاء اصطناعي خارجي
+                                (OpenAI أو Anthropic أو أي خادم متوافق) ليجيب على أسئلتك بأسلوب أكثر مرونة وطبيعية، مع بقاء
+                                الإجابات المحلية كخيار احتياطي تلقائي في حال تعطّل الاتصال أو عدم إعداده.
+                            </div>
+
+                            <div class="form-check mb-3">
+                                <input type="checkbox" name="aiAssistantEnabled" value="true" @(Model.Store.AiAssistantEnabled ? "checked" : "") class="form-check-input" id="aiAssistantEnabled" onchange="toggleAiFields()" />
+                                <label class="form-check-label" for="aiAssistantEnabled">
+                                    <strong>تفعيل الربط بمزوّد ذكاء اصطناعي خارجي</strong>
+                                </label>
+                            </div>
+
+                            <div id="aiFields" style="display:@(Model.Store.AiAssistantEnabled ? "block" : "none");">
+                                <div class="row g-2 mb-3">
+                                    <div class="col-md-4">
+                                        <label class="form-label">المزوّد (Provider)</label>
+                                        <select name="aiProvider" class="form-select" id="aiProviderSelect" onchange="toggleAiBaseUrl()">
+                                            <option value="OpenAI" selected="@(Model.Store.AiProvider == "OpenAI" ? "selected" : null)">OpenAI</option>
+                                            <option value="Anthropic" selected="@(Model.Store.AiProvider == "Anthropic" ? "selected" : null)">Anthropic (Claude)</option>
+                                            <option value="Custom" selected="@(Model.Store.AiProvider == "Custom" ? "selected" : null)">مخصّص / متوافق مع OpenAI (Groq, DeepSeek, Ollama, ...)</option>
+                                        </select>
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label class="form-label">اسم النموذج (Model)</label>
+                                        <input type="text" name="aiModel" value="@Model.Store.AiModel" class="form-control" dir="ltr" placeholder="gpt-4o-mini" />
+                                        <div class="form-text">مثال: gpt-4o-mini، claude-sonnet-4-6، llama3.1 (للخوادم المحلية)</div>
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label class="form-label">مفتاح API (API Key)</label>
+                                        <input type="password" name="aiApiKey" value="@Model.Store.AiApiKey" class="form-control" dir="ltr" autocomplete="off" />
+                                        <div class="form-text">غير مطلوب لبعض الخوادم المحلية (مثل Ollama) في وضع "مخصّص".</div>
+                                    </div>
+                                </div>
+
+                                <div class="row g-2 mb-3" id="aiBaseUrlRow" style="display:@(Model.Store.AiProvider == "Custom" ? "flex" : "none");">
+                                    <div class="col-md-8">
+                                        <label class="form-label">عنوان الخادم (Base URL) — لوضع "مخصّص" فقط</label>
+                                        <input type="text" name="aiBaseUrl" value="@Model.Store.AiBaseUrl" class="form-control" dir="ltr" placeholder="https://api.groq.com/openai/v1 أو http://localhost:11434/v1" />
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label class="form-label">الحد الأقصى لطول الرد (Tokens)</label>
+                                        <input type="number" name="aiMaxOutputTokens" value="@Model.Store.AiMaxOutputTokens" class="form-control" min="50" max="4000" />
+                                    </div>
+                                </div>
+
+                                <button type="submit" class="btn btn-primary"><i class="bi bi-check-circle"></i> حفظ إعدادات المساعد الذكي</button>
+                            </div>
+                        </form>
+
+                        <hr />
+
+                        <h6 class="mb-2">اختبار الاتصال</h6>
+                        <p class="text-muted">يرسل سؤالاً تجريبياً بسيطاً للتأكد أن الإعدادات ومفتاح الـ API تعمل بشكل صحيح.</p>
+                        <form asp-action="TestAi" method="post">
+                            <button type="submit" class="btn btn-outline-success"><i class="bi bi-send"></i> إرسال سؤال تجريبي</button>
+                        </form>
+                    </div>
+
                     <!-- Network Tab -->
                     <div class="tab-pane fade" id="network" role="tabpanel" aria-labelledby="network-tab">
                         <p class="text-muted">
@@ -544,6 +618,81 @@
                                 <code>%LOCALAPPDATA%\GroceryStorePOS\certs</code> وإعادة تشغيل البرنامج.
                             </div>
                         }
+                    </div>
+
+                    <!-- Subscription Tab -->
+                    <div class="tab-pane fade" id="subscription" role="tabpanel" aria-labelledby="subscription-tab">
+                        @{
+                            var license = Model.LicenseStatus;
+                            var daysLeft = license.LicenseExpiresAtUtc is { } exp ? (int)Math.Ceiling((exp - DateTime.UtcNow).TotalDays) : (int?)null;
+
+                            var (badgeClass, badgeText) = license.State switch
+                            {
+                                LicenseState.Valid when license.IsTrial => ("bg-info", "فترة تجريبية"),
+                                LicenseState.Valid when daysLeft is <= 5 => ("bg-warning text-dark", "اشتراك فعّال - هينتهي قريب"),
+                                LicenseState.Valid => ("bg-success", "اشتراك فعّال"),
+                                LicenseState.NeedsOnlineRefresh => ("bg-warning text-dark", "يحتاج اتصال بالإنترنت للتجديد"),
+                                LicenseState.Expired when license.IsTrial => ("bg-danger", "انتهت الفترة التجريبية"),
+                                LicenseState.Expired => ("bg-danger", "منتهي الصلاحية"),
+                                _ => ("bg-secondary", "غير مُفعّل")
+                            };
+                        }
+
+                        <div class="d-flex align-items-center gap-2 mb-3">
+                            <span class="badge @badgeClass fs-6 px-3 py-2">@badgeText</span>
+                        </div>
+
+                        <div class="row g-3 mb-3">
+                            <div class="col-md-4">
+                                <div class="card h-100">
+                                    <div class="card-body">
+                                        <div class="text-muted small mb-1">نوع الاشتراك</div>
+                                        <div class="fw-bold">@(license.IsTrial ? "فترة تجريبية مجانية" : "اشتراك مدفوع")</div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="card h-100">
+                                    <div class="card-body">
+                                        <div class="text-muted small mb-1">تاريخ الانتهاء</div>
+                                        <div class="fw-bold">
+                                            @(license.LicenseExpiresAtUtc is { } expDate ? expDate.ToLocalTime().ToString("dd MMM yyyy") : "دائم (بدون انتهاء)")
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="card h-100">
+                                    <div class="card-body">
+                                        <div class="text-muted small mb-1">الأيام المتبقية</div>
+                                        <div class="fw-bold">
+                                            @(daysLeft is { } d ? (d > 0 ? $"{d} يوم" : "انتهت") : "—")
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        @if (license.State is LicenseState.Expired or LicenseState.NeedsOnlineRefresh or LicenseState.Invalid || daysLeft is <= 5)
+                        {
+                            <div class="alert alert-warning">
+                                <i class="bi bi-exclamation-triangle"></i>
+                                تواصل مع البائع لتجديد الاشتراك حتى لا يتوقف البرنامج عن العمل.
+                            </div>
+                        }
+
+                        <hr />
+
+                        <h6 class="mb-2"><i class="bi bi-hdd"></i> رقم هذا الجهاز</h6>
+                        <p class="text-muted small">
+                            قدّم الرقم ده للبائع عند طلب التفعيل أو التجديد أو أي دعم فني متعلق بالترخيص.
+                        </p>
+                        <div class="input-group input-group-sm" style="max-width:420px;">
+                            <input type="text" class="form-control" value="@Model.HardwareId" readonly onclick="this.select()" dir="ltr" style="font-family:monospace;" />
+                            <button class="btn btn-outline-secondary" type="button" onclick="navigator.clipboard.writeText('@Model.HardwareId')" title="نسخ">
+                                <i class="bi bi-clipboard"></i>
+                            </button>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -624,5 +773,13 @@
     function toggleWhatsAppFields() {
         const isEnabled = document.getElementById('whatsAppEnabled').checked;
         document.getElementById('whatsAppFields').style.display = isEnabled ? 'block' : 'none';
+    }
+    function toggleAiFields() {
+        const isEnabled = document.getElementById('aiAssistantEnabled').checked;
+        document.getElementById('aiFields').style.display = isEnabled ? 'block' : 'none';
+    }
+    function toggleAiBaseUrl() {
+        const isCustom = document.getElementById('aiProviderSelect').value === 'Custom';
+        document.getElementById('aiBaseUrlRow').style.display = isCustom ? 'flex' : 'none';
     }
 </script>

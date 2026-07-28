@@ -196,6 +196,7 @@ public class POSController : Controller
     }
 
     [HttpPost]
+    [ValidateAntiForgeryToken]
     [EnableRateLimiting("checkout")]
     public async Task<IActionResult> PrintThermal([FromBody] PrintRequest request, CancellationToken ct)
     {

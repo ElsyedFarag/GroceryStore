@@ -20,6 +20,7 @@ public class SettingsController : Controller
     private readonly IThermalPrinterService _thermalPrinterService;
     private readonly INetworkAccessInfoProvider _networkAccessInfoProvider;
     private readonly ICloudBackupService _cloudBackupService;
+    private readonly ILicenseService _licenseService;
 
     public SettingsController(
         IAppSettingsService settingsService,
@@ -28,7 +29,8 @@ public class SettingsController : Controller
         IFileStorageService fileStorage,
         IThermalPrinterService thermalPrinterService,
         INetworkAccessInfoProvider networkAccessInfoProvider,
-        ICloudBackupService cloudBackupService)
+        ICloudBackupService cloudBackupService,
+        ILicenseService licenseService)
     {
         _settingsService = settingsService;
         _backupService = backupService;
@@ -37,6 +39,7 @@ public class SettingsController : Controller
         _thermalPrinterService = thermalPrinterService;
         _networkAccessInfoProvider = networkAccessInfoProvider;
         _cloudBackupService = cloudBackupService;
+        _licenseService = licenseService;
     }
 
     public async Task<IActionResult> Index(CancellationToken ct)
@@ -47,6 +50,7 @@ public class SettingsController : Controller
 
     [HttpPost]
     [ValidateAntiForgeryToken]
+    [RequestSizeLimit(10_000_000)]
     public async Task<IActionResult> UpdateGeneral(
         string storeName, string? storeAddress, string? storePhone, string? storeEmail,
         string? taxNumber, string? invoiceFooterNote, IFormFile? logoFile, bool removeLogo,
@@ -73,11 +77,21 @@ public class SettingsController : Controller
 
         if (logoFile is { Length: > 0 })
         {
-            if (!string.IsNullOrWhiteSpace(logoPath))
-                await _fileStorage.DeleteAsync(logoPath, ct);
+            try
+            {
+                await using var stream = logoFile.OpenReadStream();
+                var newLogoPath = await _fileStorage.SaveAsync(stream, logoFile.FileName, "store", ct);
 
-            await using var stream = logoFile.OpenReadStream();
-            logoPath = await _fileStorage.SaveAsync(stream, logoFile.FileName, "store", ct);
+                if (!string.IsNullOrWhiteSpace(logoPath))
+                    await _fileStorage.DeleteAsync(logoPath, ct);
+
+                logoPath = newLogoPath;
+            }
+            catch (InvalidOperationException ex)
+            {
+                TempData["Error"] = ex.Message;
+                return RedirectToAction(nameof(Index));
+            }
         }
         else if (removeLogo && !string.IsNullOrWhiteSpace(logoPath))
         {
@@ -135,7 +149,13 @@ public class SettingsController : Controller
             googleDriveBackupEnabled,
             string.IsNullOrWhiteSpace(googleDriveClientId) ? null : googleDriveClientId.Trim(),
             resolvedClientSecret,
-            current.WhatsAppOwnerNotificationNumber);
+            current.WhatsAppOwnerNotificationNumber,
+            current.AiAssistantEnabled,
+            current.AiProvider,
+            current.AiApiKey,
+            current.AiModel,
+            current.AiBaseUrl,
+            current.AiMaxOutputTokens);
 
         await _settingsService.UpdateAsync(settings, ct);
         TempData["Success"] = "تم حفظ الإعدادات بنجاح.";
@@ -244,7 +264,13 @@ public class SettingsController : Controller
             current.GoogleDriveBackupEnabled,
             current.GoogleDriveClientId,
             current.GoogleDriveClientSecret,
-            current.WhatsAppOwnerNotificationNumber);
+            current.WhatsAppOwnerNotificationNumber,
+            current.AiAssistantEnabled,
+            current.AiProvider,
+            current.AiApiKey,
+            current.AiModel,
+            current.AiBaseUrl,
+            current.AiMaxOutputTokens);
 
         await _settingsService.UpdateAsync(settings, ct);
         TempData["Success"] = "تم حفظ إعدادات برنامج الولاء.";
@@ -327,7 +353,13 @@ public class SettingsController : Controller
             current.GoogleDriveBackupEnabled,
             current.GoogleDriveClientId,
             current.GoogleDriveClientSecret,
-            current.WhatsAppOwnerNotificationNumber);
+            current.WhatsAppOwnerNotificationNumber,
+            current.AiAssistantEnabled,
+            current.AiProvider,
+            current.AiApiKey,
+            current.AiModel,
+            current.AiBaseUrl,
+            current.AiMaxOutputTokens);
 
         await _settingsService.UpdateAsync(settings, ct);
         TempData["Success"] = "تم حفظ إعدادات الطابعة الحرارية.";
@@ -418,7 +450,13 @@ public class SettingsController : Controller
             current.GoogleDriveBackupEnabled,
             current.GoogleDriveClientId,
             current.GoogleDriveClientSecret,
-            current.WhatsAppOwnerNotificationNumber);
+            current.WhatsAppOwnerNotificationNumber,
+            current.AiAssistantEnabled,
+            current.AiProvider,
+            current.AiApiKey,
+            current.AiModel,
+            current.AiBaseUrl,
+            current.AiMaxOutputTokens);
 
         await _settingsService.UpdateAsync(settings, ct);
         TempData["Success"] = "تم حفظ إعدادات البريد الإلكتروني.";
@@ -489,7 +527,13 @@ public class SettingsController : Controller
             current.GoogleDriveBackupEnabled,
             current.GoogleDriveClientId,
             current.GoogleDriveClientSecret,
-            string.IsNullOrWhiteSpace(whatsAppOwnerNotificationNumber) ? null : whatsAppOwnerNotificationNumber.Trim());
+            string.IsNullOrWhiteSpace(whatsAppOwnerNotificationNumber) ? null : whatsAppOwnerNotificationNumber.Trim(),
+            current.AiAssistantEnabled,
+            current.AiProvider,
+            current.AiApiKey,
+            current.AiModel,
+            current.AiBaseUrl,
+            current.AiMaxOutputTokens);
 
         await _settingsService.UpdateAsync(settings, ct);
         TempData["Success"] = "تم حفظ إعدادات تكامل واتساب.";
@@ -512,6 +556,75 @@ public class SettingsController : Controller
         TempData[result.Succeeded ? "Success" : "Error"] = result.Succeeded
             ? "تم إرسال رسالة الاختبار بنجاح."
             : $"فشل إرسال رسالة الاختبار: {string.Join(" ", result.Errors)}";
+        return RedirectToAction(nameof(Index));
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> UpdateAi(
+        bool aiAssistantEnabled, string? aiProvider, string? aiApiKey, string? aiModel,
+        string? aiBaseUrl, int aiMaxOutputTokens,
+        CancellationToken ct)
+    {
+        var current = await _settingsService.GetAsync(ct);
+
+        var provider = string.IsNullOrWhiteSpace(aiProvider) ? "OpenAI" : aiProvider.Trim();
+        var isCustom = string.Equals(provider, "Custom", StringComparison.OrdinalIgnoreCase);
+
+        if (aiAssistantEnabled)
+        {
+            if (string.IsNullOrWhiteSpace(aiModel))
+            {
+                TempData["Error"] = "لتفعيل المساعد الذكي، يجب إدخال اسم النموذج (Model).";
+                return RedirectToAction(nameof(Index));
+            }
+            if (!isCustom && string.IsNullOrWhiteSpace(aiApiKey))
+            {
+                TempData["Error"] = "لتفعيل المساعد الذكي مع هذا المزوّد، يجب إدخال مفتاح API.";
+                return RedirectToAction(nameof(Index));
+            }
+            if (isCustom && string.IsNullOrWhiteSpace(aiBaseUrl))
+            {
+                TempData["Error"] = "لتفعيل المساعد الذكي مع مزوّد مخصّص، يجب إدخال عنوان الخادم (Base URL).";
+                return RedirectToAction(nameof(Index));
+            }
+        }
+
+        var settings = current with
+        {
+            AiAssistantEnabled = aiAssistantEnabled,
+            AiProvider = provider,
+            AiApiKey = aiApiKey?.Trim() ?? "",
+            AiModel = string.IsNullOrWhiteSpace(aiModel) ? "gpt-4o-mini" : aiModel.Trim(),
+            AiBaseUrl = string.IsNullOrWhiteSpace(aiBaseUrl) ? null : aiBaseUrl.Trim(),
+            AiMaxOutputTokens = aiMaxOutputTokens <= 0 ? 700 : aiMaxOutputTokens
+        };
+
+        await _settingsService.UpdateAsync(settings, ct);
+        TempData["Success"] = "تم حفظ إعدادات المساعد الذكي.";
+        return RedirectToAction(nameof(Index));
+    }
+
+    /// <summary>Sends a short test question through the configured AI provider so the admin can
+    /// confirm the connection/API key work, without leaving the Settings page.</summary>
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> TestAi([FromServices] IAiChatClient aiChatClient, CancellationToken ct)
+    {
+        if (!aiChatClient.IsEnabled)
+        {
+            TempData["Error"] = "المساعد الذكي غير مفعّل أو غير مُعد بالكامل بعد. احفظ الإعدادات أولاً.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        var result = await aiChatClient.CompleteAsync(
+            "أنت مساعد اختبار اتصال. أجب بجملة عربية قصيرة واحدة فقط تؤكد أن الاتصال يعمل.",
+            "قل: الاتصال يعمل بنجاح.",
+            ct);
+
+        TempData[result.Succeeded ? "Success" : "Error"] = result.Succeeded
+            ? $"تم الاتصال بنجاح. رد النموذج: {result.Data}"
+            : $"فشل الاتصال: {string.Join(" ", result.Errors)}";
         return RedirectToAction(nameof(Index));
     }
 
@@ -606,8 +719,10 @@ public class SettingsController : Controller
     {
         Store = await _settingsService.GetAsync(ct),
         Backups = await _backupService.ListBackupDetailsAsync(ct),
-        BackupDirectory = _backupOptions.CurrentValue.Directory,
+        BackupDirectory = Environment.ExpandEnvironmentVariables(_backupOptions.CurrentValue.Directory),
         NetworkAddresses = _networkAccessInfoProvider.GetLanAddresses(),
-        GoogleDriveConnected = await _cloudBackupService.IsConnectedAsync(ct)
+        GoogleDriveConnected = await _cloudBackupService.IsConnectedAsync(ct),
+        LicenseStatus = await _licenseService.GetStatusAsync(ct),
+        HardwareId = _licenseService.GetHardwareId()
     };
 }

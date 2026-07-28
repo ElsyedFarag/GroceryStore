@@ -1,0 +1,343 @@
+@model SmartAnalyticsViewModel
+@{
+    ViewData["Title"] = "التحليلات الذكية";
+}
+
+<div class="page-header">
+    <h3 class="mb-0"><i class="bi bi-stars"></i> التحليلات الذكية (AI)</h3>
+</div>
+
+<form method="get" class="row g-2 mb-4 align-items-end">
+    <div class="col-md-3">
+        <label class="form-label small text-muted">من تاريخ</label>
+        <input type="date" name="from" value="@Model.From.ToString("yyyy-MM-dd")" class="form-control" />
+    </div>
+    <div class="col-md-3">
+        <label class="form-label small text-muted">إلى تاريخ</label>
+        <input type="date" name="to" value="@Model.To.ToString("yyyy-MM-dd")" class="form-control" />
+    </div>
+    <div class="col-md-2">
+        <button type="submit" class="btn btn-primary w-100"><i class="bi bi-funnel"></i> تطبيق</button>
+    </div>
+    <div class="col-md-4 text-muted small">
+        نطاق التاريخ يؤثر فقط على "أداء الموظفين" و"سلة الشراء" — التنبؤ بالطلب وتنبيهات التسعير تُحسب دائمًا من أحدث البيانات.
+    </div>
+</form>
+
+@if (Model.AiEnabled && !string.IsNullOrWhiteSpace(Model.AiInsight))
+{
+    <div class="card border-primary mb-4">
+        <div class="card-header bg-primary bg-opacity-10 d-flex align-items-center gap-2">
+            <i class="bi bi-robot text-primary"></i>
+            <strong>ملخص وتوصيات الذكاء الاصطناعي</strong>
+            <span class="badge bg-primary ms-auto">AI</span>
+        </div>
+        <div class="card-body">
+            <div style="white-space:pre-line;">@Model.AiInsight</div>
+        </div>
+    </div>
+}
+else if (!Model.AiEnabled)
+{
+    <div class="alert alert-light border d-flex align-items-center gap-2 mb-4">
+        <i class="bi bi-robot text-muted"></i>
+        <span>يمكن تفعيل ملخص وتوصيات الذكاء الاصطناعي التلقائية من <a asp-controller="Settings" asp-action="Index">الإعدادات ← المساعد الذكي (AI)</a>.</span>
+    </div>
+}
+else if (!string.IsNullOrWhiteSpace(Model.AiUnavailableReason))
+{
+    <div class="alert alert-warning d-flex align-items-center gap-2 mb-4">
+        <i class="bi bi-exclamation-triangle"></i>
+        <span>تعذّر إنشاء ملخص الذكاء الاصطناعي: @Model.AiUnavailableReason</span>
+    </div>
+}
+
+<ul class="nav nav-tabs mb-3" role="tablist">
+    <li class="nav-item"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#forecast"><i class="bi bi-graph-up-arrow"></i> التنبؤ بالطلب</button></li>
+    <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#pricing"><i class="bi bi-tags"></i> التسعير الذكي</button></li>
+    <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#employees"><i class="bi bi-person-badge"></i> أداء الموظفين</button></li>
+    <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#basket"><i class="bi bi-basket"></i> تحليل سلة الشراء</button></li>
+    <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#suppliers"><i class="bi bi-truck"></i> مقارنة أسعار الموردين</button></li>
+</ul>
+
+<div class="tab-content">
+
+    @* ============================= 1) Demand Forecasting ============================= *@
+    <div class="tab-pane fade show active" id="forecast">
+        <div class="card">
+            <div class="card-header">
+                توقّع الطلب بناءً على تاريخ المبيعات (@Model.DemandForecast.Count منتج) — يأخذ في الاعتبار نمط الأيام (أسبوعي) واتجاه الطلب الأخير، وليس مجرد متوسط بسيط.
+            </div>
+            <div class="card-body" style="max-height:600px;overflow-y:auto;">
+                <table class="table table-sm table-hover align-middle">
+                    <thead>
+                        <tr>
+                            <th>المنتج</th><th>الصنف</th><th>المخزون الحالي</th>
+                            <th>متوسط يومي (بسيط)</th><th>الاتجاه</th>
+                            <th>توقّع 7 أيام</th><th>توقّع 30 يوم</th>
+                            <th>أيام حتى النفاد</th><th>الثقة</th><th>الإجراء المقترح</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                    @foreach (var r in Model.DemandForecast)
+                    {
+                        <tr class="@(r.DaysUntilStockout is <= 3 ? "table-danger" : r.DaysUntilStockout is <= 14 ? "table-warning" : "")">
+                            <td>@r.ProductName</td>
+                            <td>@r.CategoryName</td>
+                            <td>@r.CurrentStock.ToString("0.##")</td>
+                            <td>@r.FlatAvgDailySales.ToString("0.##")</td>
+                            <td>
+                                @if (r.TrendPercent > 5)
+                                {
+                                    <span class="text-success"><i class="bi bi-arrow-up-right"></i> +@r.TrendPercent.ToString("0.#")%</span>
+                                }
+                                else if (r.TrendPercent < -5)
+                                {
+                                    <span class="text-danger"><i class="bi bi-arrow-down-right"></i> @r.TrendPercent.ToString("0.#")%</span>
+                                }
+                                else
+                                {
+                                    <span class="text-muted"><i class="bi bi-arrow-right"></i> @r.TrendPercent.ToString("0.#")%</span>
+                                }
+                            </td>
+                            <td>@r.ForecastNext7Days.ToString("0.##")</td>
+                            <td>@r.ForecastNext30Days.ToString("0.##")</td>
+                            <td>@(r.DaysUntilStockout?.ToString() ?? "-")</td>
+                            <td><span class="badge bg-secondary">@r.Confidence</span></td>
+                            <td class="small">@r.RecommendedAction</td>
+                        </tr>
+                    }
+                    @if (!Model.DemandForecast.Any())
+                    {
+                        <tr><td colspan="10" class="text-muted text-center">لا توجد بيانات كافية</td></tr>
+                    }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    @* ============================= 2) Smart Pricing ============================= *@
+    <div class="tab-pane fade" id="pricing">
+        <div class="card">
+            <div class="card-header">
+                تنبيهات التسعير — منتجات تُباع بخسارة أو بهامش ربح ضعيف (@Model.PricingAlerts.Count تنبيه)
+            </div>
+            <div class="card-body" style="max-height:600px;overflow-y:auto;">
+                <table class="table table-sm table-hover align-middle">
+                    <thead>
+                        <tr>
+                            <th>المنتج</th><th>الصنف</th><th>سعر الشراء</th><th>سعر البيع</th>
+                            <th>الهامش</th><th>نسبة الهامش</th><th>الحالة</th>
+                            <th>السعر المقترح</th><th>ملاحظة</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                    @foreach (var r in Model.PricingAlerts)
+                    {
+                        <tr class="@(r.Status == PricingHealthStatus.Loss ? "table-danger" : "table-warning")">
+                            <td>@r.ProductName</td>
+                            <td>@r.CategoryName</td>
+                            <td>@r.PurchasePrice.ToString("N2")</td>
+                            <td>@r.SellingPrice.ToString("N2")</td>
+                            <td>@r.MarginAmount.ToString("N2")</td>
+                            <td>@r.MarginPercent.ToString("0.#")%</td>
+                            <td>
+                                @if (r.Status == PricingHealthStatus.Loss)
+                                {
+                                    <span class="badge bg-danger">بيع بخسارة</span>
+                                }
+                                else
+                                {
+                                    <span class="badge bg-warning text-dark">هامش ضعيف</span>
+                                }
+                            </td>
+                            <td class="fw-bold">@r.SuggestedSellingPrice.ToString("N2")</td>
+                            <td class="small">@r.Message</td>
+                        </tr>
+                    }
+                    @if (!Model.PricingAlerts.Any())
+                    {
+                        <tr><td colspan="9" class="text-muted text-center">لا توجد تنبيهات تسعير حاليًا — جميع المنتجات بهامش ربح جيد 👍</td></tr>
+                    }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    @* ============================= 3) Employee performance ============================= *@
+    <div class="tab-pane fade" id="employees">
+        <div class="card">
+            <div class="card-header">
+                أداء الموظفين (الكاشيرات) — المبيعات، سرعة إغلاق الشيفت، فروقات الصندوق والجرد
+            </div>
+            <div class="card-body" style="max-height:600px;overflow-y:auto;">
+                <table class="table table-sm table-hover align-middle">
+                    <thead>
+                        <tr>
+                            <th>الموظف</th><th>عدد الفواتير</th><th>إجمالي المبيعات</th><th>متوسط الفاتورة</th>
+                            <th>عدد الشيفتات</th><th>متوسط مدة الشيفت (د)</th><th>متوسط تأخير الإغلاق (د)</th>
+                            <th>متوسط فرق الصندوق</th><th>تعديلات المخزون</th><th>التقييم</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                    @foreach (var r in Model.EmployeePerformance)
+                    {
+                        <tr>
+                            <td>@r.CashierName</td>
+                            <td>@r.InvoiceCount</td>
+                            <td>@r.TotalSales.ToString("N2")</td>
+                            <td>@r.AverageInvoiceValue.ToString("N2")</td>
+                            <td>@r.ShiftsCount</td>
+                            <td>@(r.AverageShiftDurationMinutes?.ToString("N0") ?? "-")</td>
+                            <td>@(r.AverageShiftCloseDelayMinutes?.ToString("N0") ?? "-")</td>
+                            <td>@(r.AverageCashVariance?.ToString("N2") ?? "-")</td>
+                            <td>@r.InventoryAdjustmentCount</td>
+                            <td>
+                                <div class="progress" style="height:18px;min-width:90px;">
+                                    <div class="progress-bar @(r.PerformanceScore >= 70 ? "bg-success" : r.PerformanceScore >= 40 ? "bg-warning" : "bg-danger")"
+                                         role="progressbar" style="width:@r.PerformanceScore.ToString("0")%;">
+                                        @r.PerformanceScore.ToString("0.#")
+                                    </div>
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                    @if (!Model.EmployeePerformance.Any())
+                    {
+                        <tr><td colspan="10" class="text-muted text-center">لا توجد بيانات في هذه الفترة</td></tr>
+                    }
+                    </tbody>
+                </table>
+                <div class="small text-muted mt-2">
+                    التقييم نسبي بين الموظفين خلال هذه الفترة فقط (وليس مقياسًا مطلقًا) ويجمع بين: حجم المبيعات (40%)، دقة الصندوق (25%)، سرعة الإغلاق (20%)، دقة الجرد (15%).
+                </div>
+            </div>
+        </div>
+    </div>
+
+    @* ============================= 4) Market Basket Analysis ============================= *@
+    <div class="tab-pane fade" id="basket">
+        <div class="card">
+            <div class="card-header">
+                المنتجات التي تُشترى معًا (@Model.MarketBasket.Count زوج) — استخدمها لترتيب الرفوف أو لعمل عروض مجمّعة
+            </div>
+            <div class="card-body" style="max-height:600px;overflow-y:auto;">
+                <table class="table table-sm table-hover align-middle">
+                    <thead>
+                        <tr>
+                            <th>المنتج الأول</th><th>المنتج الثاني</th>
+                            <th>عدد الفواتير المشتركة</th><th>الدعم (Support)</th>
+                            <th>الثقة (Confidence)</th><th>قوة الارتباط (Lift)</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                    @foreach (var r in Model.MarketBasket)
+                    {
+                        <tr>
+                            <td>@r.ProductAName</td>
+                            <td>@r.ProductBName</td>
+                            <td>@r.CoOccurrenceCount</td>
+                            <td>@r.SupportPercent.ToString("0.##")%</td>
+                            <td>@r.ConfidencePercent.ToString("0.#")%</td>
+                            <td>
+                                <span class="badge @(r.LiftScore >= 1.5m ? "bg-success" : r.LiftScore >= 1 ? "bg-secondary" : "bg-light text-dark")">
+                                    @r.LiftScore.ToString("0.##")x
+                                </span>
+                            </td>
+                        </tr>
+                    }
+                    @if (!Model.MarketBasket.Any())
+                    {
+                        <tr><td colspan="6" class="text-muted text-center">لا توجد بيانات كافية عن هذه الفترة (تحتاج فواتير تحتوي أكثر من منتج)</td></tr>
+                    }
+                    </tbody>
+                </table>
+                <div class="small text-muted mt-2">
+                    الثقة: من بين فواتير المنتج الأول، النسبة التي تحتوي أيضًا المنتج الثاني. قوة الارتباط (Lift) أكبر من 1 تعني أن المنتجين يُشتريان معًا أكثر مما تتوقعه الصدفة.
+                </div>
+            </div>
+        </div>
+    </div>
+
+    @* ============================= 5) Supplier Price Comparison ============================= *@
+    <div class="tab-pane fade" id="suppliers">
+
+        @if (Model.SupplierComparison.SwitchOpportunities.Any())
+        {
+            <div class="card mb-3 border-warning">
+                <div class="card-header bg-warning bg-opacity-25">
+                    <i class="bi bi-lightbulb"></i> فرص توفير — منتجات بيتم شراؤها حاليًا بسعر أعلى من أرخص مورد متاح (@Model.SupplierComparison.SwitchOpportunities.Count)
+                </div>
+                <div class="card-body" style="max-height:350px;overflow-y:auto;">
+                    <table class="table table-sm table-hover align-middle">
+                        <thead>
+                            <tr>
+                                <th>المنتج</th><th>المورد الحالي</th><th>السعر الحالي</th>
+                                <th>الأرخص</th><th>سعره</th><th>نسبة التوفير</th>
+                                <th>الكمية المشتراة مؤخرًا</th><th>التوفير المقدّر</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                        @foreach (var o in Model.SupplierComparison.SwitchOpportunities)
+                        {
+                            <tr>
+                                <td>@o.ProductName <span class="text-muted small">(@o.CategoryName)</span></td>
+                                <td>@o.CurrentSupplierName</td>
+                                <td>@o.CurrentUnitPrice.ToString("N2")</td>
+                                <td class="text-success fw-bold">@o.CheapestSupplierName</td>
+                                <td>@o.CheapestUnitPrice.ToString("N2")</td>
+                                <td><span class="badge bg-success">@o.SavingsPercent.ToString("0.#")%</span></td>
+                                <td>@o.RecentQuantityFromCurrentSupplier.ToString("0.##")</td>
+                                <td class="fw-bold text-success">@o.EstimatedRecentSavings.ToString("N2")</td>
+                            </tr>
+                        }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        }
+
+        <div class="card">
+            <div class="card-header">
+                كل أسعار الموردين لكل منتج (آخر 180 يومًا) — الأرخص لكل منتج مُعلَّم بعلامة ✓
+            </div>
+            <div class="card-body" style="max-height:600px;overflow-y:auto;">
+                <table class="table table-sm table-hover align-middle">
+                    <thead>
+                        <tr>
+                            <th>المنتج</th><th>الصنف</th><th>المورد</th>
+                            <th>آخر سعر</th><th>متوسط السعر</th><th>آخر شراء</th>
+                            <th>عدد مرات الشراء</th><th>الكمية الإجمالية</th><th></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                    @foreach (var r in Model.SupplierComparison.Rows)
+                    {
+                        <tr class="@(r.IsCheapest ? "table-success" : "")">
+                            <td>@r.ProductName</td>
+                            <td>@r.CategoryName</td>
+                            <td>@r.SupplierName @(r.IsPreferredSupplier ? "⭐" : "")</td>
+                            <td class="fw-bold">@r.LastUnitPrice.ToString("N2")</td>
+                            <td>@r.AverageUnitPrice.ToString("N2")</td>
+                            <td>@r.LastPurchaseDate.ToString("yyyy-MM-dd")</td>
+                            <td>@r.PurchaseCount</td>
+                            <td>@r.TotalQuantityPurchased.ToString("0.##")</td>
+                            <td>@(r.IsCheapest ? "✅ الأرخص" : "")</td>
+                        </tr>
+                    }
+                    @if (!Model.SupplierComparison.Rows.Any())
+                    {
+                        <tr><td colspan="9" class="text-muted text-center">لا توجد بيانات مشتريات كافية خلال آخر 180 يومًا</td></tr>
+                    }
+                    </tbody>
+                </table>
+                <div class="small text-muted mt-2">
+                    الأسعار مُطبَّعة لسعر الوحدة الأساسية (مثلًا لو مورد بيبيع بالكرتونة ومورد تاني بالقطعة، بيتم توحيد المقارنة على نفس الأساس). ⭐ = المورد المفضّل المحدد للمنتج من شاشة المنتجات.
+                </div>
+            </div>
+        </div>
+    </div>
+
+</div>

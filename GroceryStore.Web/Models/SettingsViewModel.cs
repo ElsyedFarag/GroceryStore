@@ -1,4 +1,5 @@
 using GroceryStore.Application.DTOs;
+using GroceryStore.Application.Interfaces;
 
 namespace GroceryStore.Web.Models;
 
@@ -13,4 +14,12 @@ public class SettingsViewModel
 
     /// <summary>Whether a Google Drive account is currently connected for cloud backup.</summary>
     public bool GoogleDriveConnected { get; set; }
+
+    /// <summary>Current subscription/trial/activation status for this install, shown read-only
+    /// in a settings card — actual enforcement lives in LicenseGateMiddleware, this is purely
+    /// informational so the store owner knows where they stand without guessing.</summary>
+    public required LicenseStatus LicenseStatus { get; set; }
+
+    /// <summary>Shown alongside the status so the owner can quote it to the seller for support/renewal.</summary>
+    public string HardwareId { get; set; } = string.Empty;
 }

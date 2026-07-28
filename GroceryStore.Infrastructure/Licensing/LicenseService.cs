@@ -67,12 +67,12 @@ public sealed class LicenseService : ILicenseService
             return new LicenseStatus(LicenseState.Invalid, null, null);
 
         if (token.LicenseExpiresAtUtc is { } licExp && licExp < DateTime.UtcNow)
-            return new LicenseStatus(LicenseState.Expired, token.CustomerName, token.LicenseExpiresAtUtc);
+            return new LicenseStatus(LicenseState.Expired, token.CustomerName, token.LicenseExpiresAtUtc, token.IsTrial);
 
         if (token.TokenValidUntilUtc < DateTime.UtcNow)
-            return new LicenseStatus(LicenseState.NeedsOnlineRefresh, token.CustomerName, token.LicenseExpiresAtUtc);
+            return new LicenseStatus(LicenseState.NeedsOnlineRefresh, token.CustomerName, token.LicenseExpiresAtUtc, token.IsTrial);
 
-        return new LicenseStatus(LicenseState.Valid, token.CustomerName, token.LicenseExpiresAtUtc);
+        return new LicenseStatus(LicenseState.Valid, token.CustomerName, token.LicenseExpiresAtUtc, token.IsTrial);
     }
 
     public async Task<(bool Success, string? Error)> ActivateAsync(string licenseKey, CancellationToken ct = default)
@@ -99,6 +99,33 @@ public sealed class LicenseService : ILicenseService
         catch (Exception ex)
         {
             _logger.LogWarning(ex, "License activation failed (likely no internet connection).");
+            return (false, "no_connection");
+        }
+    }
+
+    public async Task<(bool Success, string? Error)> StartTrialAsync(CancellationToken ct = default)
+    {
+        try
+        {
+            var client = _httpClientFactory.CreateClient(nameof(LicenseService));
+            var response = await client.PostAsJsonAsync($"{_options.ServerUrl.TrimEnd('/')}/api/trial/start",
+                new { hardwareId = GetHardwareId() }, ct);
+
+            if (!response.IsSuccessStatusCode)
+                return (false, await MapErrorAsync(response, ct));
+
+            var raw = await response.Content.ReadFromJsonAsync<RawToken>(cancellationToken: ct);
+            if (raw is null) return (false, "server_error");
+
+            if (!TryVerifyAndParse(raw, out var token) || token is null)
+                return (false, "server_error");
+
+            await File.WriteAllTextAsync(_licenseFilePath, JsonSerializer.Serialize(raw), ct);
+            return (true, null);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Trial start failed (likely no internet connection).");
             return (false, "no_connection");
         }
     }
@@ -200,5 +227,6 @@ public sealed class LicenseService : ILicenseService
         string CustomerName,
         DateTime IssuedAtUtc,
         DateTime? LicenseExpiresAtUtc,
-        DateTime TokenValidUntilUtc);
+        DateTime TokenValidUntilUtc,
+        bool IsTrial = false);
 }

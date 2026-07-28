@@ -17,6 +17,10 @@ public class LocalFileStorageService : IFileStorageService
         ".jpg", ".jpeg", ".png", ".gif", ".webp"
     };
 
+    // Product photos never need to be huge; this also caps how much disk/memory a single
+    // upload can consume regardless of what the browser/client claims the file's size is.
+    private const long MaxFileSizeBytes = 5 * 1024 * 1024; // 5 MB
+
     public LocalFileStorageService(string webRootPath, ILogger<LocalFileStorageService> logger)
     {
         _webRootPath = webRootPath;
@@ -27,16 +31,35 @@ public class LocalFileStorageService : IFileStorageService
     {
         var extension = Path.GetExtension(originalFileName);
         if (!AllowedExtensions.Contains(extension))
-            throw new InvalidOperationException($"File type '{extension}' is not allowed. Allowed types: {string.Join(", ", AllowedExtensions)}");
+            throw new InvalidOperationException($"نوع الملف '{extension}' غير مسموح به. الأنواع المسموحة: {string.Join(", ", AllowedExtensions)}");
 
         var fileName = $"{Guid.NewGuid():N}{extension}";
         var folderPath = Path.Combine(_webRootPath, "uploads", subFolder);
         Directory.CreateDirectory(folderPath);
 
         var fullPath = Path.Combine(folderPath, fileName);
-        await using (var fileStream = new FileStream(fullPath, FileMode.Create))
+        try
         {
-            await content.CopyToAsync(fileStream, ct);
+            await using (var fileStream = new FileStream(fullPath, FileMode.Create))
+            {
+                var buffer = new byte[81920];
+                long totalRead = 0;
+                int read;
+                while ((read = await content.ReadAsync(buffer, ct)) > 0)
+                {
+                    totalRead += read;
+                    if (totalRead > MaxFileSizeBytes)
+                        throw new InvalidOperationException($"حجم الملف يتجاوز الحد الأقصى المسموح به ({MaxFileSizeBytes / (1024 * 1024)} ميجابايت).");
+
+                    await fileStream.WriteAsync(buffer.AsMemory(0, read), ct);
+                }
+            }
+        }
+        catch
+        {
+            if (File.Exists(fullPath))
+                File.Delete(fullPath); // don't leave a truncated/partial file behind
+            throw;
         }
 
         _logger.LogInformation("Saved uploaded file to {Path}", fullPath);

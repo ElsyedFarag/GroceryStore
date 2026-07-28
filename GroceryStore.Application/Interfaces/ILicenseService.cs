@@ -16,7 +16,7 @@ public enum LicenseState
     Invalid
 }
 
-public record LicenseStatus(LicenseState State, string? CustomerName, DateTime? LicenseExpiresAtUtc);
+public record LicenseStatus(LicenseState State, string? CustomerName, DateTime? LicenseExpiresAtUtc, bool IsTrial = false);
 
 /// <summary>
 /// Client-side gatekeeper for the per-install activation system. Implemented in
@@ -31,6 +31,12 @@ public interface ILicenseService
     /// <summary>Activates this machine with a license key the customer received from the
     /// seller. Requires internet. Persists a signed token locally on success.</summary>
     Task<(bool Success, string? Error)> ActivateAsync(string licenseKey, CancellationToken ct = default);
+
+    /// <summary>Requests a 30-day free trial for this machine — no license key needed. Requires
+    /// internet (the license server is the only thing that can tell whether this exact hardware
+    /// id has already had a trial, which is what stops "reinstall for a new trial"). Persists a
+    /// signed token locally on success, exactly like ActivateAsync.</summary>
+    Task<(bool Success, string? Error)> StartTrialAsync(CancellationToken ct = default);
 
     /// <summary>Best-effort background refresh against the license server (extends the
     /// rolling offline-validity window). Safe to call even with no internet — fails silently.</summary>

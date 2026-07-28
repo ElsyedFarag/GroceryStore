@@ -60,6 +60,14 @@ public static class DependencyInjection
         services.AddHttpClient(nameof(WhatsAppCloudApiService), client => client.Timeout = TimeSpan.FromSeconds(30));
         services.AddScoped<IWhatsAppService, WhatsAppCloudApiService>();
 
+        // "Ai" section of appsettings.json — edited live from the Settings screen (المساعد الذكي tab).
+        // Connects the Inventory Assistant's chat to an external AI/LLM provider (OpenAI, Anthropic,
+        // or any OpenAI-compatible endpoint); disabled by default, in which case (and on any call
+        // failure) InventoryAssistantService falls back to its built-in offline rule-based answers.
+        services.AddOptions<AiOptions>().BindConfiguration("Ai");
+        services.AddHttpClient(nameof(GroceryStore.Infrastructure.Ai.AiChatClient), client => client.Timeout = TimeSpan.FromSeconds(60));
+        services.AddScoped<IAiChatClient, GroceryStore.Infrastructure.Ai.AiChatClient>();
+
         // Optional: use a nicer Arabic typeface (e.g. Cairo, matching the web UI) for exported
         // PDFs instead of the "Tahoma" default. Drop the .ttf files under wwwroot/fonts and
         // uncomment below (see wwwroot/fonts/README.md for where to get them):

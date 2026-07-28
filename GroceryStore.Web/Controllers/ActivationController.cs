@@ -28,6 +28,7 @@ public class ActivationController : Controller
         {
             HardwareId = _licenseService.GetHardwareId(),
             State = status.State,
+            IsTrial = status.IsTrial,
             // Pre-check for a machine that already accepted once (e.g. re-activating an
             // expired key) — the full text is still shown, it just doesn't block the form again.
             EulaAccepted = _eulaService.IsAccepted()
@@ -73,6 +74,35 @@ public class ActivationController : Controller
             "already_activated_elsewhere" => "هذا المفتاح مفعّل بالفعل على جهاز آخر. لنقل الترخيص لجهاز جديد تواصل مع البائع.",
             "no_connection" => "تعذر الاتصال بسيرفر التفعيل. تأكد من اتصال الإنترنت وحاول مرة أخرى.",
             _ => "حدث خطأ أثناء التفعيل. حاول مرة أخرى أو تواصل مع البائع."
+        };
+        return View("Index", model);
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> StartTrial(ActivationViewModel model, CancellationToken ct)
+    {
+        model.HardwareId = _licenseService.GetHardwareId();
+        model.State = LicenseState.Invalid;
+
+        if (!model.EulaAccepted && !_eulaService.IsAccepted())
+        {
+            model.ErrorMessage = "يجب قراءة اتفاقية ترخيص المستخدم النهائي والموافقة عليها قبل المتابعة.";
+            return View("Index", model);
+        }
+
+        if (!_eulaService.IsAccepted())
+            await _eulaService.AcceptAsync(ct);
+
+        var (success, error) = await _licenseService.StartTrialAsync(ct);
+        if (success)
+            return RedirectToAction("Index", "Home");
+
+        model.ErrorMessage = error switch
+        {
+            "trial_already_used" => "تم استخدام الفترة التجريبية المجانية على هذا الجهاز من قبل. أدخل مفتاح ترخيص للمتابعة.",
+            "no_connection" => "تعذر الاتصال بسيرفر التفعيل لبدء الفترة التجريبية. تأكد من اتصال الإنترنت وحاول مرة أخرى.",
+            _ => "تعذر بدء الفترة التجريبية. حاول مرة أخرى أو تواصل مع البائع."
         };
         return View("Index", model);
     }

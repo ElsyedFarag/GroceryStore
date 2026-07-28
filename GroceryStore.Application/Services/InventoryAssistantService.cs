@@ -8,9 +8,13 @@ using Microsoft.EntityFrameworkCore;
 namespace GroceryStore.Application.Services;
 
 /// <summary>
-/// Implements the AI Inventory Assistant using only rules and basic statistics computed over the
-/// store's own data (no external AI/LLM call, no API key). See IInventoryAssistantService for the
-/// design rationale.
+/// Implements the AI Inventory Assistant. Reorder suggestions and anomaly detection always run on
+/// rules/basic statistics computed over the store's own data — that stays fully offline and needs
+/// no API key. The free-text chat (AskAsync), however, can optionally be answered by an external
+/// AI/LLM provider (OpenAI, Anthropic, or any OpenAI-compatible endpoint — see IAiChatClient /
+/// AiOptions), grounded on a snapshot of the same store data so its answers stay factual. When the
+/// AI connection is disabled in Settings, not configured, or fails for any reason, AskAsync falls
+/// back to the original offline keyword-matching logic, so the assistant always keeps working.
 /// </summary>
 public class InventoryAssistantService : IInventoryAssistantService
 {
@@ -24,10 +28,12 @@ public class InventoryAssistantService : IInventoryAssistantService
     private const int AnomalyHistoryDays = 90;
 
     private readonly IUnitOfWork _uow;
+    private readonly IAiChatClient? _aiChatClient;
 
-    public InventoryAssistantService(IUnitOfWork uow)
+    public InventoryAssistantService(IUnitOfWork uow, IAiChatClient? aiChatClient = null)
     {
         _uow = uow;
+        _aiChatClient = aiChatClient;
     }
 
     public async Task<AssistantDashboardDto> GetDashboardAsync(CancellationToken ct = default)
@@ -229,6 +235,15 @@ public class InventoryAssistantService : IInventoryAssistantService
                 Array.Empty<AssistantChatRowDto>());
         }
 
+        if (_aiChatClient is { IsEnabled: true })
+        {
+            var aiReply = await TryAskAiAsync(text, ct);
+            if (aiReply is not null)
+                return aiReply;
+            // Falls through to the offline rule-based logic below on any AI failure (disabled
+            // mid-request, network error, provider error, etc.) so the user still gets an answer.
+        }
+
         if (ContainsAny(text, "منخفض", "نقص", "قليل", "low stock", "shortage"))
             return await BuildLowStockReplyAsync(ct);
 
@@ -346,6 +361,104 @@ public class InventoryAssistantService : IInventoryAssistantService
 
         var rows = matches.Select(p => new AssistantChatRowDto(p.Name, p.Category?.Name ?? "-", $"{p.CurrentStock:0.##}")).ToList();
         return new AssistantChatResponseDto("وجدت هذه المنتجات المطابقة:", "product_lookup", rows);
+    }
+
+    /// <summary>
+    /// Answers a free-text question via the external AI provider, grounded on a snapshot of the
+    /// store's current inventory data (built the same way the offline replies above are, so the
+    /// numbers are always consistent between the two modes). Returns null on any failure so the
+    /// caller falls back to the offline logic instead of showing an error for what should be a
+    /// transparent degrade.
+    /// </summary>
+    private async Task<AssistantChatResponseDto?> TryAskAiAsync(string text, CancellationToken ct)
+    {
+        if (_aiChatClient is null)
+            return null;
+
+        var systemPrompt = await BuildAiSystemPromptAsync(ct);
+        var result = await _aiChatClient.CompleteAsync(systemPrompt, text, ct);
+
+        return result.Succeeded && !string.IsNullOrWhiteSpace(result.Data)
+            ? new AssistantChatResponseDto(result.Data!, "ai", Array.Empty<AssistantChatRowDto>())
+            : null;
+    }
+
+    /// <summary>Builds the system prompt handed to the external AI provider: behaviour instructions
+    /// plus a compact snapshot of the same data the offline rule-based replies are computed from.</summary>
+    private async Task<string> BuildAiSystemPromptAsync(CancellationToken ct)
+    {
+        var dashboard = await GetDashboardAsync(ct);
+        var reorderSuggestions = await GetReorderSuggestionsAsync(ct);
+        var anomalies = await GetAnomaliesAsync(ct);
+
+        var lowStockProducts = await _uow.Products.Query()
+            .Where(p => p.IsActive && p.CurrentStock <= p.MinimumStock)
+            .OrderBy(p => p.Name)
+            .Select(p => new { p.Name, p.CurrentStock, p.MinimumStock })
+            .Take(30)
+            .ToListAsync(ct);
+
+        var expiring = (await _uow.Products.Query()
+                .Where(p => p.IsActive && p.ExpiryDate != null)
+                .Select(p => new { p.Name, p.ExpiryDate, p.IsExpired, p.IsNearExpiry })
+                .ToListAsync(ct))
+            .Where(p => p.IsExpired || p.IsNearExpiry)
+            .OrderBy(p => p.ExpiryDate)
+            .Take(30)
+            .ToList();
+
+        var sb = new System.Text.StringBuilder();
+        sb.AppendLine("أنت \"المساعد الذكي للمخزون\" داخل نظام إدارة محل بقالة. مهمتك الإجابة عن أسئلة صاحب المحل");
+        sb.AppendLine("أو موظفيه عن حالة المخزون بالاعتماد فقط على البيانات المرفقة أدناه (وهي أحدث بيانات حقيقية من قاعدة البيانات).");
+        sb.AppendLine("التزم بما يلي:");
+        sb.AppendLine("- أجب دائمًا باللغة العربية، بإيجاز ووضوح، وبنبرة عملية مباشرة.");
+        sb.AppendLine("- استخدم فقط الأرقام والأسماء الموجودة في البيانات أدناه؛ لا تختلق منتجات أو أرقامًا غير موجودة.");
+        sb.AppendLine("- إن لم تكفِ البيانات المرفقة للإجابة، وضّح ذلك واقترح أين يمكن للمستخدم إيجاد التفاصيل داخل النظام (صفحات المخزون/المنتجات/التقارير).");
+        sb.AppendLine("- لا تقدّم نصائح طبية أو قانونية أو مالية خارج نطاق إدارة المخزون.");
+        sb.AppendLine();
+        sb.AppendLine("=== ملخص لوحة المتابعة ===");
+        sb.AppendLine($"عدد المنتجات دون الحد الأدنى: {dashboard.LowStockCount}");
+        sb.AppendLine($"عدد المنتجات القريبة من انتهاء الصلاحية: {dashboard.NearExpiryCount}");
+        sb.AppendLine($"عدد المنتجات منتهية الصلاحية: {dashboard.ExpiredCount}");
+        sb.AppendLine($"عدد الحركات غير المعتادة (آخر {AnomalyHistoryDays} يومًا): {dashboard.AnomalyCount}");
+        sb.AppendLine($"عدد مقترحات إعادة الطلب: {dashboard.ReorderSuggestionsCount}");
+        sb.AppendLine($"القيمة التقديرية الإجمالية للمخزون (بسعر الشراء): {dashboard.TotalInventoryValue:0.##}");
+
+        sb.AppendLine();
+        sb.AppendLine("=== منتجات دون الحد الأدنى للمخزون (حتى 30) ===");
+        if (lowStockProducts.Count == 0)
+            sb.AppendLine("لا يوجد.");
+        else
+            foreach (var p in lowStockProducts)
+                sb.AppendLine($"- {p.Name}: المخزون الحالي {p.CurrentStock:0.##}، الحد الأدنى {p.MinimumStock:0.##}");
+
+        sb.AppendLine();
+        sb.AppendLine("=== مقترحات إعادة الطلب (حتى 20، الأعلى أولوية أولًا) ===");
+        if (reorderSuggestions.Count == 0)
+            sb.AppendLine("لا يوجد.");
+        else
+            foreach (var s in reorderSuggestions.Take(20))
+                sb.AppendLine($"- {s.ProductName}: أولوية {s.Urgency}، المخزون الحالي {s.CurrentStock:0.##}، الكمية المقترحة للطلب {s.SuggestedReorderQty:0.##}" +
+                    (s.DaysUntilStockout is not null ? $"، أيام متبقية قبل النفاد ~{s.DaysUntilStockout}" : "") +
+                    (s.SupplierName is not null ? $"، المورد المفضّل: {s.SupplierName}" : ""));
+
+        sb.AppendLine();
+        sb.AppendLine("=== حركات مخزون غير معتادة (آخر 20) ===");
+        if (anomalies.Count == 0)
+            sb.AppendLine("لا يوجد.");
+        else
+            foreach (var a in anomalies.Take(20))
+                sb.AppendLine($"- {a.ProductName} بتاريخ {a.Date:yyyy-MM-dd}: {a.AnomalyType} — {a.Description}");
+
+        sb.AppendLine();
+        sb.AppendLine("=== منتجات منتهية أو قريبة من الانتهاء (حتى 30) ===");
+        if (expiring.Count == 0)
+            sb.AppendLine("لا يوجد.");
+        else
+            foreach (var p in expiring)
+                sb.AppendLine($"- {p.Name}: {(p.IsExpired ? "منتهي الصلاحية" : "قريب من الانتهاء")} بتاريخ {p.ExpiryDate:yyyy-MM-dd}");
+
+        return sb.ToString();
     }
 
     private static AssistantChatResponseDto BuildHelpReply(string? prefix = null)

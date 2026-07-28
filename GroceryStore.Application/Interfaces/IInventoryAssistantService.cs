@@ -3,9 +3,12 @@ using GroceryStore.Application.DTOs;
 namespace GroceryStore.Application.Interfaces;
 
 /// <summary>
-/// Rule-based / statistical "AI Inventory Assistant". Deliberately has no external AI/LLM dependency:
-/// every answer is derived from the store's own data (sales history, stock levels, adjustment history)
-/// using simple thresholds and keyword matching, so it works fully offline with no API key.
+/// "AI Inventory Assistant". Reorder suggestions and anomaly detection always run on rules/basic
+/// statistics computed over the store's own data (sales history, stock levels, adjustment history),
+/// so they work fully offline with no API key. AskAsync can optionally be answered by an external
+/// AI/LLM provider (OpenAI, Anthropic, or any OpenAI-compatible endpoint — configured in Settings,
+/// see IAiChatClient/AiOptions) for more natural, flexible free-text answers; when that's disabled
+/// or unavailable, AskAsync falls back to offline keyword-based matching over the same data.
 /// </summary>
 public interface IInventoryAssistantService
 {
