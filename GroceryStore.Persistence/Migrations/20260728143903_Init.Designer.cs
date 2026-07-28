@@ -11,8 +11,8 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 namespace GroceryStore.Persistence.Migrations
 {
     [DbContext(typeof(GroceryStoreDbContext))]
-    [Migration("20260723050052_AddProductUnitsAndConversionFactors")]
-    partial class AddProductUnitsAndConversionFactors
+    [Migration("20260728143903_Init")]
+    partial class Init
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -637,6 +637,7 @@ namespace GroceryStore.Persistence.Migrations
                         .HasColumnType("TEXT");
 
                     b.Property<decimal>("CurrentStock")
+                        .IsConcurrencyToken()
                         .HasColumnType("decimal(18,3)");
 
                     b.Property<string>("Description")
@@ -657,6 +658,9 @@ namespace GroceryStore.Persistence.Migrations
                         .HasColumnType("INTEGER");
 
                     b.Property<bool>("IsSoldByWeight")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("IsTaxable")
                         .HasColumnType("INTEGER");
 
                     b.Property<decimal>("MinimumStock")
@@ -1017,6 +1021,12 @@ namespace GroceryStore.Persistence.Migrations
                     b.Property<decimal>("Discount")
                         .HasColumnType("decimal(18,2)");
 
+                    b.Property<int>("EInvoiceStatus")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("EInvoiceUuid")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("InvoiceNumber")
                         .IsRequired()
                         .HasMaxLength(50)
@@ -1043,6 +1053,9 @@ namespace GroceryStore.Persistence.Migrations
 
                     b.Property<decimal>("SubTotal")
                         .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal>("TaxAmount")
+                        .HasColumnType("TEXT");
 
                     b.Property<decimal>("TotalAmount")
                         .HasColumnType("decimal(18,2)");

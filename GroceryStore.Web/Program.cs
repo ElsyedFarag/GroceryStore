@@ -285,6 +285,7 @@ using (var scope = app.Services.CreateScope())
     var db = scope.ServiceProvider.GetRequiredService<GroceryStoreDbContext>();
     await db.Database.MigrateAsync();
     await GroceryStoreDbContextSeeder.SeedAsync(scope.ServiceProvider);
+    await GroceryStoreCatalogSeeder.SeedAsync(scope.ServiceProvider);
 }
 
 if (!app.Environment.IsDevelopment())

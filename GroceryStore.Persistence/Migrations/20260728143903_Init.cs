@@ -33,6 +33,7 @@ namespace GroceryStore.Persistence.Migrations
                     FullName = table.Column<string>(type: "TEXT", nullable: false),
                     IsActive = table.Column<bool>(type: "INTEGER", nullable: false),
                     CreatedAt = table.Column<DateTime>(type: "TEXT", nullable: false),
+                    MustChangePassword = table.Column<bool>(type: "INTEGER", nullable: false),
                     UserName = table.Column<string>(type: "TEXT", maxLength: 256, nullable: true),
                     NormalizedUserName = table.Column<string>(type: "TEXT", maxLength: 256, nullable: true),
                     Email = table.Column<string>(type: "TEXT", maxLength: 256, nullable: true),
@@ -51,6 +52,27 @@ namespace GroceryStore.Persistence.Migrations
                 constraints: table =>
                 {
                     table.PrimaryKey("PK_AspNetUsers", x => x.Id);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "AuditLogs",
+                columns: table => new
+                {
+                    Id = table.Column<int>(type: "INTEGER", nullable: false)
+                        .Annotation("Sqlite:Autoincrement", true),
+                    Timestamp = table.Column<DateTime>(type: "TEXT", nullable: false),
+                    EntityName = table.Column<string>(type: "TEXT", maxLength: 100, nullable: false),
+                    EntityId = table.Column<int>(type: "INTEGER", nullable: false),
+                    EntityDisplayName = table.Column<string>(type: "TEXT", maxLength: 300, nullable: true),
+                    Action = table.Column<string>(type: "TEXT", maxLength: 20, nullable: false),
+                    Changes = table.Column<string>(type: "TEXT", nullable: true),
+                    UserId = table.Column<string>(type: "TEXT", maxLength: 450, nullable: true),
+                    UserName = table.Column<string>(type: "TEXT", maxLength: 200, nullable: true),
+                    IpAddress = table.Column<string>(type: "TEXT", maxLength: 64, nullable: true)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_AuditLogs", x => x.Id);
                 });
 
             migrationBuilder.CreateTable(
@@ -172,6 +194,40 @@ namespace GroceryStore.Persistence.Migrations
                 constraints: table =>
                 {
                     table.PrimaryKey("PK_Notifications", x => x.Id);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "OutboxMessages",
+                columns: table => new
+                {
+                    Id = table.Column<int>(type: "INTEGER", nullable: false)
+                        .Annotation("Sqlite:Autoincrement", true),
+                    Type = table.Column<string>(type: "TEXT", maxLength: 30, nullable: false),
+                    SalesInvoiceId = table.Column<int>(type: "INTEGER", nullable: false),
+                    Status = table.Column<string>(type: "TEXT", maxLength: 20, nullable: false),
+                    AttemptCount = table.Column<int>(type: "INTEGER", nullable: false),
+                    CreatedAtUtc = table.Column<DateTime>(type: "TEXT", nullable: false),
+                    LastAttemptAtUtc = table.Column<DateTime>(type: "TEXT", nullable: true),
+                    NextAttemptAtUtc = table.Column<DateTime>(type: "TEXT", nullable: false),
+                    LastError = table.Column<string>(type: "TEXT", maxLength: 1000, nullable: true)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_OutboxMessages", x => x.Id);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "RolePermissions",
+                columns: table => new
+                {
+                    Id = table.Column<int>(type: "INTEGER", nullable: false)
+                        .Annotation("Sqlite:Autoincrement", true),
+                    RoleName = table.Column<string>(type: "TEXT", maxLength: 64, nullable: false),
+                    Permission = table.Column<string>(type: "TEXT", maxLength: 128, nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_RolePermissions", x => x.Id);
                 });
 
             migrationBuilder.CreateTable(
@@ -512,6 +568,9 @@ namespace GroceryStore.Persistence.Migrations
                     ExpiryDate = table.Column<DateTime>(type: "TEXT", nullable: true),
                     ImagePath = table.Column<string>(type: "TEXT", maxLength: 500, nullable: true),
                     IsActive = table.Column<bool>(type: "INTEGER", nullable: false),
+                    IsTaxable = table.Column<bool>(type: "INTEGER", nullable: false),
+                    IsSoldByWeight = table.Column<bool>(type: "INTEGER", nullable: false),
+                    PreferredSupplierId = table.Column<int>(type: "INTEGER", nullable: true),
                     CreatedAt = table.Column<DateTime>(type: "TEXT", nullable: false),
                     CreatedBy = table.Column<string>(type: "TEXT", nullable: true),
                     UpdatedAt = table.Column<DateTime>(type: "TEXT", nullable: true),
@@ -527,6 +586,12 @@ namespace GroceryStore.Persistence.Migrations
                         principalTable: "Categories",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "FK_Products_Suppliers_PreferredSupplierId",
+                        column: x => x.PreferredSupplierId,
+                        principalTable: "Suppliers",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.SetNull);
                     table.ForeignKey(
                         name: "FK_Products_Units_UnitId",
                         column: x => x.UnitId,
@@ -546,10 +611,13 @@ namespace GroceryStore.Persistence.Migrations
                     Date = table.Column<DateTime>(type: "TEXT", nullable: false),
                     SubTotal = table.Column<decimal>(type: "decimal(18,2)", nullable: false),
                     Discount = table.Column<decimal>(type: "decimal(18,2)", nullable: false),
+                    TaxAmount = table.Column<decimal>(type: "TEXT", nullable: false),
                     TotalAmount = table.Column<decimal>(type: "decimal(18,2)", nullable: false),
                     PaidAmount = table.Column<decimal>(type: "decimal(18,2)", nullable: false),
                     PaymentMethod = table.Column<string>(type: "TEXT", maxLength: 20, nullable: false),
                     Status = table.Column<string>(type: "TEXT", maxLength: 20, nullable: false),
+                    EInvoiceStatus = table.Column<int>(type: "INTEGER", nullable: false),
+                    EInvoiceUuid = table.Column<string>(type: "TEXT", nullable: true),
                     CashierId = table.Column<string>(type: "TEXT", maxLength: 450, nullable: true),
                     ShiftId = table.Column<int>(type: "INTEGER", nullable: true),
                     CreatedAt = table.Column<DateTime>(type: "TEXT", nullable: false),
@@ -659,6 +727,67 @@ namespace GroceryStore.Persistence.Migrations
                 });
 
             migrationBuilder.CreateTable(
+                name: "ProductDiscounts",
+                columns: table => new
+                {
+                    Id = table.Column<int>(type: "INTEGER", nullable: false)
+                        .Annotation("Sqlite:Autoincrement", true),
+                    ProductId = table.Column<int>(type: "INTEGER", nullable: false),
+                    Type = table.Column<string>(type: "TEXT", maxLength: 20, nullable: false),
+                    Value = table.Column<decimal>(type: "decimal(18,2)", nullable: false),
+                    StartDate = table.Column<DateTime>(type: "TEXT", nullable: false),
+                    EndDate = table.Column<DateTime>(type: "TEXT", nullable: false),
+                    IsActive = table.Column<bool>(type: "INTEGER", nullable: false),
+                    Notes = table.Column<string>(type: "TEXT", maxLength: 500, nullable: true),
+                    CreatedAt = table.Column<DateTime>(type: "TEXT", nullable: false),
+                    CreatedBy = table.Column<string>(type: "TEXT", nullable: true),
+                    UpdatedAt = table.Column<DateTime>(type: "TEXT", nullable: true),
+                    UpdatedBy = table.Column<string>(type: "TEXT", nullable: true),
+                    IsDeleted = table.Column<bool>(type: "INTEGER", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_ProductDiscounts", x => x.Id);
+                    table.ForeignKey(
+                        name: "FK_ProductDiscounts_Products_ProductId",
+                        column: x => x.ProductId,
+                        principalTable: "Products",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Cascade);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "ProductUnits",
+                columns: table => new
+                {
+                    Id = table.Column<int>(type: "INTEGER", nullable: false)
+                        .Annotation("Sqlite:Autoincrement", true),
+                    ProductId = table.Column<int>(type: "INTEGER", nullable: false),
+                    UnitId = table.Column<int>(type: "INTEGER", nullable: false),
+                    ConversionFactor = table.Column<decimal>(type: "decimal(18,3)", nullable: false),
+                    PurchasePrice = table.Column<decimal>(type: "decimal(18,2)", nullable: true),
+                    SellingPrice = table.Column<decimal>(type: "decimal(18,2)", nullable: true),
+                    IsDefaultForPurchase = table.Column<bool>(type: "INTEGER", nullable: false),
+                    IsDefaultForSale = table.Column<bool>(type: "INTEGER", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_ProductUnits", x => x.Id);
+                    table.ForeignKey(
+                        name: "FK_ProductUnits_Products_ProductId",
+                        column: x => x.ProductId,
+                        principalTable: "Products",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Cascade);
+                    table.ForeignKey(
+                        name: "FK_ProductUnits_Units_UnitId",
+                        column: x => x.UnitId,
+                        principalTable: "Units",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
+                });
+
+            migrationBuilder.CreateTable(
                 name: "PurchaseInvoiceItems",
                 columns: table => new
                 {
@@ -666,6 +795,8 @@ namespace GroceryStore.Persistence.Migrations
                         .Annotation("Sqlite:Autoincrement", true),
                     PurchaseInvoiceId = table.Column<int>(type: "INTEGER", nullable: false),
                     ProductId = table.Column<int>(type: "INTEGER", nullable: false),
+                    UnitId = table.Column<int>(type: "INTEGER", nullable: true),
+                    ConversionFactor = table.Column<decimal>(type: "decimal(18,3)", nullable: false, defaultValue: 1m),
                     Quantity = table.Column<decimal>(type: "decimal(18,3)", nullable: false),
                     UnitPrice = table.Column<decimal>(type: "decimal(18,2)", nullable: false)
                 },
@@ -684,6 +815,12 @@ namespace GroceryStore.Persistence.Migrations
                         principalTable: "PurchaseInvoices",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Cascade);
+                    table.ForeignKey(
+                        name: "FK_PurchaseInvoiceItems_Units_UnitId",
+                        column: x => x.UnitId,
+                        principalTable: "Units",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
                 });
 
             migrationBuilder.CreateTable(
@@ -724,6 +861,8 @@ namespace GroceryStore.Persistence.Migrations
                         .Annotation("Sqlite:Autoincrement", true),
                     SalesInvoiceId = table.Column<int>(type: "INTEGER", nullable: false),
                     ProductId = table.Column<int>(type: "INTEGER", nullable: false),
+                    UnitId = table.Column<int>(type: "INTEGER", nullable: true),
+                    ConversionFactor = table.Column<decimal>(type: "decimal(18,3)", nullable: false, defaultValue: 1m),
                     Quantity = table.Column<decimal>(type: "decimal(18,3)", nullable: false),
                     Price = table.Column<decimal>(type: "decimal(18,2)", nullable: false),
                     Discount = table.Column<decimal>(type: "decimal(18,2)", nullable: false)
@@ -743,6 +882,12 @@ namespace GroceryStore.Persistence.Migrations
                         principalTable: "SalesInvoices",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Cascade);
+                    table.ForeignKey(
+                        name: "FK_SalesInvoiceItems_Units_UnitId",
+                        column: x => x.UnitId,
+                        principalTable: "Units",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
                 });
 
             migrationBuilder.CreateTable(
@@ -874,6 +1019,21 @@ namespace GroceryStore.Persistence.Migrations
                 unique: true);
 
             migrationBuilder.CreateIndex(
+                name: "IX_AuditLogs_EntityName_EntityId",
+                table: "AuditLogs",
+                columns: new[] { "EntityName", "EntityId" });
+
+            migrationBuilder.CreateIndex(
+                name: "IX_AuditLogs_Timestamp",
+                table: "AuditLogs",
+                column: "Timestamp");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_AuditLogs_UserId",
+                table: "AuditLogs",
+                column: "UserId");
+
+            migrationBuilder.CreateIndex(
                 name: "IX_CashTransactions_CashBoxId",
                 table: "CashTransactions",
                 column: "CashBoxId");
@@ -978,6 +1138,21 @@ namespace GroceryStore.Persistence.Migrations
                 column: "IsRead");
 
             migrationBuilder.CreateIndex(
+                name: "IX_OutboxMessages_SalesInvoiceId",
+                table: "OutboxMessages",
+                column: "SalesInvoiceId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_OutboxMessages_Status_NextAttemptAtUtc",
+                table: "OutboxMessages",
+                columns: new[] { "Status", "NextAttemptAtUtc" });
+
+            migrationBuilder.CreateIndex(
+                name: "IX_ProductDiscounts_ProductId_StartDate_EndDate",
+                table: "ProductDiscounts",
+                columns: new[] { "ProductId", "StartDate", "EndDate" });
+
+            migrationBuilder.CreateIndex(
                 name: "IX_Products_Barcode",
                 table: "Products",
                 column: "Barcode",
@@ -1000,8 +1175,24 @@ namespace GroceryStore.Persistence.Migrations
                 column: "Name");
 
             migrationBuilder.CreateIndex(
+                name: "IX_Products_PreferredSupplierId",
+                table: "Products",
+                column: "PreferredSupplierId");
+
+            migrationBuilder.CreateIndex(
                 name: "IX_Products_UnitId",
                 table: "Products",
+                column: "UnitId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_ProductUnits_ProductId_UnitId",
+                table: "ProductUnits",
+                columns: new[] { "ProductId", "UnitId" },
+                unique: true);
+
+            migrationBuilder.CreateIndex(
+                name: "IX_ProductUnits_UnitId",
+                table: "ProductUnits",
                 column: "UnitId");
 
             migrationBuilder.CreateIndex(
@@ -1013,6 +1204,11 @@ namespace GroceryStore.Persistence.Migrations
                 name: "IX_PurchaseInvoiceItems_PurchaseInvoiceId",
                 table: "PurchaseInvoiceItems",
                 column: "PurchaseInvoiceId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_PurchaseInvoiceItems_UnitId",
+                table: "PurchaseInvoiceItems",
+                column: "UnitId");
 
             migrationBuilder.CreateIndex(
                 name: "IX_PurchaseInvoices_InvoiceNumber",
@@ -1047,6 +1243,12 @@ namespace GroceryStore.Persistence.Migrations
                 unique: true);
 
             migrationBuilder.CreateIndex(
+                name: "IX_RolePermissions_RoleName_Permission",
+                table: "RolePermissions",
+                columns: new[] { "RoleName", "Permission" },
+                unique: true);
+
+            migrationBuilder.CreateIndex(
                 name: "IX_SalesInvoiceItems_ProductId",
                 table: "SalesInvoiceItems",
                 column: "ProductId");
@@ -1055,6 +1257,11 @@ namespace GroceryStore.Persistence.Migrations
                 name: "IX_SalesInvoiceItems_SalesInvoiceId",
                 table: "SalesInvoiceItems",
                 column: "SalesInvoiceId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_SalesInvoiceItems_UnitId",
+                table: "SalesInvoiceItems",
+                column: "UnitId");
 
             migrationBuilder.CreateIndex(
                 name: "IX_SalesInvoices_CustomerId",
@@ -1160,6 +1367,9 @@ namespace GroceryStore.Persistence.Migrations
                 name: "AspNetUserTokens");
 
             migrationBuilder.DropTable(
+                name: "AuditLogs");
+
+            migrationBuilder.DropTable(
                 name: "CashTransactions");
 
             migrationBuilder.DropTable(
@@ -1181,10 +1391,22 @@ namespace GroceryStore.Persistence.Migrations
                 name: "Notifications");
 
             migrationBuilder.DropTable(
+                name: "OutboxMessages");
+
+            migrationBuilder.DropTable(
+                name: "ProductDiscounts");
+
+            migrationBuilder.DropTable(
+                name: "ProductUnits");
+
+            migrationBuilder.DropTable(
                 name: "PurchaseInvoiceItems");
 
             migrationBuilder.DropTable(
                 name: "PurchaseReturnItems");
+
+            migrationBuilder.DropTable(
+                name: "RolePermissions");
 
             migrationBuilder.DropTable(
                 name: "SalesInvoiceItems");

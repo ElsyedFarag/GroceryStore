@@ -48,7 +48,7 @@ public class AppSettingsService : IAppSettingsService
             .ToList() ?? new();
 
         return new StoreSettingsDto(
-            StoreName: store?["Name"]?.GetValue<string>() ?? "نظام إدارة محل البقالة",
+            StoreName: store?["Name"]?.GetValue<string>() ?? "نظام ادارة المبيعات",
             StoreAddress: store?["Address"]?.GetValue<string>(),
             StorePhone: store?["Phone"]?.GetValue<string>(),
             StoreEmail: store?["Email"]?.GetValue<string>(),

@@ -634,6 +634,7 @@ namespace GroceryStore.Persistence.Migrations
                         .HasColumnType("TEXT");
 
                     b.Property<decimal>("CurrentStock")
+                        .IsConcurrencyToken()
                         .HasColumnType("decimal(18,3)");
 
                     b.Property<string>("Description")
