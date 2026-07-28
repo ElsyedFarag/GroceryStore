@@ -157,23 +157,30 @@
             thankYouTimer = setTimeout(() => { showingThankYou = false; showScreen('idle'); }, 8000);
         }
 
-        const connection = new signalR.HubConnectionBuilder()
-            .withUrl('/hubs/customer-display')
-            .withAutomaticReconnect()
-            .build();
+        // Wrapped in try/catch so a failure building/starting the hub connection (e.g. the
+        // signalR client mis-detecting its host environment) can't stop showScreen('idle')
+        // below from running.
+        try {
+            const connection = new signalR.HubConnectionBuilder()
+                .withUrl('/hubs/customer-display')
+                .withAutomaticReconnect()
+                .build();
 
-        connection.on('CartUpdated', payload => {
-            if (payload && payload.eventType === 'saleCompleted') renderSaleCompleted(payload);
-            else renderCartUpdate(payload);
-        });
+            connection.on('CartUpdated', payload => {
+                if (payload && payload.eventType === 'saleCompleted') renderSaleCompleted(payload);
+                else renderCartUpdate(payload);
+            });
 
-        const dot = document.getElementById('connectionDot');
-        connection.onreconnected(() => { dot.classList.add('connected'); connection.invoke('JoinChannel', cashierId); });
-        connection.onreconnecting(() => dot.classList.remove('connected'));
+            const dot = document.getElementById('connectionDot');
+            connection.onreconnected(() => { dot.classList.add('connected'); connection.invoke('JoinChannel', cashierId); });
+            connection.onreconnecting(() => dot.classList.remove('connected'));
 
-        connection.start()
-            .then(() => { dot.classList.add('connected'); return connection.invoke('JoinChannel', cashierId); })
-            .catch(err => console.error('customer display connection failed', err));
+            connection.start()
+                .then(() => { dot.classList.add('connected'); return connection.invoke('JoinChannel', cashierId); })
+                .catch(err => console.error('customer display connection failed', err));
+        } catch (err) {
+            console.error('Failed to initialize customer display connection', err);
+        }
 
         showScreen('idle');
     </script>

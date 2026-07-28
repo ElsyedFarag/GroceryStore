@@ -180,14 +180,23 @@
             window.open(url, 'customerDisplay', 'width=1000,height=700,menubar=no,toolbar=no,location=no');
         });
 
-        const customerDisplayConnection = new signalR.HubConnectionBuilder()
-            .withUrl('/hubs/customer-display')
-            .withAutomaticReconnect()
-            .build();
-        customerDisplayConnection.start().catch(err => console.error('customer display connection failed', err));
+        // Wrapped in try/catch: HubConnectionBuilder().build() can throw synchronously (e.g. if
+        // the signalR client mis-detects its environment). Since this is defensive, isolating
+        // it here means such a failure only disables the customer-facing display push instead
+        // of aborting the rest of this script block (which sets up the product grid, cart, etc.).
+        let customerDisplayConnection = null;
+        try {
+            customerDisplayConnection = new signalR.HubConnectionBuilder()
+                .withUrl('/hubs/customer-display')
+                .withAutomaticReconnect()
+                .build();
+            customerDisplayConnection.start().catch(err => console.error('customer display connection failed', err));
+        } catch (err) {
+            console.error('Failed to initialize customer display connection', err);
+        }
 
         function pushCustomerDisplayUpdate(payload) {
-            if (customerDisplayConnection.state !== signalR.HubConnectionState.Connected) return;
+            if (!customerDisplayConnection || customerDisplayConnection.state !== signalR.HubConnectionState.Connected) return;
             customerDisplayConnection.invoke('PushUpdate', cashierId, payload).catch(err => console.error(err));
         }
 

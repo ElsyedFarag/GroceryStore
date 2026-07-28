@@ -365,7 +365,23 @@ static async Task ElectronAppReadyAsync()
         MinHeight = 640,
         Show = false,
         Title = "Rawaj",
-        Icon = Path.Combine(AppContext.BaseDirectory, "wwwroot", "icon.ico")
+        Icon = Path.Combine(AppContext.BaseDirectory, "wwwroot", "icon.ico"),
+        // ---- Without this, Electron's renderer exposes Node's `require`/`process`/`module`
+        // globals. The UMD build of signalr.min.js detects that and assumes it's running in
+        // Node, so it tries to `require('ws')` for the WebSocket transport - which isn't
+        // bundled, so it throws "Trying to import 'ws' in the browser" as soon as
+        // HubConnectionBuilder().build() runs. That's a synchronous, uncaught exception in the
+        // middle of the page's <script> block, so every line after it (including the call that
+        // loads the POS product grid) never executes. A plain browser tab has no `require`, so
+        // signalR takes the normal browser WebSocket path there and everything works - which is
+        // why the bug only shows up in the packaged Electron app. Disabling NodeIntegration (and
+        // enabling ContextIsolation, its recommended/secure pairing) removes those Node globals
+        // from the page so it behaves like a real browser. ----
+        WebPreferences = new WebPreferences
+        {
+            NodeIntegration = false,
+            ContextIsolation = true
+        }
     };
 
     if (OperatingSystem.IsWindows() || OperatingSystem.IsLinux())
